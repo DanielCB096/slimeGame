@@ -8,7 +8,7 @@ const C = Object.freeze({
     GRAVITY: 900, MAX_FALL: 170, JUMP_SPEED: 230, VAR_JUMP_MULT: 0.45,
     COYOTE: 0.25, BUFFER: 0.15,
     DASH_SPEED: 240, DASH_TIME: 0.15, DASH_END_SPEED: 150, MAX_DASHES: 1,
-    WALL_SLIDE: 40
+    WALL_SLIDE: 40, WALL_JUMP_X: 140, WALL_JUMP_Y: 215
 });
 
 function createPlayer(x, y) {
@@ -44,6 +44,11 @@ function step(p, input, solidAt) {
         p.vy = 0; p.vx = 0;
     }
 
+    // paredes: el cuerpo está unos píxeles por encima de los pies
+    const paredIzq = !p.onGround && solidAt && solidAt(p.x - 10, p.y - 10);
+    const paredDer = !p.onGround && solidAt && solidAt(p.x + 10, p.y - 10);
+    const pared = paredIzq ? -1 : paredDer ? 1 : 0;
+
     if (p.dashTime > 0) {
         p.dashTime -= dt;
         p.vx = p.dashX * C.DASH_SPEED;
@@ -54,7 +59,15 @@ function step(p, input, solidAt) {
         else { p.vx = appr(p.vx, 0, C.RUN_FRICTION * dt); }
         const g = (p.vy < 0 && jumpHeld) ? C.GRAVITY * C.VAR_JUMP_MULT : C.GRAVITY;
         p.vy = Math.min(p.vy + g * dt, C.MAX_FALL);
-        if (p.buffer > 0 && p.coyote > 0) { p.vy = -C.JUMP_SPEED; p.buffer = 0; p.coyote = 0; p.onGround = false; }
+        // deslizarse por la pared: frena la caída
+        if (pared && p.vy > C.WALL_SLIDE) p.vy = C.WALL_SLIDE;
+        if (p.buffer > 0 && pared) {
+            // salto desde la pared: impulso hacia arriba y hacia fuera
+            p.vy = -C.WALL_JUMP_Y; p.vx = -pared * C.WALL_JUMP_X; p.facing = -pared;
+            p.buffer = 0; p.coyote = 0;
+        } else if (p.buffer > 0 && p.coyote > 0) {
+            p.vy = -C.JUMP_SPEED; p.buffer = 0; p.coyote = 0; p.onGround = false;
+        }
     }
 
     // integración por ejes con colisión sencilla

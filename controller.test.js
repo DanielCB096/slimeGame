@@ -55,3 +55,18 @@ test('cae con gravedad y aterriza en el sólido', () => {
     assert.equal(p.onGround, true);
     assert.ok(p.y <= 100 && p.y > 99, `quedó en ${p.y}`);
 });
+
+// pared vertical en x=200 para y<100; suelo en y>100
+const solidConPared = (x, y) => y > 100 || (x >= 200 && y > 30);
+test('deslizarse por la pared frena la caida', () => {
+    const p = createPlayer(194, 50); p.onGround = false; p.coyote = 0; p.vy = 150;
+    for (let i = 0; i < 6; i++) step(p, idle, solidConPared);
+    assert.equal(Math.round(p.vy), 40);
+});
+test('saltar desde la pared impulsa hacia arriba y hacia fuera', () => {
+    const p = createPlayer(194, 60); p.onGround = false; p.coyote = 0;
+    step(p, { ...idle, jump: true }, solidConPared);
+    assert.equal(Math.round(p.vy), -215);
+    assert.equal(Math.round(p.vx), -140);
+    assert.equal(p.facing, -1);
+});
