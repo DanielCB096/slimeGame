@@ -69,5 +69,5 @@ function step(p, input, solidAt) {
     return p;
 }
 
-module.exports = { C, createPlayer, step, appr };
+if (typeof module !== 'undefined' && module.exports) module.exports = { C, createPlayer, step, appr };
 if (typeof window !== 'undefined') window.Controlador = { C, createPlayer, step, appr };
