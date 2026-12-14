@@ -21,9 +21,9 @@
     const solidAt = (x, y) => SOLIDOS.some(([sx, sy, sw, sh]) =>
         x >= sx && x <= sx + sw && y >= sy && y <= sy + sh);
 
-    // Brota como protagonista (sprite original de la granja)
-    const brotaImg = new Image();
-    brotaImg.src = '../criaturas_originales/brota.png';
+    // Slime protagonista: hoja de 9 frames de 32x32 (idle 0-1, correr 2-5, salto 6, caída 7, dash 8)
+    const slimeImg = new Image();
+    slimeImg.src = 'slime.png';
     // Decoración con props originales de la granja: [ruta, x, y, tamaño]
     const PROPS = [
         ['../props/arbol.png', 24, 326, 64],
@@ -108,6 +108,16 @@
         const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, '#8fc7e8'); g.addColorStop(1, '#d9eef7');
         ctx.fillStyle = g; ctx.fillRect(-10, -10, W + 20, H + 20);
+        // colinas del fondo, de atrás hacia delante
+        const colina = (cx, cy, rx, ry, color) => {
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2); ctx.fill();
+        };
+        colina(220, 420, 380, 190, '#a8d5c8');
+        colina(620, 430, 330, 150, '#9bcdb8');
+        colina(80, 440, 300, 130, '#8cc4a8');
+        colina(520, 450, 360, 120, '#8cc4a8');
+        colina(300, 460, 420, 100, '#79b58c');
         ctx.fillStyle = '#9fd0e6';
         ctx.beginPath(); ctx.arc(690, 90, 42, 0, Math.PI * 2); ctx.fill();
         for (const [sx, sy, sw, sh] of SOLIDOS) {
@@ -131,10 +141,15 @@
         // personaje: 12x16 con los pies en (p.x, p.y)
         const cx = Math.round(p.x), cy = Math.round(p.y);
         const squash = dustFx > 0 ? 1 : 0;
-        if (brotaImg.complete && brotaImg.naturalWidth) {
+        if (slimeImg.complete && slimeImg.naturalWidth) {
+            let f = 0;
+            if (p.dashTime > 0) f = 8;
+            else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(performance.now() / 90) % 4);
+            else f = Math.floor(performance.now() / 480) % 2;
             ctx.save();
             if (p.facing < 0) { ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); }
-            ctx.drawImage(brotaImg, cx - 16, cy - 32 + squash * 2, 32, 32);
+            ctx.drawImage(slimeImg, f * 32, 0, 32, 32, cx - 16, cy - 32 + squash * 2, 32, 32);
             ctx.restore();
         } else {
             ctx.fillStyle = '#2a2f45';
