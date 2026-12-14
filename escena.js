@@ -21,6 +21,9 @@
     const solidAt = (x, y) => SOLIDOS.some(([sx, sy, sw, sh]) =>
         x >= sx && x <= sx + sw && y >= sy && y <= sy + sh);
 
+    // Brota como protagonista (sprite original de la granja)
+    const brotaImg = new Image();
+    brotaImg.src = '../criaturas_originales/brota.png';
     // El controlador usa (x, y) como pies del personaje.
     const spawn = () => createPlayer(60, 390);
     let p = spawn();
@@ -110,14 +113,21 @@
         // personaje: 12x16 con los pies en (p.x, p.y)
         const cx = Math.round(p.x), cy = Math.round(p.y);
         const squash = dustFx > 0 ? 1 : 0;
-        ctx.fillStyle = '#2a2f45';
-        ctx.fillRect(cx - 6, cy - 16 + squash * 2, 12, 16 - squash * 2);
-        ctx.fillStyle = '#f2c9a0';
-        ctx.fillRect(cx - 4, cy - 15 + squash * 2, 8, 6);
-        ctx.fillStyle = '#e04f4f';
-        ctx.fillRect(cx - 6 + (p.facing > 0 ? 2 : -2), cy - 18 + squash * 2, 4, 14);
-        ctx.fillStyle = dashFx > 0 ? '#ffe66b' : '#2a2f45';
-        ctx.fillRect(cx - 6, cy - 6, 12, 5);
+        if (brotaImg.complete && brotaImg.naturalWidth) {
+            ctx.save();
+            if (p.facing < 0) { ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); }
+            ctx.drawImage(brotaImg, cx - 16, cy - 32 + squash * 2, 32, 32);
+            ctx.restore();
+        } else {
+            ctx.fillStyle = '#2a2f45';
+            ctx.fillRect(cx - 6, cy - 16 + squash * 2, 12, 16 - squash * 2);
+            ctx.fillStyle = '#f2c9a0';
+            ctx.fillRect(cx - 4, cy - 15 + squash * 2, 8, 6);
+            ctx.fillStyle = '#e04f4f';
+            ctx.fillRect(cx - 6 + (p.facing > 0 ? 2 : -2), cy - 18 + squash * 2, 4, 14);
+            ctx.fillStyle = dashFx > 0 ? '#ffe66b' : '#2a2f45';
+            ctx.fillRect(cx - 6, cy - 6, 12, 5);
+        }
         ctx.restore();
         // meta: estrella dorada sobre la plataforma más alta
         const bob = Math.sin(performance.now() / 260) * 3;
