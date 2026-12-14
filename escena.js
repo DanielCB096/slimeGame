@@ -24,6 +24,13 @@
     // Brota como protagonista (sprite original de la granja)
     const brotaImg = new Image();
     brotaImg.src = '../criaturas_originales/brota.png';
+    // Decoración con props originales de la granja: [ruta, x, y, tamaño]
+    const PROPS = [
+        ['../props/arbol.png', 24, 326, 64],
+        ['../props/barril.png', 200, 313, 32],
+        ['../props/caja.png', 420, 253, 32],
+        ['../props/pozo.png', 700, 326, 64]
+    ].map(([src, x, y, size]) => { const img = new Image(); img.src = src; return { img, x, y, size }; });
     // El controlador usa (x, y) como pies del personaje.
     const spawn = () => createPlayer(60, 390);
     let p = spawn();
@@ -105,7 +112,10 @@
             ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
             ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
         }
-        for (const q of particles) { ctx.fillStyle = `rgba(255,255,255,${Math.max(0, q.life * 3)})`; ctx.fillRect(q.x - 1, q.y - 1, 3, 3); }
+        for (const prop of PROPS) {
+            if (prop.img.complete && prop.img.naturalWidth) ctx.drawImage(prop.img, prop.x, prop.y, prop.size, prop.size);
+        }
+        for (const q of particles) { ctx.fillStyle = `rgba(255,214,80,${Math.max(0, q.life * 3)})`; ctx.fillRect(q.x - 1, q.y - 1, 3, 3); }
         if (dustFx > 0) {
             ctx.fillStyle = `rgba(255,255,255,${dustFx * 2})`;
             ctx.fillRect(p.x - 10, p.y - 3, 20, 4);
