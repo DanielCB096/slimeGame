@@ -45,6 +45,15 @@
     const META = { x: 585, y: 202 };
     let ganado = false, intentos = 1, tiempo = 0;
     const trail = [];
+    // Enemigos y vidas
+    const { createEnemy, updateEnemy, touchResult } = window.Enemigos;
+    const crearEnemigos = () => [
+        createEnemy('spear', 360, 285),
+        createEnemy('spikes', 480, 390),
+        createEnemy('thrower', 730, 390)
+    ];
+    let enemies = crearEnemigos();
+    let lives = 3, invuln = 0;
 
     const jumpKeys = ['Space', 'KeyZ', 'ArrowUp'];
     addEventListener('keydown', (e) => {
@@ -52,7 +61,7 @@
         if (e.repeat) return;
         if (jumpKeys.includes(e.code)) pressed.jump = true;
         if (e.code === 'KeyX') pressed.dash = true;
-        if (e.code === 'KeyR') { p = spawn(); particles.length = 0; ganado = false; tiempo = 0; intentos += 1; }
+        if (e.code === 'KeyR') { p = spawn(); particles.length = 0; ganado = false; tiempo = 0; intentos += 1; enemies = crearEnemigos(); lives = 3; invuln = 0; }
         keys.add(e.code);
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
@@ -95,6 +104,22 @@
         for (const t of trail) t.life -= 1 / 30;
         while (trail.length && trail[0].life <= 0) trail.shift();
         dashFx = Math.max(0, dashFx - 1 / 30);
+        // enemigos y dano
+        if (invuln > 0) invuln -= 1 / 30;
+        for (const en of enemies) {
+            if (!en.alive) continue;
+            updateEnemy(en, p, C.DT, solidAt);
+            const res = touchResult(en, p, vyAntes);
+            if (res === 'dash') { en.alive = false; shake = Math.max(shake, 3); freeze = Math.max(freeze, 1); }
+            else if (res === 'stomp') { en.alive = false; p.vy = -180; shake = Math.max(shake, 3); }
+            else if (res === 'damage' && invuln <= 0) { lives -= 1; invuln = 1; shake = 6; freeze = 3; p.vx = (en.x > p.x ? -1 : 1) * 150; p.vy = -140; }
+            for (const roca of en.rocks) {
+                if (Math.abs(roca.x - p.x) < 14 && Math.abs(roca.y - (p.y - 12)) < 16 && invuln <= 0) {
+                    roca.alive = false; lives -= 1; invuln = 1; shake = 6; freeze = 3;
+                }
+            }
+        }
+        if (lives <= 0) { p = spawn(); enemies = crearEnemigos(); lives = 3; invuln = 1; intentos += 1; }
         shake = Math.max(0, shake - 0.25);
         if (!ganado) {
             tiempo += 1 / 30;
@@ -141,6 +166,30 @@
                 ctx.fillStyle = '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
                 ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
                 ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
+            }
+        }
+        // enemigos
+        for (const en of enemies) {
+            if (!en.alive) continue;
+            const ex = Math.round(en.x) - 12, ey = Math.round(en.y) - 24;
+            if (en.type === 'spear') {
+                ctx.fillStyle = '#b03a2e'; ctx.fillRect(ex, ey + 6, 24, 18);
+                ctx.fillStyle = '#e74c3c'; ctx.fillRect(ex + 3, ey + 9, 18, 5);
+                ctx.fillStyle = '#2a2f45'; ctx.fillRect(en.dir > 0 ? ex + 24 : ex - 14, ey + 11, 14, 3);
+                ctx.fillStyle = '#cfd6db'; ctx.fillRect(en.dir > 0 ? ex + 37 : ex - 18, ey + 9, 4, 7);
+                ctx.fillStyle = '#fff'; ctx.fillRect(ex + 5, ey + 13, 3, 3); ctx.fillRect(ex + 15, ey + 13, 3, 3);
+            } else if (en.type === 'thrower') {
+                ctx.fillStyle = '#6c3483'; ctx.fillRect(ex, ey + 6, 24, 18);
+                ctx.fillStyle = '#9b59b6'; ctx.fillRect(ex + 3, ey + 9, 18, 5);
+                ctx.fillStyle = '#7f8c8d'; ctx.beginPath(); ctx.arc(ex + 12, ey + 4, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.fillRect(ex + 6, ey + 13, 3, 3); ctx.fillRect(ex + 15, ey + 13, 3, 3);
+                for (const r of en.rocks) { ctx.fillStyle = '#95a5a6'; ctx.beginPath(); ctx.arc(r.x, r.y, 5, 0, Math.PI * 2); ctx.fill(); }
+            } else {
+                ctx.fillStyle = '#1b1b22'; ctx.beginPath(); ctx.ellipse(ex + 12, ey + 18, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#8d99a6'; ctx.fillRect(ex + 3, ey + 4, 18, 8);
+                ctx.fillStyle = '#d5dbe0';
+                for (const sx of [3, 9, 15, 21]) { ctx.beginPath(); ctx.moveTo(ex + sx - 2, ey + 4); ctx.lineTo(ex + sx, ey - 4); ctx.lineTo(ex + sx + 2, ey + 4); ctx.fill(); }
+                ctx.fillStyle = '#ff5a5a'; ctx.fillRect(ex + 6, ey + 17, 4, 3); ctx.fillRect(ex + 15, ey + 17, 4, 3);
             }
         }
         for (const t of trail) {
@@ -200,7 +249,7 @@
         }
         ctx.fillStyle = '#22304a';
         ctx.font = 'bold 13px system-ui';
-        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s`, 12, 22);
+        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s   vidas: ${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, 3 - lives))}`, 12, 22);
     }
 
     let acc = 0, last = performance.now(), freeze = 0;
