@@ -107,7 +107,7 @@
         ctx.restore();
         ctx.fillStyle = '#22304a';
         ctx.font = 'bold 13px system-ui';
-        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   ${p.onGround ? 'suelo' : 'aire'}`, 12, 22);
+        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}`, 12, 22);
     }
 
     let acc = 0, last = performance.now();
