@@ -21,6 +21,9 @@
     const solidAt = (x, y) => SOLIDOS.some(([sx, sy, sw, sh]) =>
         x >= sx && x <= sx + sw && y >= sy && y <= sy + sh);
 
+    // Bloques estilo Minecraft: 0 cesped, 1 tierra, 2 piedra, 3 madera, 4 tronco, 5 hojas
+    const bloquesImg = new Image();
+    bloquesImg.src = 'bloques.png';
     // Slime protagonista: hoja de 9 frames de 32x32 (idle 0-1, correr 2-5, salto 6, caída 7, dash 8)
     const slimeImg = new Image();
     slimeImg.src = 'slime.png';
@@ -122,9 +125,23 @@
         ctx.beginPath(); ctx.arc(690, 90, 42, 0, Math.PI * 2); ctx.fill();
         for (const [sx, sy, sw, sh] of SOLIDOS) {
             if (!sh) continue;
-            ctx.fillStyle = '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
-            ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
-            ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
+            if (bloquesImg.complete && bloquesImg.naturalWidth) {
+                ctx.save();
+                ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
+                const esPilar = sx === 640;
+                for (let ty = sy; ty < sy + sh; ty += 32) {
+                    for (let tx = sx; tx < sx + sw; tx += 32) {
+                        const esTapa = ty === sy;
+                        const idx = esPilar ? 2 : esTapa ? 0 : 1;
+                        ctx.drawImage(bloquesImg, idx * 32, 0, 32, 32, tx, ty, 32, 32);
+                    }
+                }
+                ctx.restore();
+            } else {
+                ctx.fillStyle = '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
+                ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
+                ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
+            }
         }
         for (const t of trail) {
             ctx.fillStyle = `rgba(143,199,232,${Math.max(0, t.life * 2.2)})`;
