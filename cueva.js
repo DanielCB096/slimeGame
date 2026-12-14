@@ -100,6 +100,26 @@
     ctx.strokeStyle = '#2f6a30'; ctx.lineWidth = 2;
     for (let i = 0; i < 60; i++) { const x = rnd() * W, h = 8 + rnd() * 24, b = 330 + rnd() * 28; ctx.beginPath(); ctx.moveTo(x, b); ctx.lineTo(x + rnd() * 6 - 3, b - h); ctx.stroke(); }
 
+    // 6b. estalactitas y raíces colgando del techo
+    let s2 = 99;
+    const r2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; };
+    for (let i = 0; i < 26; i++) {
+        const x = 20 + r2() * 760, len = 14 + r2() * 46;
+        for (let y = 0; y < len; y += 8) {
+            const w = Math.max(4, 16 - y * 0.28);
+            rect(i % 3 === 0 ? '#2a2a24' : '#1b2420', x + (16 - w) / 2, y, w, 8);
+        }
+    }
+    ctx.strokeStyle = '#3b2a1c'; ctx.lineWidth = 2;
+    for (let i = 0; i < 18; i++) {
+        const x = r2() * W, len = 20 + r2() * 60;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.quadraticCurveTo(x + (r2() * 24 - 12), len * 0.6, x + (r2() * 18 - 9), len); ctx.stroke();
+    }
+    // 6c. espuma en la base de la cascada y sombra proyectada de la columna
+    for (let i = 0; i < 14; i++) rect('rgba(210,240,255,0.35)', 428 + r2() * 48, 292 + r2() * 14, 6 + r2() * 10, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.moveTo(240, 74); ctx.lineTo(262, 74); ctx.lineTo(286, 300); ctx.lineTo(240, 300); ctx.closePath(); ctx.fill();
+
     // 7. luz y viñeta
     ctx.globalCompositeOperation = 'lighter';
     halo(216, 176, 210, '255,150,40', 0.36);
