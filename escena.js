@@ -28,6 +28,9 @@
     const pressed = { jump: false, dash: false };
     let coyoteFx = 0, dashFx = 0, dustFx = 0, shake = 0, wasGround = true;
     const particles = [];
+    // objetivo: llegar a la estrella de la plataforma más alta
+    const META = { x: 585, y: 202 };
+    let ganado = false, intentos = 1, tiempo = 0;
 
     const jumpKeys = ['Space', 'KeyZ', 'ArrowUp'];
     addEventListener('keydown', (e) => {
@@ -35,7 +38,7 @@
         if (e.repeat) return;
         if (jumpKeys.includes(e.code)) pressed.jump = true;
         if (e.code === 'KeyX') pressed.dash = true;
-        if (e.code === 'KeyR') { p = spawn(); particles.length = 0; }
+        if (e.code === 'KeyR') { p = spawn(); particles.length = 0; ganado = false; tiempo = 0; intentos += 1; }
         keys.add(e.code);
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
@@ -76,7 +79,11 @@
         dustFx = Math.max(0, dustFx - 1 / 30);
         dashFx = Math.max(0, dashFx - 1 / 30);
         shake = Math.max(0, shake - 0.25);
-        if (p.y > H + 80) { p = spawn(); }
+        if (!ganado) {
+            tiempo += 1 / 30;
+            if (Math.hypot(p.x - META.x, p.y - META.y) < 28) { ganado = true; shake = 6; freeze = Math.max(freeze, 2); }
+        }
+        if (p.y > H + 80) { p = spawn(); intentos += 1; }
     }
 
     function draw() {
@@ -112,9 +119,28 @@
         ctx.fillStyle = dashFx > 0 ? '#ffe66b' : '#2a2f45';
         ctx.fillRect(cx - 6, cy - 6, 12, 5);
         ctx.restore();
+        // meta: estrella dorada sobre la plataforma más alta
+        const bob = Math.sin(performance.now() / 260) * 3;
+        ctx.fillStyle = ganado ? '#ffe066' : '#f2a93b';
+        ctx.beginPath();
+        ctx.moveTo(META.x, META.y - 13 + bob);
+        ctx.lineTo(META.x + 10, META.y + bob);
+        ctx.lineTo(META.x, META.y + 13 + bob);
+        ctx.lineTo(META.x - 10, META.y + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(META.x - 2, META.y - 5 + bob, 4, 5);
+        if (ganado) {
+            ctx.fillStyle = '#1d2b1f';
+            ctx.fillRect(W - 250, 60, 236, 34);
+            ctx.fillStyle = '#ffe066';
+            ctx.font = 'bold 18px system-ui';
+            ctx.fillText(`¡Meta! en ${tiempo.toFixed(1)} s · ${intentos} intentos`, W - 242, 83);
+        }
         ctx.fillStyle = '#22304a';
         ctx.font = 'bold 13px system-ui';
-        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}`, 12, 22);
+        ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s`, 12, 22);
     }
 
     let acc = 0, last = performance.now(), freeze = 0;
