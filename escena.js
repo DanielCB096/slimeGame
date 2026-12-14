@@ -59,10 +59,16 @@
         input.jump = keys.has('Space') || keys.has('KeyZ');
         const antesGround = p.onGround;
         const antesDash = p.dashTime;
+        const vyAntes = p.vy;
         step(p, input, solidAt);
-        if (p.onGround && !antesGround) { dustFx = 0.25; shake = Math.max(shake, 2); }
+        if (p.onGround && !antesGround) {
+            dustFx = 0.25;
+            shake = Math.min(7, 1.5 + Math.abs(vyAntes) / 30);
+            if (Math.abs(vyAntes) > 110) freeze = 2; // hit-stop en caída fuerte
+        }
         if (p.dashTime > 0 && antesDash <= 0) {
             dashFx = 0.25;
+            freeze = Math.max(freeze, 1); // micro pausa al arrancar el dash
             for (let i = 0; i < 8; i++) particles.push({ x: p.x, y: p.y - 8, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, life: 0.3 });
         }
         for (const q of particles) { q.x += q.vx / 30; q.y += q.vy / 30; q.life -= 1 / 30; }
@@ -111,11 +117,15 @@
         ctx.fillText(`dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}`, 12, 22);
     }
 
-    let acc = 0, last = performance.now();
+    let acc = 0, last = performance.now(), freeze = 0;
     function loop(now) {
         acc += Math.min(0.1, (now - last) / 1000);
         last = now;
-        while (acc >= C.DT) { update(); acc -= C.DT; }
+        while (acc >= C.DT) {
+            acc -= C.DT;
+            if (freeze > 0) { freeze -= 1; continue; } // hit-stop: congela la simulación
+            update();
+        }
         draw();
         requestAnimationFrame(loop);
     }
