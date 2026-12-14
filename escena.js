@@ -41,6 +41,7 @@
     // objetivo: llegar a la estrella de la plataforma más alta
     const META = { x: 585, y: 202 };
     let ganado = false, intentos = 1, tiempo = 0;
+    const trail = [];
 
     const jumpKeys = ['Space', 'KeyZ', 'ArrowUp'];
     addEventListener('keydown', (e) => {
@@ -87,6 +88,9 @@
         for (const q of particles) { q.x += q.vx / 30; q.y += q.vy / 30; q.life -= 1 / 30; }
         while (particles.length && particles[particles.length - 1].life <= 0) particles.pop();
         dustFx = Math.max(0, dustFx - 1 / 30);
+        if (p.dashTime > 0 || Math.abs(p.vx) > 70 || Math.abs(p.vy) > 120) trail.push({ x: p.x, y: p.y, life: 0.22 });
+        for (const t of trail) t.life -= 1 / 30;
+        while (trail.length && trail[0].life <= 0) trail.shift();
         dashFx = Math.max(0, dashFx - 1 / 30);
         shake = Math.max(0, shake - 0.25);
         if (!ganado) {
@@ -111,6 +115,10 @@
             ctx.fillStyle = '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
             ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
             ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
+        }
+        for (const t of trail) {
+            ctx.fillStyle = `rgba(143,199,232,${Math.max(0, t.life * 2.2)})`;
+            ctx.fillRect(Math.round(t.x) - 5, Math.round(t.y) - 22, 10, 16);
         }
         for (const prop of PROPS) {
             if (prop.img.complete && prop.img.naturalWidth) ctx.drawImage(prop.img, prop.x, prop.y, prop.size, prop.size);
