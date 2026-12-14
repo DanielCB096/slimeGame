@@ -10,12 +10,13 @@
     // Plataformas sólidas [x, y, ancho, alto]
     const SOLIDOS = [
         [0, 390, 800, 60],
-        [120, 310, 140, 16],
-        [320, 250, 120, 16],
-        [510, 190, 150, 16],
-        [700, 390, 100, 0],
-        [640, 300, 20, 90]
+        [120, 345, 140, 16],
+        [320, 285, 120, 16],
+        [510, 215, 150, 16],
+        [640, 320, 20, 70]
     ];
+    window.__nj = () => ({ x: p.x, y: p.y, onGround: p.onGround, coyote: p.coyote, vy: p.vy });
+    window.__njIr = (x, y) => { p = createPlayer(x, y); p.onGround = false; p.coyote = 0; };
 
     const solidAt = (x, y) => SOLIDOS.some(([sx, sy, sw, sh]) =>
         x >= sx && x <= sx + sw && y >= sy && y <= sy + sh);
