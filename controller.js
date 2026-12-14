@@ -1,0 +1,72 @@
+// Controlador de plataformas 2D inspirado en el feel de Celeste (PICO-8).
+// Código propio en JS; constantes en px/s con paso fijo de 1/30 s.
+'use strict';
+
+const C = Object.freeze({
+    DT: 1 / 30,
+    MAX_RUN: 90, RUN_ACCEL: 600, RUN_FRICTION: 450, AIR_MULT: 0.65,
+    GRAVITY: 900, MAX_FALL: 170, JUMP_SPEED: 230, VAR_JUMP_MULT: 0.45,
+    COYOTE: 0.2, BUFFER: 0.13,
+    DASH_SPEED: 240, DASH_TIME: 0.15, DASH_END_SPEED: 150, MAX_DASHES: 1,
+    WALL_SLIDE: 40
+});
+
+function createPlayer(x, y) {
+    return {
+        x, y, vx: 0, vy: 0, onGround: true, facing: 1,
+        coyote: 0, buffer: 0, dashes: C.MAX_DASHES, dashTime: 0, dashX: 0, dashY: 0,
+        prevJump: false, prevDash: false
+    };
+}
+
+const appr = (v, target, step) => v < target ? Math.min(v + step, target) : Math.max(v - step, target);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function step(p, input, solidAt) {
+    const dt = C.DT;
+    const left = input.left ? 1 : 0, right = input.right ? 1 : 0;
+    const move = right - left;
+    const jumpHeld = Boolean(input.jump);
+    const jumpStart = jumpHeld && !p.prevJump;
+    const dashStart = Boolean(input.dash) && !p.prevDash;
+    p.prevJump = jumpHeld; p.prevDash = Boolean(input.dash);
+
+    // buffer y coyote
+    p.buffer = jumpStart ? C.BUFFER : Math.max(0, p.buffer - dt);
+    if (p.onGround) { p.coyote = C.COYOTE; p.dashes = C.MAX_DASHES; } else { p.coyote = Math.max(0, p.coyote - dt); }
+
+    if (dashStart && p.dashes > 0) {
+        let dx = move, dy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+        if (!dx && !dy) dx = p.facing;
+        const len = Math.hypot(dx, dy) || 1;
+        p.dashX = dx / len; p.dashY = dy / len;
+        p.dashes -= 1; p.dashTime = C.DASH_TIME;
+        p.vy = 0; p.vx = 0;
+    }
+
+    if (p.dashTime > 0) {
+        p.dashTime -= dt;
+        p.vx = p.dashX * C.DASH_SPEED;
+        p.vy = p.dashY * C.DASH_SPEED;
+        if (p.dashTime <= 0) { p.vx = p.dashX * C.DASH_END_SPEED; p.vy = 0; }
+    } else {
+        if (move) { p.facing = move; p.vx = appr(p.vx, move * C.MAX_RUN, C.RUN_ACCEL * (p.onGround ? 1 : C.AIR_MULT) * dt); }
+        else { p.vx = appr(p.vx, 0, C.RUN_FRICTION * dt); }
+        const g = (p.vy < 0 && jumpHeld) ? C.GRAVITY * C.VAR_JUMP_MULT : C.GRAVITY;
+        p.vy = Math.min(p.vy + g * dt, C.MAX_FALL);
+        if (p.buffer > 0 && p.coyote > 0) { p.vy = -C.JUMP_SPEED; p.buffer = 0; p.coyote = 0; p.onGround = false; }
+    }
+
+    // integración por ejes con colisión sencilla
+    const nx = p.x + p.vx * dt;
+    if (!solidAt || !solidAt(nx, p.y)) p.x = nx; else p.vx = 0;
+    const ny = p.y + p.vy * dt;
+    if (solidAt && solidAt(p.x, ny)) {
+        if (p.vy > 0) p.onGround = true;
+        p.vy = 0; p.dashTime = 0;
+    } else { p.y = ny; p.onGround = false; }
+    p.x = clamp(p.x, 0, 100000);
+    return p;
+}
+
+module.exports = { C, createPlayer, step, appr };

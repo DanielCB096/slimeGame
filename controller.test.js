@@ -1,0 +1,57 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { C, createPlayer, step } = require('./controller.js');
+
+// suelo en y=100: sólido si y >= 100
+const solid = (x, y) => y > 100;
+const run = (p, input, n = 1) => { for (let i = 0; i < n; i++) step(p, input, solid); return p; };
+const idle = { jump: false, dash: false };
+
+test('corre hasta la velocidad máxima y frena al soltar', () => {
+    const p = run(createPlayer(0, 100), { ...idle, right: true }, 30);
+    assert.equal(Math.round(p.vx), C.MAX_RUN);
+    run(p, idle, 30);
+    assert.equal(p.vx, 0);
+});
+
+test('salta y la altura depende de mantener pulsado', () => {
+    const corto = createPlayer(0, 100); run(corto, { ...idle, jump: true }, 3); run(corto, idle, 7);
+    const largo = createPlayer(0, 100); run(largo, { ...idle, jump: true }, 10);
+    assert.ok(largo.y < corto.y, 'mantener el salto sube más');
+    assert.ok(largo.y < 100);
+});
+
+test('coyote time permite saltar recién salido de una plataforma', () => {
+    const p = createPlayer(0, 99.9); p.onGround = false; p.coyote = C.COYOTE * 0.5;
+    step(p, { ...idle, jump: true }, () => false);
+    assert.ok(p.vy < 0, 'salta dentro del margen');
+    const q = createPlayer(0, 99.9); q.onGround = false; q.coyote = 0;
+    step(q, { ...idle, jump: true }, () => false);
+    assert.ok(q.vy > 0, 'fuera del margen no salta');
+});
+
+test('el buffer guarda un salto pulsado justo antes de aterrizar', () => {
+    const p = createPlayer(0, 90); p.onGround = false; p.coyote = 0; p.vy = 120;
+    step(p, { ...idle, jump: true }, solid);
+    assert.ok(p.buffer > 0);
+    run(p, { ...idle, jump: true }, 5);
+    assert.ok(p.vy < 0, 'salta al tocar suelo con el buffer activo');
+});
+
+test('el dash va en 8 direcciones, gasta carga y se recarga en el suelo', () => {
+    const p = createPlayer(0, 100);
+    step(p, { ...idle, right: true, up: true, dash: true }, () => false);
+    assert.ok(p.vx > 0 && p.vy < 0);
+    assert.equal(p.dashes, 0);
+    assert.ok(Math.abs(Math.hypot(p.vx, p.vy) - C.DASH_SPEED) < 1e-6);
+    for (let i = 0; i < 20; i++) step(p, idle, solid);
+    assert.equal(p.dashes, C.MAX_DASHES);
+});
+
+test('cae con gravedad y aterriza en el sólido', () => {
+    const p = createPlayer(0, 0); p.onGround = false; p.coyote = 0;
+    run(p, idle, 40);
+    assert.equal(p.onGround, true);
+    assert.ok(p.y <= 100 && p.y > 99, `quedó en ${p.y}`);
+});
