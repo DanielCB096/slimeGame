@@ -70,3 +70,26 @@ test('saltar desde la pared impulsa hacia arriba y hacia fuera', () => {
     assert.equal(Math.round(p.vx), -140);
     assert.equal(p.facing, -1);
 });
+
+test('aplastarse con abajo: el slime se aplasta y en el suelo corre más lento', () => {
+    const p = run(createPlayer(0, 100), { ...idle, down: true, right: true }, 30);
+    assert.equal(p.squashed, true);
+    assert.equal(Math.round(p.vx), C.SQUASH_RUN, 'velocidad de aplastado en el suelo');
+    run(p, idle, 30);
+    assert.equal(p.squashed, false, 'al soltar se desaplasta');
+    // en el aire no limita la velocidad horizontal, pero sigue aplastado (para caer sobre válvulas)
+    const a = createPlayer(0, 40); a.onGround = false; a.vy = 0;
+    for (let i = 0; i < 10; i++) step(a, { ...idle, down: true, right: true }, () => false);
+    assert.equal(a.squashed, true);
+    assert.ok(a.vx > C.SQUASH_RUN, 'en el aire no corre lento');
+    assert.equal(C.SQUASH_H, 16);
+    assert.equal(C.HIT_H, 38);
+});
+
+test('el dash quita el aplastado', () => {
+    const p = createPlayer(0, 100);
+    step(p, { ...idle, down: true }, solid);
+    assert.equal(p.squashed, true);
+    step(p, { ...idle, down: true, dash: true, right: true }, solid);
+    assert.equal(p.squashed, false);
+});

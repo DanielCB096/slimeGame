@@ -4,7 +4,7 @@
 (() => {
     'use strict';
     const { C, createPlayer, step } = window.Controlador;
-    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, crearJefe, actualizarJefe, tocaJefe, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
+    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
     const Sonido = window.Sonido || {};
     const Particulas = window.Particulas;
     const azar = (a, b) => a + Math.random() * (b - a);
@@ -22,6 +22,9 @@
     const tilesImg = new Image(); tilesImg.src = 'arena_castillo.png';
     const reyImg = new Image(); reyImg.src = 'jefe_lancero.png';
     const paredImg = new Image(); paredImg.src = 'pared_pinchos.png'; // T1-02: tiles 48x48 de pared con pinchos
+    const madreImg = new Image(); madreImg.src = 'jefe_lanzarrocas.png'; // Jefe 2: 4 col x 6 filas de 112x112
+    const rocaImg = new Image(); rocaImg.src = 'roca_gigante.png';      // 8 frames de 64x64
+    const pilarImg = new Image(); pilarImg.src = 'pilar.png';           // 5 frames de 32x252
 
     // Hoja jefe_lancero.png: espejo de jefe_lancero.json (4 columnas x 6 filas, cuadros 320x240).
     const REY = {
@@ -38,9 +41,12 @@
         }
     };
     const ANIM_ESTADO = { patrulla: 'patrulla', aviso: 'aviso', embestida: 'embestida', estrellado: 'estrellado', enojo: 'enojo', derrota: 'derrota', vuelve: 'patrulla', finta: 'patrulla' };
+    // Jefe 2: la Madre se dibuja a 0.78x para que la roca en alto quede por debajo del HUD.
+    const ESCALA_MADRE = 0.78;
 
     const NOMBRES = { dummy: 'Jefe de prueba', lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
+    const nombreDerrotado = (tipo) => tipo === 'lanzarrocas' ? 'Madre Lanzarrocas derrotada' : `${NOMBRES[tipo] || tipo} derrotado`;
     const CLAVE_PISO = 'slime-jefes';
 
     let p, jefe, arena, solido, lives, invuln, shake, freeze, tiempo, mensaje, msgT, esperaPiso;
@@ -80,7 +86,7 @@
         intentos = 1;
         if (siguiente) {
             iniciarPiso(siguiente);
-            ponerMensaje(`¡${NOMBRES[tipo] || tipo} derrotado! Siguiente: ${NOMBRES[siguiente] || siguiente}.`, 3.2);
+            ponerMensaje(`¡${nombreDerrotado(tipo)}! Siguiente: ${NOMBRES[siguiente] || siguiente}.`, 3.2);
         } else {
             // Piso completado: se queda la pantalla de derrota del último jefe y Enter vuelve a los niveles.
             enPiso = false;
@@ -91,17 +97,18 @@
 
     // --- Reinicio de arena ---------------------------------------------------
     function reiniciar(tipo = 'lancero') {
-        arena = tipo === 'lancero' ? ARENA_LANCERO : ARENA_PRUEBA;
+        arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : ARENA_PRUEBA);
         solido = solidAtArena(arena);
         p = createPlayer(arena.spawn.x, arena.spawn.y);
         jefe = crearJefe(tipo, arena);
-        if (tipo !== 'lancero') { jefe.x = 420; jefe.y = arena.suelo.y; }
+        if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
         pisoCompletado = false;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
         mensaje = ''; msgT = 0;
         if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
+        else if (tipo === 'lanzarrocas') ponerMensaje('Ponte junto a un pilar para que las rocas lo golpeen.', 4.8);
     }
     function repetirArena() {
         const tipo = jefe.tipo;
@@ -114,6 +121,10 @@
     reiniciar('lancero');
     if (/[?&]piso=1/.test(location.search)) iniciarPiso();
     else if (/[?&]dummy=1/.test(location.search)) { enPiso = false; intentos = 1; reiniciar('dummy'); }
+    else {
+        const mJefe = location.search.match(/[?&]jefe=([a-z]+)/);
+        if (mJefe && CADENA.includes(mJefe[1])) { enPiso = false; intentos = 1; reiniciar(mJefe[1]); }
+    }
 
     // Hooks de consola
     window.__njJefe = (tipo) => {
@@ -131,7 +142,13 @@
     };
     window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
-    window.__njEstado = () => ({ jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround }, jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y }, intentos, tiempo, mensaje, enPiso, pisoCompletado });
+    window.__njEstado = () => ({
+        jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround },
+        jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y },
+        pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
+        rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
+        intentos, tiempo, mensaje, enPiso, pisoCompletado
+    });
     // Avance rápido de la simulación para depurar estados (T1-11)
     window.__njAvanzar = (seg) => {
         const n = Math.round(seg / C.DT);
@@ -212,6 +229,53 @@
                 Particulas.astillas(fx, jefe.x, jefe.y - 26, 4, { dir: 1 });
                 if (Sonido.reyDerrota) Sonido.reyDerrota();
                 break;
+            // --- Jefe 2: La Madre Lanzarrocas ---
+            case 'madreApunta':
+                if (Sonido.madreApunta) Sonido.madreApunta();
+                if (intentos === 1 && tiempo < 10) ponerMensaje('¡Ponte junto a un pilar para que la roca lo golpee!', 2.2);
+                break;
+            case 'madreLanza':
+                if (Sonido.madreLanza) Sonido.madreLanza();
+                shake = Math.max(shake, 2.5);
+                Particulas.polvo(fx, jefe.x, jefe.y - 6, { n: 3, escala: 0.9, vy: 10 });
+                break;
+            case 'rocaCae':
+                if (Sonido.rocaCae) Sonido.rocaCae();
+                shake = Math.max(shake, 4.5);
+                Particulas.polvo(fx, e.x, e.y - 2, { n: 7, escala: 1.3 });
+                Particulas.astillas(fx, e.x, e.y - 8, 3, { dir: 1 });
+                break;
+            case 'rocaRueda':
+                if (Sonido.rocaRueda) Sonido.rocaRueda();
+                Particulas.polvo(fx, e.x, 388, { n: 2, escala: 0.72 });
+                break;
+            case 'pilarGolpe':
+                if (Sonido.pilarGolpe) Sonido.pilarGolpe();
+                shake = Math.max(shake, 6);
+                Particulas.astillas(fx, e.x, e.y, 6, { dir: 1 });
+                Particulas.astillas(fx, e.x, e.y, 3, { dir: -1 });
+                Particulas.polvo(fx, e.x, e.y + 44, { n: 5, escala: 1.1 });
+                ponerMensaje(`¡Pilar ${e.pilar === 'izq' ? 'izquierdo' : 'derecho'} dañado! (${e.vida}/4)`, 1.7);
+                break;
+            case 'pilarCae':
+                if (Sonido.pilarCae) Sonido.pilarCae();
+                shake = Math.max(shake, 9); flash = Math.max(flash, 0.4);
+                Particulas.polvo(fx, e.x, 384, { n: 12, escala: 1.7 });
+                Particulas.astillas(fx, e.x, e.y, 10, { dir: -1 });
+                Particulas.astillas(fx, e.x, e.y, 6, { dir: 1 });
+                break;
+            case 'madreEnojo':
+                if (Sonido.madreEnojo) Sonido.madreEnojo();
+                shake = Math.max(shake, 7); flash = Math.max(flash, 0.45);
+                ponerMensaje('¡La Madre se enojó! Lanza más seguido.', 2.4);
+                break;
+            case 'puenteCae':
+                if (Sonido.puenteCae) Sonido.puenteCae();
+                shake = Math.max(shake, 10); flash = Math.max(flash, 0.55);
+                Particulas.polvo(fx, 520, 240, { n: 10, escala: 1.7 });
+                Particulas.polvo(fx, 520, 384, { n: 14, escala: 1.9 });
+                Particulas.astillas(fx, 520, 360, 8, { dir: 1 });
+                break;
             default:
                 break;
             }
@@ -252,8 +316,18 @@
         if (Sonido.slimeDash && dashAntes <= 0 && p.dashTime > 0) Sonido.slimeDash();
         actualizarJefe(jefe, p, C.DT, solido);
         if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
-        // Daño por contacto con el cuerpo del rey (T1-05)
-        if (tocaJefe(jefe, p) && invuln <= 0 && p.dashTime <= 0) {
+        // Daño por contacto: cuerpo del rey (T1-05) o rocas de la Madre (Jefe 2)
+        if (jefe.tipo === 'lanzarrocas') {
+            const roca = tocaRoca(jefe, p);
+            if (roca && invuln <= 0 && p.dashTime <= 0) {
+                const dirRetro = roca.estado === 'rueda' ? (roca.dir || 1) : (p.x < roca.x ? -1 : 1);
+                roca.alive = false; roca.golpeo = true;
+                Particulas.polvo(fx, roca.x, roca.y + 6, { n: 5, escala: 1.1 });
+                Particulas.astillas(fx, roca.x, roca.y, 4, { dir: dirRetro });
+                if (Sonido.rocaGolpe) Sonido.rocaGolpe();
+                danar(dirRetro, false);
+            }
+        } else if (tocaJefe(jefe, p) && invuln <= 0 && p.dashTime <= 0) {
             danar(p.x < jefe.x ? -1 : 1, false);
         }
         // Pinchos laterales de la arena del Rey Lancero
@@ -301,11 +375,11 @@
                 // Pantalla de piso completado: se conserva el mensaje con Enter.
             } else if (enPiso) {
                 esperaPiso += C.DT;
-                mensaje = `¡${NOMBRES[jefe.tipo] || jefe.tipo} derrotado!`;
+                mensaje = `¡${nombreDerrotado(jefe.tipo)}!`;
                 if (esperaPiso >= 1.2) { esperaPiso = 0; siguienteDelPiso(); }
             } else {
                 esperaPiso += C.DT;
-                mensaje = `¡${NOMBRES[jefe.tipo] || jefe.tipo} derrotado! Pulsa R para repetir.`;
+                mensaje = `¡${nombreDerrotado(jefe.tipo)}! Pulsa R para repetir.`;
             }
         }
     }
@@ -473,6 +547,124 @@
         ctx.restore();
     }
 
+    // ---- Jefe 2: Madre Lanzarrocas (cueva, pilares, plataforma alta y rocas) ----
+    function datosPlataformaMadre() {
+        const pm = arena.plataformaMadre || { x: 300, y: 120, w: 440, h: 18 };
+        const centro = pm.x + pm.w / 2;
+        const izqCaido = jefe.pilares && jefe.pilares[0] && jefe.pilares[0].vida <= 0;
+        const derCaido = jefe.pilares && jefe.pilares[1] && jefe.pilares[1].vida <= 0;
+        let tilt = (izqCaido ? -0.05 : 0) + (derCaido ? 0.05 : 0);
+        let dy = 0;
+        if (jefe.estado === 'derrota') {
+            const av = Math.min(1, jefe.estadoT / CFG_LANZARROCAS.DERROTA);
+            tilt += (izqCaido && !derCaido ? -1 : 1) * 0.26 * av * av;
+            dy = 200 * av * av * av;
+        }
+        return { pm, centro, tilt, dy, cy: pm.y + pm.h / 2 };
+    }
+
+    function dibujarArenaMadre(t) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#1a1430'); g.addColorStop(0.55, '#2c2145'); g.addColorStop(1, '#3c2c4c');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // siluetas de roca y cristales de la cueva
+        ctx.fillStyle = '#231b3c';
+        for (const [rx, rw, rh] of [[0, 90, 190], [90, 70, 120], [180, 100, 70], [300, 60, 40], [560, 80, 50], [660, 90, 130], [750, 60, 200]]) {
+            ctx.beginPath(); ctx.moveTo(rx, 390); ctx.lineTo(rx + rw * 0.5, 390 - rh); ctx.lineTo(rx + rw, 390); ctx.closePath(); ctx.fill();
+        }
+        const br = 0.6 + 0.4 * Math.sin(t / 3.4);
+        for (const [cx, cy, w, h, col] of [[70, 240, 26, 70, '150,110,235'], [140, 280, 20, 52, '110,190,240'], [250, 310, 22, 46, '170,130,240'], [555, 300, 24, 56, '130,205,240'], [690, 260, 28, 78, '165,120,235'], [760, 300, 20, 54, '115,185,235'], [330, 60, 22, 46, '150,110,235'], [470, 46, 18, 38, '120,195,240'], [612, 64, 24, 52, '175,130,240']]) {
+            ctx.fillStyle = `rgba(${col}, ${(0.32 + 0.18 * br).toFixed(3)})`;
+            ctx.beginPath(); ctx.moveTo(cx - w / 2, cy + h); ctx.lineTo(cx, cy); ctx.lineTo(cx + w / 2, cy + h); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = `rgba(${col}, ${(0.10 + 0.07 * br).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(cx, cy + h * 0.5, w * 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        // suelo de piedra
+        if (tilesImg.complete && tilesImg.naturalWidth) {
+            for (let y = 390; y < 450; y += 32) for (let x = 0; x < 800; x += 32) ctx.drawImage(tilesImg, 5 * 32, 0, 32, 32, x, y, 32, 32);
+            ctx.fillStyle = 'rgba(18, 12, 34, 0.42)'; ctx.fillRect(0, 390, 800, 60);
+        } else { ctx.fillStyle = '#3d3244'; ctx.fillRect(0, 390, 800, 60); }
+        ctx.fillStyle = 'rgba(220, 200, 255, 0.10)'; ctx.fillRect(0, 390, 800, 3);
+        // pilares (0..3 grietas, 4 escombros)
+        for (const pl of (jefe.pilares || [])) {
+            const idx = pl.vida <= 0 ? 4 : Math.max(0, Math.min(3, (pl.vidaMax || 4) - pl.vida));
+            if (pilarImg.complete && pilarImg.naturalWidth) ctx.drawImage(pilarImg, idx * 32, 0, 32, 252, pl.x - 4, pl.y, 32, 252);
+            else if (pl.vida > 0) { ctx.fillStyle = '#8a8077'; ctx.fillRect(pl.x, pl.y, pl.w, pl.h); }
+        }
+        // plataforma alta de la Madre (se inclina si cae un pilar y se desploma en derrota)
+        const { pm, centro, tilt, dy, cy } = datosPlataformaMadre();
+        ctx.save();
+        ctx.translate(centro, cy + dy);
+        ctx.rotate(tilt);
+        ctx.fillStyle = '#5a4a50'; ctx.fillRect(-pm.w / 2, -pm.h / 2, pm.w, pm.h);
+        ctx.fillStyle = '#8b7870'; ctx.fillRect(-pm.w / 2, -pm.h / 2, pm.w, 5);
+        ctx.fillStyle = '#3e3238'; ctx.fillRect(-pm.w / 2, pm.h / 2 - 4, pm.w, 4);
+        ctx.strokeStyle = '#241c2c'; ctx.lineWidth = 2; ctx.strokeRect(-pm.w / 2 + 1, -pm.h / 2 + 1, pm.w - 2, pm.h - 2);
+        ctx.fillStyle = '#5c8c50';
+        ctx.beginPath(); ctx.ellipse(-pm.w / 2 + 34, -pm.h / 2, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(pm.w / 2 - 44, -pm.h / 2, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    function frameMadre() {
+        const CFG = CFG_LANZARROCAS;
+        const durApunta = jefe.fase >= 2 ? CFG.APUNTA_2 : CFG.APUNTA;
+        let fila = 0, col = 0;
+        switch (jefe.estado) {
+        case 'reposo': fila = 0; col = Math.floor(jefe.estadoT * 5) % 4; break;
+        case 'apunta': fila = 1; col = Math.min(3, Math.floor(jefe.estadoT / durApunta * 4)); break;
+        case 'lanza': fila = 2; col = Math.min(3, Math.floor(jefe.estadoT / CFG.LANZA * 4)); break;
+        case 'recupera': fila = 3; col = Math.floor(jefe.estadoT * 8 + jefe.fase) % 4; break;
+        case 'enojo': fila = 4; col = Math.floor(jefe.estadoT * 8) % 4; break;
+        case 'derrota': fila = 5; col = Math.min(3, Math.floor(jefe.estadoT / (CFG.DERROTA / 4))); break;
+        default: break;
+        }
+        return { fila, col };
+    }
+
+    function dibujarMadre(t) {
+        if (!jefe || jefe.tipo !== 'lanzarrocas') return;
+        // sombra pulsante del objetivo en el suelo (mientras apunta o cae una roca)
+        const objetivos = [];
+        if (jefe.estado === 'apunta') objetivos.push(jefe.sombraX);
+        for (const r of (jefe.rocas || [])) if (r.estado === 'vuelo') objetivos.push(r.targetX);
+        for (const tx of objetivos) {
+            const pulso = 1 + 0.16 * Math.sin(t * 15);
+            ctx.save();
+            ctx.fillStyle = 'rgba(12, 8, 24, 0.5)';
+            ctx.beginPath(); ctx.ellipse(tx, 388, 26 * pulso, 7 * pulso, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 214, 120, 0.55)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(tx, 388, 26 * pulso, 7 * pulso, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        // Madre sobre la plataforma (hereda su inclinación y caída)
+        const { centro, tilt, dy, cy } = datosPlataformaMadre();
+        const { fila, col } = frameMadre();
+        ctx.save();
+        ctx.translate(centro, cy + dy);
+        ctx.rotate(tilt);
+        ctx.translate(jefe.x - centro, jefe.y - cy);
+        if (jefe.dir < 0) ctx.scale(-1, 1);
+        if (madreImg.complete && madreImg.naturalWidth) {
+            ctx.drawImage(madreImg, col * 112, fila * 112, 112, 112, -56 * ESCALA_MADRE, -106 * ESCALA_MADRE, 112 * ESCALA_MADRE, 112 * ESCALA_MADRE);
+        } else {
+            ctx.fillStyle = '#a8a196'; ctx.fillRect(-28, -78, 56, 78);
+            ctx.fillStyle = '#7bb85e'; ctx.beginPath(); ctx.ellipse(-20, -72, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        // rocas gigantes en coordenadas del mundo
+        for (const r of (jefe.rocas || [])) {
+            const f = ((Math.floor(r.rot * 8 / (Math.PI * 2)) % 8) + 8) % 8;
+            const sq = r.estado === 'aterriza' ? 0.86 + 0.14 * (1 - r.timer / CFG_LANZARROCAS.ATERRIZA) : 1;
+            ctx.save();
+            ctx.translate(Math.round(r.x), Math.round(r.y));
+            ctx.scale(1 + (1 - sq) * 0.9, sq);
+            if (rocaImg.complete && rocaImg.naturalWidth) ctx.drawImage(rocaImg, f * 64, 0, 64, 64, -24, -24, 48, 48);
+            else { ctx.fillStyle = '#8d847c'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill(); }
+            ctx.restore();
+        }
+    }
+
     function dibujarFondoPrueba() {
         const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, '#7fb6de'); g.addColorStop(1, '#d9eef7');
@@ -484,6 +676,7 @@
     function dibujarHUD() {
         const info = infoJefe(jefe);
         const esRey = jefe.tipo === 'lancero';
+        const esMadre = jefe.tipo === 'lanzarrocas';
         // barra superior estilo concepto: Jefe / nombre / vida / intentos / tiempo / vidas
         ctx.fillStyle = 'rgba(40, 48, 68, 0.90)'; ctx.fillRect(0, 0, W, 34);
         ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(0, 33, W, 1);
@@ -498,20 +691,39 @@
         const f13 = '13px system-ui, sans-serif';
         const num = enPiso ? `${CADENA.indexOf(jefe.tipo) + 1}/5` : '1/1';
         texto(`Jefe ${num}`, '#f2f5fb', fBold15, 16);
-        texto((NOMBRES[jefe.tipo] || jefe.tipo).toUpperCase(), esRey && info.fase >= 2 ? '#ff9a78' : '#ffe066', fBold15, 18);
-        texto('vida:', '#dfe6f4', fBold13, 8);
+        texto((NOMBRES[jefe.tipo] || jefe.tipo).toUpperCase(), (esRey || esMadre) && info.fase >= 2 ? '#ff9a78' : '#ffe066', esMadre ? 'bold 14px system-ui, sans-serif' : fBold15, esMadre ? 14 : 18);
         const max = info.vidaMax || 3;
         const bw = 12, bh = 12, gap = 4;
-        for (let k = 0; k < max; k++) {
-            const lleno = k < info.vida;
-            ctx.fillStyle = lleno ? (esRey && info.fase >= 2 ? '#ffb199' : '#e8edf8') : 'rgba(255,255,255,0.16)';
-            ctx.fillRect(x + k * (bw + gap), y - bh / 2, bw, bh);
-            if (lleno) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + k * (bw + gap), y - bh / 2, bw, 3); }
+        if (esMadre) {
+            texto('pilares:', '#dfe6f4', fBold13, 8);
+            for (const pl of jefe.pilares) {
+                ctx.fillStyle = '#c7d0e2'; ctx.font = 'bold 11px system-ui, sans-serif';
+                const et = pl.id === 'izq' ? 'IZQ' : 'DER';
+                ctx.fillText(et, x, y + 1); x += ctx.measureText(et).width + 5;
+                for (let k = 0; k < (pl.vidaMax || 4); k++) {
+                    const lleno = k < pl.vida;
+                    ctx.fillStyle = lleno ? (info.fase >= 2 ? '#ffb199' : '#e8edf8') : 'rgba(255,255,255,0.16)';
+                    ctx.fillRect(x + k * 13, y - 5, 10, 11);
+                    if (lleno) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + k * 13, y - 5, 10, 3); }
+                }
+                x += (pl.vidaMax || 4) * 13 + 8;
+            }
+            texto(`${info.vida}/${max}`, '#dfe6f4', fBold13, 12);
+            texto(`intentos: ${intentos}`, '#c7d0e2', fBold13, 12);
+            texto(`t: ${tiempo.toFixed(1)} s`, '#c7d0e2', fBold13, 12);
+        } else {
+            texto('vida:', '#dfe6f4', fBold13, 8);
+            for (let k = 0; k < max; k++) {
+                const lleno = k < info.vida;
+                ctx.fillStyle = lleno ? (esRey && info.fase >= 2 ? '#ffb199' : '#e8edf8') : 'rgba(255,255,255,0.16)';
+                ctx.fillRect(x + k * (bw + gap), y - bh / 2, bw, bh);
+                if (lleno) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + k * (bw + gap), y - bh / 2, bw, 3); }
+            }
+            x += max * (bw + gap) + 8;
+            texto(`${info.vida}/${max}`, '#dfe6f4', fBold13, 18);
+            texto(`intentos: ${intentos}`, '#c7d0e2', fBold13, 16);
+            texto(`t: ${tiempo.toFixed(1)} s`, '#c7d0e2', fBold13, 16);
         }
-        x += max * (bw + gap) + 8;
-        texto(`${info.vida}/${max}`, '#dfe6f4', fBold13, 18);
-        texto(`intentos: ${intentos}`, '#c7d0e2', fBold13, 16);
-        texto(`t: ${tiempo.toFixed(1)} s`, '#c7d0e2', fBold13, 16);
         ctx.fillStyle = '#ff6b6b'; ctx.font = fBold15;
         ctx.fillText('♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives)), x, y);
         ctx.fillStyle = '#e8eefc'; ctx.font = fBold13; ctx.textAlign = 'right';
@@ -605,6 +817,9 @@
         if (jefe.tipo === 'lancero') {
             dibujarArena(tiempo);
             dibujarRey();
+        } else if (jefe.tipo === 'lanzarrocas') {
+            dibujarArenaMadre(tiempo);
+            dibujarMadre(tiempo);
         } else {
             dibujarFondoPrueba();
             bloqueRect(arena.suelo);

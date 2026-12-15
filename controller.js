@@ -4,16 +4,17 @@
 
 const C = Object.freeze({
     DT: 1 / 30,
-    MAX_RUN: 90, RUN_ACCEL: 600, RUN_FRICTION: 450, AIR_MULT: 0.65,
+    MAX_RUN: 90, SQUASH_RUN: 40, RUN_ACCEL: 600, RUN_FRICTION: 450, AIR_MULT: 0.65,
     GRAVITY: 900, MAX_FALL: 170, JUMP_SPEED: 230, VAR_JUMP_MULT: 0.45,
     COYOTE: 0.25, BUFFER: 0.15,
     DASH_SPEED: 240, DASH_TIME: 0.15, DASH_END_SPEED: 150, MAX_DASHES: 1,
-    WALL_SLIDE: 40, WALL_JUMP_X: 140, WALL_JUMP_Y: 215
+    WALL_SLIDE: 40, WALL_JUMP_X: 140, WALL_JUMP_Y: 215,
+    HIT_H: 38, SQUASH_H: 16          // alto del slime de pie y aplastado (esquiva dardos)
 });
 
 function createPlayer(x, y) {
     return {
-        x, y, vx: 0, vy: 0, onGround: true, facing: 1,
+        x, y, vx: 0, vy: 0, onGround: true, facing: 1, squashed: false,
         coyote: 0, buffer: 0, dashes: C.MAX_DASHES, dashTime: 0, dashX: 0, dashY: 0,
         prevJump: false, prevDash: false
     };
@@ -50,12 +51,16 @@ function step(p, input, solidAt) {
     const pared = paredIzq ? -1 : paredDer ? 1 : 0;
 
     if (p.dashTime > 0) {
+        p.squashed = false;
         p.dashTime -= dt;
         p.vx = p.dashX * C.DASH_SPEED;
         p.vy = p.dashY * C.DASH_SPEED;
         if (p.dashTime <= 0) { p.vx = p.dashX * C.DASH_END_SPEED; p.vy = 0; }
     } else {
-        if (move) { p.facing = move; p.vx = appr(p.vx, move * C.MAX_RUN, C.RUN_ACCEL * (p.onGround ? 1 : C.AIR_MULT) * dt); }
+        // aplastarse: mantener abajo aplana al slime (esquiva dardos, activa cuerdas/válvulas)
+        p.squashed = Boolean(input.down);
+        const maxRun = (p.squashed && p.onGround) ? C.SQUASH_RUN : C.MAX_RUN;
+        if (move) { p.facing = move; p.vx = appr(p.vx, move * maxRun, C.RUN_ACCEL * (p.onGround ? 1 : C.AIR_MULT) * dt); }
         else { p.vx = appr(p.vx, 0, C.RUN_FRICTION * dt); }
         const g = (p.vy < 0 && jumpHeld) ? C.GRAVITY * C.VAR_JUMP_MULT : C.GRAVITY;
         p.vy = Math.min(p.vy + g * dt, C.MAX_FALL);

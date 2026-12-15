@@ -2,8 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-    ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, TIPOS, crearJefe, actualizarJefe,
-    tocaJefe, tocaPinchos, estadoJefe, infoJefe, solidAtArena
+    ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
+    ARENA_LANZARROCAS, CFG_LANZARROCAS,
+    TIPOS, direccionPilar, crearJefe, actualizarJefe,
+    tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 } = require('./jefes.js');
 const { createPlayer, step } = require('./controller.js');
 
@@ -428,6 +430,181 @@ test('T1-12: saltar justo al empezar la embestida libra el golpe y el rey se est
     }
     assert.ok(contactosQuieto >= 1, 'quedarse quieto recibe el contacto de la embestida');
     assert.equal(jQuieto.golpes, 1, 'el rey igualmente se estrella contra los pinchos');
+});
+
+// ---------------------------------------------------------------------------
+// Jefe 2 - La Madre Lanzarrocas (T2-01..T2-12)
+// ---------------------------------------------------------------------------
+const rocaVuelo = (x, y, tx, ty) => ({ x, y, vx: 0, vy: 0, targetX: tx, targetY: ty, T: 1, t: 0, estado: 'vuelo', timer: 0, dir: 1, rot: 0, alive: true, paso: 0 });
+const rocaRueda = (x, dir) => ({ x, y: 370, vx: dir * CFG_LANZARROCAS.ROCA_RODAJE, vy: 0, targetX: x, targetY: 370, T: 0, t: 0, estado: 'rueda', timer: 0, dir, rot: 0, alive: true, paso: 0 });
+
+test('T2-01: la arena de la Madre Lanzarrocas tiene plataforma alta y 2 pilares de 4 HP', () => {
+    assert.equal(ARENA_LANZARROCAS.ancho, 800);
+    assert.equal(ARENA_LANZARROCAS.suelo.y, 390);
+    assert.equal(ARENA_LANZARROCAS.plataformaMadre.y, 120);
+    assert.equal(ARENA_LANZARROCAS.plataformaMadre.x, 300);
+    assert.equal(ARENA_LANZARROCAS.plataformaMadre.x + ARENA_LANZARROCAS.plataformaMadre.w, 740);
+    const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    assert.equal(j.pilares.length, 2);
+    assert.deepEqual(j.pilares.map((pl) => [pl.id, pl.x, pl.vida]), [['izq', 430, 4], ['der', 610, 4]]);
+    assert.equal(j.vida, 8);
+    assert.equal(j.vidaMax, 8);
+    assert.equal(j.golpes, 0);
+    assert.equal(j.estado, 'reposo');
+    assert.equal(j.x, CFG_LANZARROCAS.X_MADRE);
+    assert.equal(j.y, 120);
+    assert.equal(j.fase, 1);
+    // creado sin arena usa la de la Madre
+    assert.equal(crearJefe('lanzarrocas').arena.id, 'lanzarrocas');
+});
+
+test('T2-02/T2-12: la sombra sigue al jugador y la roca rueda al pilar vivo más cercano', () => {
+    // helpers de dirección: lados, centro y empate
+    const j0 = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    assert.equal(direccionPilar(j0, 180), 1, 'desde la izquierda va al pilar izquierdo');
+    assert.equal(direccionPilar(j0, 740), -1, 'desde la derecha va al pilar derecho');
+    assert.equal(direccionPilar(j0, 400), 1, 'desde el centro va al más cercano (izquierdo, x=442)');
+    assert.equal(direccionPilar(j0, 532), -1, 'en empate exacto va al más cercano al centro: el izquierdo, rodando hacia la izquierda');
+    j0.pilares[0].vida = 0;
+    assert.equal(direccionPilar(j0, 180), 1, 'con el izquierdo caído, desde la izquierda va al derecho');
+    j0.pilares[1].vida = 0;
+    assert.equal(direccionPilar(j0, 300), 1, 'sin pilares rueda hacia el centro');
+    assert.equal(direccionPilar(j0, 500), -1);
+
+    // ciclo real: reposo 0.6 s -> apunta (la sombra sigue al jugador) -> lanza -> recupera
+    const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    const pj = { x: 180, y: 390, onGround: true };
+    assert.equal(j.estado, 'reposo');
+    for (let k = 0; k < 36; k++) actualizarJefe(j, pj, DT, null);
+    assert.equal(j.estado, 'apunta');
+    assert.equal(j.sombraX, 180);
+    pj.x = 740; actualizarJefe(j, pj, DT, null);
+    assert.equal(j.sombraX, 740, 'la sombra sigue al jugador mientras apunta');
+    assert.equal(j.dir, 1);
+    pj.x = 5; actualizarJefe(j, pj, DT, null);
+    assert.equal(j.sombraX, CFG_LANZARROCAS.SOMBRA_MARGEN, 'la sombra se queda dentro de los márgenes');
+    pj.x = 180;
+    const ev = [];
+    for (let k = 0; k < 48; k++) { actualizarJefe(j, pj, DT, null); ev.push(...j.eventos); }
+    assert.ok(ev.some((e) => e.tipo === 'madreLanza'));
+    assert.equal(j.estado, 'lanza');
+    assert.equal(j.rocas.length, 1);
+    const roca = j.rocas[0];
+    assert.equal(roca.targetX, 180, 'el objetivo queda fijado en la x del jugador al lanzar');
+    assert.equal(roca.estado, 'vuelo');
+    // vuela en parábola ~0.85 s y aterriza en el suelo
+    let ticksVuelo = 0;
+    while (roca.estado === 'vuelo' && ticksVuelo < 120) { actualizarJefe(j, pj, DT, null); ticksVuelo++; }
+    assert.equal(roca.estado, 'aterriza');
+    assert.ok(ticksVuelo >= 46 && ticksVuelo <= 53, 'vuelo de ~0.85 s: ' + ticksVuelo);
+    assert.equal(roca.y, 370, 'aterriza sobre el suelo (390 - 20)');
+    assert.equal(roca.dir, 1, 'desde 180 rueda hacia la derecha, al pilar izquierdo');
+    let ticksRod = 0;
+    while (roca.estado === 'aterriza' && ticksRod < 30) { actualizarJefe(j, pj, DT, null); ticksRod++; }
+    assert.equal(roca.estado, 'rueda');
+
+    // desde la derecha (x=740) la siguiente roca rueda hacia el pilar derecho
+    const j2 = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    const pj2 = { x: 740, y: 390, onGround: true };
+    for (let k = 0; k < 36 + 48; k++) actualizarJefe(j2, pj2, DT, null);
+    assert.equal(j2.rocas.length, 1);
+    assert.equal(j2.rocas[0].targetX, 740);
+    let tt = 0;
+    while (j2.rocas[0].estado === 'vuelo' && tt < 120) { actualizarJefe(j2, pj2, DT, null); tt++; }
+    assert.equal(j2.rocas[0].dir, -1, 'desde 740 rueda hacia la izquierda, al pilar derecho');
+});
+
+test('T2-04/T2-05: 4 rocas derriban el primer pilar (fase 2 + enojo) y 8 rocas derrotan a la Madre', () => {
+    const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    const pj = { x: 180, y: 390, onGround: true };
+    let lanzadas = 0, enojos = 0, caidas = 0, puente = 0, golpesPilar = 0, t = 0, tFase2 = 0, ordenCaidas = [];
+    let primerPilarEn0 = false;
+    for (let k = 0; k < 60 * 60 && !j.victoria; k++) {
+        actualizarJefe(j, pj, DT, null);
+        t += DT;
+        for (const e of j.eventos) {
+            if (e.tipo === 'madreLanza') lanzadas++;
+            else if (e.tipo === 'madreEnojo') enojos++;
+            else if (e.tipo === 'pilarGolpe') golpesPilar++;
+            else if (e.tipo === 'pilarCae') { caidas++; ordenCaidas.push(e.pilar); }
+            else if (e.tipo === 'puenteCae') puente++;
+        }
+        if (j.pilares[0].vida === 0 && !primerPilarEn0) { primerPilarEn0 = true; tFase2 = t; assert.equal(j.fase, 2, 'al caer el primer pilar pasa a fase 2'); assert.equal(j.victoria, false); }
+    }
+    assert.equal(j.pilares[0].vida, 0);
+    assert.equal(j.pilares[1].vida, 0);
+    assert.equal(j.vida, 0);
+    assert.equal(j.golpes, 8);
+    assert.ok(lanzadas >= 8 && lanzadas <= 10, 'hacen falta 8 impactos (4 por pilar); alguna roca extra puede quedar en vuelo al caer: ' + lanzadas);
+    assert.equal(golpesPilar, 8);
+    assert.deepEqual(ordenCaidas, ['izq', 'der']);
+    assert.equal(caidas, 2);
+    assert.equal(enojos, 1, 'se enoja una sola vez');
+    assert.equal(puente, 1, 'el puente se derrumba al caer el segundo pilar');
+    assert.equal(j.estado, 'derrota');
+    assert.equal(j.victoria, true);
+    assert.ok(tFase2 > 4 && t > tFase2 + 4, 'la fase 2 acelera la pelea (t=' + t.toFixed(1) + ' s)');
+});
+
+test('T2-05: en fase 2 los tiempos de reposo y apunte son más cortos', () => {
+    // fase 1: reposo 0.6 s (36 ticks a 1/60); fase 2: 0.3 s (18 ticks)
+    for (const [fase, esperado] of [[1, 36], [2, 18]]) {
+        const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+        j.fase = fase;
+        const pj = { x: 400, y: 390, onGround: true };
+        let ticks = 0;
+        while (j.estado === 'reposo' && ticks < 120) { actualizarJefe(j, pj, DT, null); ticks++; }
+        assert.equal(j.estado, 'apunta');
+        assert.equal(ticks, esperado, 'reposo fase ' + fase);
+        let tickA = 0;
+        while (j.estado === 'apunta' && tickA < 120) { actualizarJefe(j, pj, DT, null); tickA++; }
+        assert.equal(Math.round(tickA), Math.round((fase === 2 ? CFG_LANZARROCAS.APUNTA_2 : CFG_LANZARROCAS.APUNTA) * 60), 'apunte fase ' + fase);
+    }
+});
+
+test('T2-06: el contacto con la roca (cayendo o rodando) daña, y saltar por encima de la que rueda lo libra', () => {
+    const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    assert.equal(tocaJefe(j, { x: 400, y: 390 }), false, 'sin rocas no daña');
+    j.rocas.push(rocaRueda(400, 1));
+    assert.equal(tocaJefe(j, { x: 410, y: 390 }), true, 'roca rodando a la altura del suelo');
+    assert.equal(tocaJefe(j, { x: 424, y: 390 }), false, 'fuera del ancho de choque');
+    assert.equal(tocaJefe(j, { x: 400, y: 350 }), false, 'saltando por encima no toca');
+    assert.equal(tocaJefe(j, { x: 400, y: 356 }), false, 'justo en el borde del alto de choque (34 px) libra');
+    assert.equal(tocaJefe(j, { x: 400, y: 357 }), true, 'un píxel por debajo del borde sí toca');
+    const r = tocaRoca(j, { x: 400, y: 390 });
+    assert.ok(r && r.estado === 'rueda', 'tocaRoca devuelve la roca para el retroceso');
+    // roca en vuelo: golpea si el slime está a su altura
+    j.rocas.length = 0;
+    j.rocas.push(rocaVuelo(400, 200, 400, 370));
+    assert.equal(tocaJefe(j, { x: 405, y: 230 }), true);
+    assert.equal(tocaJefe(j, { x: 430, y: 230 }), false);
+    assert.equal(tocaJefe(j, { x: 405, y: 330 }), false);
+    // en derrota ya no daña
+    j.estado = 'derrota';
+    j.rocas.length = 0; j.rocas.push(rocaRueda(400, 1));
+    assert.equal(tocaJefe(j, { x: 400, y: 390 }), false);
+});
+
+test('T2-11: una roca que sale de la pantalla no daña ni golpea pilares; solo rompe el pilar que toca', () => {
+    const j = crearJefe('lanzarrocas', ARENA_LANZARROCAS);
+    j.estado = 'recupera'; j.estadoT = 0;
+    j.rocas.push(rocaRueda(790, 1));
+    for (let k = 0; k < 25; k++) {
+        actualizarJefe(j, { x: 100, y: 390, onGround: true }, DT, null);
+        assert.equal(tocaJefe(j, { x: 400, y: 390 }), false);
+        assert.equal(j.eventos.some((e) => e.tipo === 'pilarGolpe'), false);
+    }
+    assert.equal(j.rocas.length, 0, 'la roca sale y desaparece');
+    assert.equal(j.pilares[0].vida, 4);
+    assert.equal(j.pilares[1].vida, 4);
+    // una roca que pasa junto a un pilar vivo lo golpea una sola vez y se rompe
+    j.rocas.push(rocaRueda(400, 1));
+    let golpes = [];
+    for (let k = 0; k < 30; k++) { actualizarJefe(j, { x: 100, y: 390, onGround: true }, DT, null); golpes.push(...j.eventos.filter((e) => e.tipo === 'pilarGolpe')); }
+    assert.equal(golpes.length, 1);
+    assert.equal(golpes[0].pilar, 'izq');
+    assert.equal(j.pilares[0].vida, 3);
+    assert.equal(j.rocas.length, 0, 'la roca se rompe en el choque');
 });
 
 test('T1-11: el salto del slime (65 px) supera el alto del hitbox (42 px) en el punto justo', () => {

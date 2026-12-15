@@ -39,6 +39,42 @@ const ARENA_LANCERO = Object.freeze({
     salida: { x: 400, y: 40 }
 });
 
+// T2-01: arena de La Madre Lanzarrocas. Plataforma alta inalcanzable y dos pilares de 4 golpes.
+const ARENA_LANZARROCAS = Object.freeze({
+    id: 'lanzarrocas',
+    ancho: 800,
+    alto: 450,
+    suelo: { x: 0, y: 390, w: 800, h: 60 },
+    plataformaMadre: { x: 300, y: 120, w: 440, h: 18 },
+    pilares: [
+        { id: 'izq', x: 430, y: 138, w: 24, h: 252, vida: 4 },
+        { id: 'der', x: 610, y: 138, w: 24, h: 252, vida: 4 }
+    ],
+    plataformas: [],
+    paredes: [],
+    spawn: { x: 100, y: 390 },
+    salida: { x: 400, y: 40 }
+});
+
+// Ajustes de La Madre Lanzarrocas (Jefe 2). Ciclo reposo -> apunta -> lanza -> recupera.
+const CFG_LANZARROCAS = Object.freeze({
+    X_MADRE: 520, Y_MADRE: 120,
+    REPOSO: 0.6, REPOSO_2: 0.3,
+    APUNTA: 0.8, APUNTA_2: 0.55,
+    LANZA: 0.3,
+    RECUPERA: 0.5, RECUPERA_2: 0.35,
+    ENOJO: 0.7,
+    DERROTA: 2.0,
+    VUELO: 0.85, ROCA_GRAV: 720,
+    ROCA_RODAJE: 195, ROCA_RADIO: 22,
+    ATERRIZA: 0.15,
+    PILAR_VIDA: 4,
+    SOMBRA_MARGEN: 40,
+    HIT_ALTO: 34,        // alto de la roca rodando: saltarla por encima libra el golpe
+    CHOQUE_X: 22,        // semiancho de choque contra el jugador
+    CAIDA_X: 16          // semiancho de la roca en vuelo
+});
+
 // Ajustes del Rey Lancero (T1-03/T1-04/T1-05 y pulido T1-12).
 // T1-12: durante el aviso se coloca a AVISO_DIST del jugador (paso atrás si está
 // demasiado cerca) para que el salto justo al empezar la embestida siempre funcione;
@@ -70,6 +106,7 @@ function crearJefe(tipo, arena) {
     if (!TIPOS.includes(tipo)) throw new Error('jefe desconocido: ' + tipo);
     let a = arena || ARENA_PRUEBA;
     if (tipo === 'lancero' && !(a.pinchos && a.pinchos.length && a.patrulla)) a = ARENA_LANCERO;
+    if (tipo === 'lanzarrocas' && !(a.pilares && a.pilares.length && a.plataformaMadre)) a = ARENA_LANZARROCAS;
     const j = {
         tipo, arena: a, x: 400, y: a.suelo ? a.suelo.y : 390, vx: 0, vy: 0, dir: -1,
         fase: 1, vida: 3, vidaMax: 3, golpes: 0, activo: true, victoria: false, t: 0,
@@ -84,6 +121,20 @@ function crearJefe(tipo, arena) {
         j.y = a.suelo.y;
         j.dir = -1;
         j.objetivoX = j.x;
+    } else if (tipo === 'lanzarrocas') {
+        j.pilares = a.pilares.map((pl) => ({ ...pl, vida: pl.vida || CFG_LANZARROCAS.PILAR_VIDA, vidaMax: pl.vida || CFG_LANZARROCAS.PILAR_VIDA }));
+        j.vidaMax = j.pilares.reduce((s, pl) => s + pl.vida, 0);
+        j.vida = j.vidaMax;
+        j.golpes = 0;
+        j.x = CFG_LANZARROCAS.X_MADRE;
+        j.y = a.plataformaMadre ? a.plataformaMadre.y : CFG_LANZARROCAS.Y_MADRE;
+        j.dir = 1;
+        j.estado = 'reposo';
+        j.estadoT = 0;
+        j.sombraX = a.spawn ? a.spawn.x : 100;
+        j.rocas = [];
+        j.enojoAnunciado = false;
+        j.fase = 1;
     }
     return j;
 }
@@ -230,6 +281,172 @@ function actualizarLancero(j, player, dt, op) {
     return j;
 }
 
+// --- La Madre Lanzarrocas (lógica pura, Jefe 2) -----------------------------
+// Elige la dirección de rodadura hacia el pilar vivo más cercano a la roca;
+// si hay empate, hacia el más cercano al centro de la arena.
+function direccionPilar(j, rocaX) {
+    const A = j.arena || ARENA_LANZARROCAS;
+    const centro = (A.ancho || 800) / 2;
+    const vivos = (j.pilares || []).filter((pl) => pl.vida > 0);
+    if (!vivos.length) return rocaX < centro ? 1 : -1;
+    let mejor = null, mejorD = Infinity, mejorC = Infinity;
+    for (const pl of vivos) {
+        const cx = pl.x + pl.w / 2;
+        const d = Math.abs(cx - rocaX);
+        const dc = Math.abs(cx - centro);
+        if (d < mejorD - 1e-9 || (Math.abs(d - mejorD) <= 1e-9 && dc < mejorC - 1e-9)) {
+            mejor = pl; mejorD = d; mejorC = dc;
+        }
+    }
+    const cx = mejor.x + mejor.w / 2;
+    if (Math.abs(cx - rocaX) < 1e-9) return cx >= centro ? -1 : 1;
+    return cx > rocaX ? 1 : -1;
+}
+
+function lanzarRocaMadre(j, sueloY) {
+    const CFG = CFG_LANZARROCAS;
+    const A = j.arena || ARENA_LANZARROCAS;
+    const ancho = A.ancho || 800;
+    const x0 = j.x, y0 = j.y - 34;
+    const tx = clamp(j.sombraX, CFG.SOMBRA_MARGEN, ancho - CFG.SOMBRA_MARGEN);
+    const ty = sueloY - 20;
+    const T = CFG.VUELO;
+    const vx = (tx - x0) / T;
+    const vy = (ty - y0 - 0.5 * CFG.ROCA_GRAV * T * T) / T;
+    j.rocas.push({
+        x: x0, y: y0, vx, vy, targetX: tx, targetY: ty, T, t: 0,
+        estado: 'vuelo', timer: 0, dir: 1, rot: 0, alive: true, paso: 0
+    });
+}
+
+function actualizarLanzarrocas(j, player, dt) {
+    const CFG = CFG_LANZARROCAS;
+    const A = (j.arena && j.arena.pilares) ? j.arena : ARENA_LANZARROCAS;
+    const sueloY = A.suelo ? A.suelo.y : 390;
+    const ancho = A.ancho || 800;
+    const px = player ? player.x : j.sombraX;
+    const fase2 = j.fase >= 2;
+    const durReposo = fase2 ? CFG.REPOSO_2 : CFG.REPOSO;
+    const durApunta = fase2 ? CFG.APUNTA_2 : CFG.APUNTA;
+    const durRecupera = fase2 ? CFG.RECUPERA_2 : CFG.RECUPERA;
+
+    j.estadoT += dt;
+
+    switch (j.estado) {
+    case 'reposo':
+        if (cerca(j.estadoT, durReposo)) {
+            j.sombraX = clamp(px, CFG.SOMBRA_MARGEN, ancho - CFG.SOMBRA_MARGEN);
+            entrar(j, 'apunta', 'madreApunta');
+        }
+        break;
+    case 'apunta':
+        // la sombra del objetivo sigue al jugador mientras apunta
+        j.sombraX = clamp(px, CFG.SOMBRA_MARGEN, ancho - CFG.SOMBRA_MARGEN);
+        j.dir = j.sombraX >= j.x ? 1 : -1;
+        if (cerca(j.estadoT, durApunta)) {
+            lanzarRocaMadre(j, sueloY);
+            entrar(j, 'lanza', 'madreLanza');
+        }
+        break;
+    case 'lanza':
+        if (cerca(j.estadoT, CFG.LANZA)) entrar(j, 'recupera', null);
+        break;
+    case 'recupera':
+        if (cerca(j.estadoT, durRecupera)) {
+            if (fase2 && !j.enojoAnunciado) {
+                j.enojoAnunciado = true;
+                entrar(j, 'enojo', 'madreEnojo');
+            } else {
+                entrar(j, 'reposo', null);
+            }
+        }
+        break;
+    case 'enojo':
+        if (cerca(j.estadoT, CFG.ENOJO)) entrar(j, 'reposo', null);
+        break;
+    case 'derrota':
+        // el puente se inclina y ella cae: la victoria se marca al terminar la animación
+        if (cerca(j.estadoT, CFG.DERROTA)) j.victoria = true;
+        break;
+    default:
+        break;
+    }
+
+    // Rocas gigantes: parabola -> aterrizaje -> rodadura hacia un pilar -> choque
+    for (const r of j.rocas) {
+        if (!r.alive) continue;
+        if (r.estado === 'vuelo') {
+            r.t += dt;
+            r.vy += CFG.ROCA_GRAV * dt;
+            r.x += r.vx * dt;
+            r.y += r.vy * dt;
+            r.rot += 6 * dt;
+            if (r.t >= r.T) {
+                r.x = clamp(r.targetX, 20, ancho - 20);
+                r.y = sueloY - 20;
+                r.vx = 0; r.vy = 0;
+                r.estado = 'aterriza';
+                r.timer = CFG.ATERRIZA;
+                r.dir = direccionPilar(j, r.x);
+                j.eventos.push({ tipo: 'rocaCae', x: r.x, y: sueloY });
+            }
+        } else if (r.estado === 'aterriza') {
+            r.timer -= dt;
+            if (r.timer <= 0) {
+                r.estado = 'rueda';
+                r.vx = r.dir * CFG.ROCA_RODAJE;
+                r.paso = 0;
+            }
+        } else if (r.estado === 'rueda') {
+            r.x += r.dir * CFG.ROCA_RODAJE * dt;
+            r.rot += r.dir * 7 * dt;
+            r.paso += Math.abs(CFG.ROCA_RODAJE * dt);
+            if (r.paso >= 46) { r.paso = 0; j.eventos.push({ tipo: 'rocaRueda', x: r.x }); }
+            for (const pl of j.pilares) {
+                if (pl.vida <= 0) continue;
+                const cx = pl.x + pl.w / 2;
+                if (Math.abs(r.x - cx) <= pl.w / 2 + CFG.ROCA_RADIO) {
+                    pl.vida = Math.max(0, pl.vida - 1);
+                    r.alive = false;
+                    j.vida = j.pilares.reduce((s, p2) => s + p2.vida, 0);
+                    j.golpes = j.vidaMax - j.vida;
+                    j.eventos.push({ tipo: 'pilarGolpe', pilar: pl.id, vida: pl.vida, x: cx, y: sueloY - 50 });
+                    if (pl.vida <= 0) {
+                        j.eventos.push({ tipo: 'pilarCae', pilar: pl.id, x: cx, y: 300 });
+                        if (j.vida <= 0) {
+                            entrar(j, 'derrota', 'puenteCae');
+                        } else if (j.fase === 1) {
+                            j.fase = 2;
+                            j.enojoHecho = true;
+                        }
+                    }
+                    break;
+                }
+            }
+            if (r.alive && (r.x < -50 || r.x > ancho + 50)) r.alive = false;
+        }
+    }
+    j.rocas = j.rocas.filter((r) => r.alive);
+    return j;
+}
+
+// Devuelve la roca que toca al jugador (o null). Sirve para saber dirección de retroceso.
+function tocaRoca(j, player) {
+    if (!j || j.tipo !== 'lanzarrocas' || !j.activo || j.estado === 'derrota') return null;
+    const A = (j.arena && j.arena.suelo) ? j.arena : ARENA_LANZARROCAS;
+    const sueloY = A.suelo ? A.suelo.y : 390;
+    const CFG = CFG_LANZARROCAS;
+    for (const r of (j.rocas || [])) {
+        if (!r.alive) continue;
+        if (r.estado === 'rueda') {
+            if (Math.abs(player.x - r.x) <= CFG.CHOQUE_X && player.y > sueloY - CFG.HIT_ALTO && player.y <= sueloY + 4) return r;
+        } else if (r.estado === 'vuelo') {
+            if (Math.abs(player.x - r.x) <= CFG.CAIDA_X && player.y > r.y - 16 && player.y - 34 < r.y + 14) return r;
+        }
+    }
+    return null;
+}
+
 // Lógica por tipo. El dummy no ataca: sirve para validar la integración.
 function actualizarJefe(j, player, dt, solidAt, opciones) {
     j.eventos = [];
@@ -237,6 +454,7 @@ function actualizarJefe(j, player, dt, solidAt, opciones) {
     j.t += dt;
     if (j.tipo === 'dummy') return j;
     if (j.tipo === 'lancero') return actualizarLancero(j, player, dt, opciones || {});
+    if (j.tipo === 'lanzarrocas') return actualizarLanzarrocas(j, player, dt);
     return j;
 }
 
@@ -245,6 +463,7 @@ function actualizarJefe(j, player, dt, solidAt, opciones) {
 const ESTADOS_INOFENSIVOS = ['estrellado', 'enojo', 'vuelve', 'derrota'];
 function tocaJefe(j, player) {
     if (!j.activo) return false;
+    if (j.tipo === 'lanzarrocas') return tocaRoca(j, player) !== null;
     if (j.tipo === 'lancero' && ESTADOS_INOFENSIVOS.includes(j.estado)) return false;
     const CFG = CFG_LANCERO;
     return Math.abs(player.x - j.x) <= CFG.HIT_W / 2
@@ -276,8 +495,10 @@ function solidAtArena(arena) {
 }
 
 const api = {
-    ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, TIPOS, ESTADOS_INOFENSIVOS,
-    crearJefe, actualizarJefe, tocaJefe, tocaPinchos, estadoJefe, infoJefe, solidAtArena
+    ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
+    ARENA_LANZARROCAS, CFG_LANZARROCAS,
+    TIPOS, ESTADOS_INOFENSIVOS, direccionPilar,
+    crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') window.Jefes = api;

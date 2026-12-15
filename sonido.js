@@ -275,6 +275,73 @@
             ruido({ dur: 0.5, vol: 0.035, tipo: 'highpass', f0: 4200, cuando: 1.26, ataque: 0.05 });
         }
 
+        // --- Jefe 2: La Madre Lanzarrocas + tablas del puente frágil ---
+        function madreApunta() {
+            osc({ f0: 92, f1: 68, dur: 0.5, tipo: 'triangle', vol: 0.10, ataque: 0.04 });
+            osc({ f0: 138, f1: 104, dur: 0.4, tipo: 'sawtooth', vol: 0.05, cuando: 0.05, ataque: 0.04 });
+            ruido({ dur: 0.55, vol: 0.08, tipo: 'bandpass', f0: 300, f1: 540, q: 1.6, ataque: 0.06 });
+        }
+        function madreLanza() {
+            osc({ f0: 185, f1: 130, dur: 0.12, tipo: 'square', vol: 0.07, ataque: 0.006 });
+            osc({ f0: 140, f1: 88, dur: 0.2, tipo: 'triangle', vol: 0.10, ataque: 0.01 });
+            osc({ f0: 700, f1: 220, dur: 0.42, tipo: 'sine', vol: 0.045, cuando: 0.08, ataque: 0.03 });
+            ruido({ dur: 0.42, vol: 0.09, tipo: 'bandpass', f0: 950, f1: 360, q: 1.3, cuando: 0.1, ataque: 0.03 });
+        }
+        function rocaCae() {
+            osc({ f0: 112, f1: 38, dur: 0.28, tipo: 'sine', vol: 0.26, ataque: 0.003 });
+            ruido({ dur: 0.22, vol: 0.15, tipo: 'lowpass', f0: 620, f1: 120, q: 0.8 });
+            ruido({ dur: 0.1, vol: 0.06, tipo: 'bandpass', f0: 1400, f1: 420, q: 1.4, cuando: 0.01 });
+        }
+        function rocaRueda() {
+            osc({ f0: 82, f1: 64, dur: 0.085, tipo: 'triangle', vol: 0.065, ataque: 0.004 });
+            ruido({ dur: 0.06, vol: 0.05, tipo: 'lowpass', f0: 380, f1: 160, q: 1 });
+            osc({ f0: 74, f1: 58, dur: 0.07, tipo: 'triangle', vol: 0.045, cuando: 0.085, ataque: 0.004 });
+        }
+        function pilarGolpe() {
+            osc({ f0: 190, f1: 78, dur: 0.16, tipo: 'square', vol: 0.10, ataque: 0.002 });
+            ruido({ dur: 0.2, vol: 0.16, tipo: 'bandpass', f0: 920, f1: 380, q: 2.2, ataque: 0.002 });
+            ruido({ dur: 0.05, vol: 0.06, tipo: 'highpass', f0: 2400 });
+        }
+        function pilarCae() {
+            osc({ f0: 130, f1: 34, dur: 0.5, tipo: 'sawtooth', vol: 0.18, ataque: 0.004 });
+            ruido({ dur: 0.55, vol: 0.20, tipo: 'lowpass', f0: 900, f1: 120, q: 0.7 });
+            for (let i = 0; i < 4; i++) {
+                ruido({ dur: 0.09, vol: 0.085 - i * 0.015, tipo: 'lowpass', f0: 520, f1: 190, q: 1.1, cuando: 0.14 + i * 0.085 });
+            }
+        }
+        function madreEnojo() {
+            osc({ f0: 78, f1: 150, dur: 0.5, tipo: 'sawtooth', vol: 0.12, ataque: 0.05, curva: 'lin' });
+            osc({ f0: 118, f1: 190, dur: 0.42, tipo: 'square', vol: 0.045, ataque: 0.04, curva: 'lin' });
+            osc({ f0: 55, f1: 62, dur: 0.52, tipo: 'triangle', vol: 0.10, ataque: 0.05 });
+            ruido({ dur: 0.5, vol: 0.11, tipo: 'bandpass', f0: 300, f1: 720, q: 1.2, ataque: 0.07 });
+            ruido({ dur: 0.35, vol: 0.035, tipo: 'highpass', f0: 2400, f1: 3200, cuando: 0.18, ataque: 0.06 });
+        }
+        function puenteCae() {
+            // estruendo grande + caída de escombros + jingle de victoria
+            osc({ f0: 150, f1: 32, dur: 0.6, tipo: 'sine', vol: 0.26, ataque: 0.003 });
+            ruido({ dur: 0.65, vol: 0.22, tipo: 'lowpass', f0: 700, f1: 90, q: 0.7 });
+            osc({ f0: 110, f1: 36, dur: 0.4, tipo: 'sawtooth', vol: 0.11, cuando: 0.26, ataque: 0.004 });
+            ruido({ dur: 0.4, vol: 0.14, tipo: 'lowpass', f0: 600, f1: 110, q: 0.9, cuando: 0.26 });
+            const notas = [[523.25, 0.72], [659.25, 0.84], [783.99, 0.96], [1046.5, 1.08], [1318.5, 1.22]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.075, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.026, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.065], [1318.5, 0.052], [1568.0, 0.05]]) {
+                osc({ f0: f, f1: f, dur: 0.5, tipo: 'triangle', vol: v, cuando: 1.36, ataque: 0.012 });
+            }
+            ruido({ dur: 0.45, vol: 0.033, tipo: 'highpass', f0: 4200, cuando: 1.38, ataque: 0.05 });
+        }
+        function tablaCruje() {
+            ruido({ dur: 0.09, vol: 0.07, tipo: 'bandpass', f0: 520, f1: 940, q: 3, ataque: 0.004 });
+            osc({ f0: 180, f1: 138, dur: 0.07, tipo: 'square', vol: 0.035, ataque: 0.004 });
+        }
+        function tablaCae() {
+            ruido({ dur: 0.16, vol: 0.10, tipo: 'lowpass', f0: 1200, f1: 300, q: 1 });
+            osc({ f0: 220, f1: 90, dur: 0.14, tipo: 'triangle', vol: 0.06, ataque: 0.004 });
+            ruido({ dur: 0.05, vol: 0.055, tipo: 'highpass', f0: 2200 });
+        }
+
         // --- Slime con casco de punta: pasos gomosos con tintineo de casco ---
         function picosPaso(alt) {
             const p = alt ? 1.07 : 1;
@@ -587,6 +654,7 @@
             slimePaso, slimeSalto, slimeSaltoPared, slimeAterriza, slimeDash, slimeDano, slimeMuerte, slimeReaparece,
             reiniciar, nivelNuevo, lanceroPaso, lanceroAviso, lanceroCarga, lanceroChoque, lanceroCansado, lanceroDerrota,
             reyAviso, reyCarga, reyPaso, reyFinta, reyEstrella, reyAturdido, reyEnojo, reyDerrota,
+            madreApunta, madreLanza, rocaCae, rocaRueda, pilarGolpe, pilarCae, madreEnojo, puenteCae, tablaCruje, tablaCae,
             picosPaso, picosPincho, picosDerrota, rocaApuntar, rocaLanzar, rocaVuelo, rocaImpacto, rocaGolpe,
             lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
@@ -629,6 +697,7 @@
     const nombres = ['slimePaso', 'slimeSalto', 'slimeSaltoPared', 'slimeAterriza', 'slimeDash', 'slimeDano', 'slimeMuerte', 'slimeReaparece',
         'reiniciar', 'nivelNuevo', 'lanceroPaso', 'lanceroAviso', 'lanceroCarga', 'lanceroChoque', 'lanceroCansado', 'lanceroDerrota',
         'reyAviso', 'reyCarga', 'reyPaso', 'reyFinta', 'reyEstrella', 'reyAturdido', 'reyEnojo', 'reyDerrota',
+        'madreApunta', 'madreLanza', 'rocaCae', 'rocaRueda', 'pilarGolpe', 'pilarCae', 'madreEnojo', 'puenteCae', 'tablaCruje', 'tablaCae',
         'picosPaso', 'picosPincho', 'picosDerrota', 'rocaApuntar', 'rocaLanzar', 'rocaVuelo', 'rocaImpacto', 'rocaGolpe',
         'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',

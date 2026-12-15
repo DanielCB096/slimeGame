@@ -8,6 +8,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const REYES = ['reyAviso', 'reyCarga', 'reyPaso', 'reyFinta', 'reyEstrella', 'reyAturdido', 'reyEnojo', 'reyDerrota'];
+const MADRE = ['madreApunta', 'madreLanza', 'rocaCae', 'rocaRueda', 'pilarGolpe', 'pilarCae', 'madreEnojo', 'puenteCae'];
+const PUENTE = ['tablaCruje', 'tablaCae'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };
@@ -84,6 +86,24 @@ test('T1-08: reyDerrota es un jingle largo (golpe + redoble + notas de victoria)
     const o0 = ctx.stats.osc;
     Sonido.reyDerrota();
     assert.ok(ctx.stats.osc - o0 >= 20, 'redoble y acorde final programan muchas notas: ' + (ctx.stats.osc - o0));
+});
+
+test('Jefe 2: el API expone los sonidos de la Madre Lanzarrocas y del puente frágil', () => {
+    const { Sonido, ctx } = cargarSonido();
+    for (const n of [...MADRE, ...PUENTE]) {
+        assert.equal(typeof Sonido[n], 'function', 'falta ' + n);
+        assert.doesNotThrow(() => Sonido[n]());
+    }
+    Sonido.iniciar(ctx);
+    for (const n of [...MADRE, ...PUENTE]) {
+        const o0 = ctx.stats.osc, r0 = ctx.stats.ruido;
+        Sonido[n]();
+        assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
+    }
+    // puenteCae es un estruendo + jingle largo
+    const o0 = ctx.stats.osc;
+    Sonido.puenteCae();
+    assert.ok(ctx.stats.osc - o0 >= 10, 'puenteCae incluye notas de victoria');
 });
 
 test('T1-08: alternarSilencio sigue funcionando con el motor nuevo', () => {

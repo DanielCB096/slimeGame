@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -8,7 +8,7 @@
     html, body { margin: 0; height: 100%; background: #1d2233; font-family: system-ui, sans-serif; color: #d8deee; }
     main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 100%; }
     canvas { width: min(96vw, 960px); aspect-ratio: 16 / 9; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 10px 30px #0008; background: #79b4d6; }
-    p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
+    p { margin: 0; font-size: 0.9rem; opacity: 0.85; text-align: center; }
     kbd { background: #2c3350; border-radius: 4px; padding: 1px 6px; }
     #colores { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; opacity: 0.9; }
     #colores button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #ffffff45; cursor: pointer; }
@@ -19,7 +19,7 @@
 <body>
   <main>
     <canvas id="lienzo" width="800" height="450"></canvas>
-    <p><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd> / <kbd>Z</kbd> saltar (mantén) · <kbd>X</kbd> dash (8 direcciones con flechas) · <kbd>R</kbd> reiniciar · <kbd>Enter</kbd> siguiente nivel / Piso de los jefes · <kbd>C</kbd> color · <kbd>M</kbd> sonido</p>
+    <p><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd> / <kbd>Z</kbd> saltar (mantén) · <kbd>X</kbd> dash (8 direcciones con flechas) · <kbd>↓</kbd> aplastarse · <kbd>R</kbd> reiniciar · <kbd>Enter</kbd> siguiente nivel / Piso de los jefes · <kbd>C</kbd> color · <kbd>M</kbd> sonido</p>
     <div id="colores" role="group" aria-label="Color del slime"></div>
   </main>
   <script src="controller.js"></script>
@@ -27,6 +27,7 @@
   <script src="trampas.js"></script>
   <script src="peligros.js"></script>
   <script src="camara.js"></script>
+  <script src="puente.js"></script>
   <script src="cueva.js"></script>
   <script src="sonido.js"></script>
   <script src="escena.js"></script>

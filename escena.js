@@ -2,7 +2,8 @@
 (() => {
     'use strict';
     const { C, createPlayer, step } = window.Controlador;
-    const { createEnemy, updateEnemy, touchResult } = window.Enemigos;
+    const { createEnemy, updateEnemy, touchResult, dartPlatformAt, rockPlatformAt, rockWallAt } = window.Enemigos;
+    const { crearTablas, solidAtTablas, actualizarTablas } = window.Puente;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -95,6 +96,83 @@
             estrellasGrandes: [[3385, 360]] // secreto detrás de la cascada chiquita
         },
         {
+            // Nivel 2 (Mundo 1 del diseño): Colinas de la Pradera.
+            // Tramo 1 colinas y casco de punta · tramo 2 puente de tablas frágiles · tramo 3 lanzarrocas
+            // (la 2.ª roca cae en el hoyo y hace de puente) · tramo 4 cuevita con piedras caedoras y secreto ·
+            // tramo 5 ladera con lanceros/lanzarrocas · tramo 6 boca de la cueva grande (meta).
+            nombre: 'Colinas de la Pradera', tema: 'colinas', ancho: 4640,
+            spawn: { x: 60, y: 390 }, meta: { x: 4520, y: 237 },
+            colinas: true, sinCueva: true, bocaCueva: true, caidaY: 500,
+            cuevita: { x0: 3000, x1: 3660 },
+            solidos: [
+                // tramo 1: colinas (0..600) con escalones altos
+                [0, 390, 600, 60],
+                [170, 336, 100, 16],
+                [315, 286, 100, 16],
+                [460, 236, 120, 16],
+                // tramo 1: cruce del primer hoyo de pinchos (600..980) por plataformas
+                [610, 336, 100, 16],
+                [770, 300, 100, 16],
+                [930, 262, 110, 16],
+                // tramo 2: suelo con bandera 1 y barranco del puente (1360..1660)
+                [980, 390, 380, 60],
+                // ruta secreta bajo el puente: repisa y escalón para volver arriba
+                [1460, 438, 110, 14],
+                [1600, 412, 50, 14],
+                // tramo 2/3: orilla derecha con el primer lancero
+                [1660, 390, 260, 60],
+                // tramo 3: arena de los lanzarrocas (1940..2380) y hueco de 64 con pinchos
+                [1940, 390, 440, 60],
+                [2444, 390, 1216, 60],
+                // tramo 4: cuevita (3000..3660) con dos plataformas para la piedra caedora
+                [3210, 336, 110, 16],
+                [3380, 300, 120, 16],
+                // tramo 5: ladera hacia la cueva grande (salida de la cuevita en 3660, hoyo de 64)
+                [3724, 348, 100, 16],
+                [3864, 308, 100, 16],
+                [4004, 268, 100, 16],
+                // tramo 6: atrio / boca de la cueva grande (meta)
+                [4140, 250, 480, 200]
+            ],
+            puente: [[1360, 390, 40], [1400, 390, 40], [1440, 390, 40], [1480, 390, 40], [1520, 390, 40], [1560, 390, 40], [1600, 390, 40], [1640, 390, 40]],
+            enemigos: [
+                ['spikes', 400, 390, { dir: -1, minX: 330, maxX: 500 }],
+                ['spear', 1800, 390, { dir: -1 }],
+                ['thrower', 2120, 390],
+                ['thrower', 2570, 390],
+                ['spear', 4245, 250, { dir: -1, minX: 4165, maxX: 4310 }],
+                ['thrower', 4400, 250]
+            ],
+            trampas: [['piedra', 3270, 34], ['piedra', 3500, 34]],
+            pinchos: [], rodillos: [], charcos: [], agua: [],
+            banderas: [{ x: 1320, y: 390 }, { x: 3010, y: 390 }],
+            huecos: [[600, 380, true], [1360, 300, false], [2380, 64, true], [3660, 64, true]],
+            letreros: [
+                [520, 390, ['¡salta el', 'barranco!']],
+                [1990, 390, ['lee el ritmo', 'de la roca']],
+                [3150, 390, ['¡mira', 'arriba!']],
+                [4180, 250, ['cueva grande', '→']]
+            ],
+            estrellas: [
+                // tramo 1: arco de 5 en la bajada de la plataforma alta
+                [1048, 222], [1060, 212], [1072, 213], [1082, 226], [1094, 252],
+                // extra tramo 1: 2 en los escalones de las colinas
+                [200, 306], [350, 256],
+                // tramo 2: 2 sobre el puente y 3 en la repisa secreta de abajo
+                [1435, 360], [1565, 360],
+                [1485, 408], [1515, 406], [1545, 408],
+                // tramo 3: arco sobre el primer lancero y 5 alrededor de los lanzarrocas
+                [1750, 330], [1800, 310], [1850, 330],
+                [2040, 340], [2140, 340], [2240, 340],
+                [2412, 330], [2520, 344],
+                // tramo 4: 5 en la cuevita
+                [3250, 304], [3290, 304], [3400, 266], [3440, 266], [3480, 266],
+                // tramo 5: 5 en la ladera y el atrio
+                [3760, 320], [3900, 280], [4040, 240], [4180, 224], [4230, 224]
+            ],
+            estrellasGrandes: [[3620, 356]] // secreto tras los cristales al fondo de la cuevita
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -178,6 +256,10 @@
         x >= sx && x <= sx + sw && y > sy && y <= sy + sh);
     const indicePlataforma = (x, y) => SOLIDOS.findIndex(([sx, sy, sw, sh]) =>
         x >= sx && x <= sx + sw && y >= sy - 1 && y <= sy + sh);
+    // Nuevas mecánicas: tablas frágiles, rocas asentadas y dardos clavados también son sólidos.
+    const solidConRocas = (x, y) => solidAt(x, y) || rockPlatformAt(enemies, x, y);
+    const solidParedesRocas = (x, y) => solidConRocas(x, y) || rockWallAt(enemies, x, y);
+    const solidConAyudas = (x, y) => solidConRocas(x, y) || dartPlatformAt(enemies, x, y) || solidAtTablas(tablas, x, y);
 
     // Bloques estilo Minecraft: 0 cesped, 1 tierra, 2 piedra, 3 madera, 4 tronco, 5 hojas
     const bloquesImg = new Image();
@@ -296,6 +378,7 @@
         return (nivel.estrellasGrandes || []).map(([x, y], i) => ({ x, y, fase: i, recogida: false }));
     }
     let enemies = crearEnemigos();
+    let tablas = crearTablas(nivel.puente);
     let trampas = crearTrampas();
     let pinchosSuelo = crearPinchosSuelo();
     let rodillos = crearRodillos();
@@ -322,6 +405,7 @@
         checkpoint = { ...SPAWN };
         p = createPlayer(SPAWN.x, SPAWN.y);
         enemies = crearEnemigos();
+        tablas = crearTablas(nivel.puente);
         trampas = crearTrampas();
         pinchosSuelo = crearPinchosSuelo();
         rodillos = crearRodillos();
@@ -360,6 +444,7 @@
         }
         p = createPlayer(checkpoint.x, checkpoint.y);
         enemies = crearEnemigos();
+        tablas = crearTablas(nivel.puente);
         trampas = crearTrampas();
         pinchosSuelo = crearPinchosSuelo();
         rodillos = crearRodillos();
@@ -404,12 +489,25 @@
         const antesGround = p.onGround;
         const antesDash = p.dashTime;
         const vyAntes = p.vy;
-        step(p, input, solidAt);
+        step(p, input, solidConAyudas);
         const dt = C.DT;
+        // tablas frágiles: crujen 0.5 s al pisarlas y se caen
+        for (const ev of actualizarTablas(tablas, p, dt)) {
+            if (ev.tipo === 'aviso') { if (Sonido.tablaCruje) Sonido.tablaCruje(); }
+            else {
+                if (Sonido.tablaCae) Sonido.tablaCae();
+                shake = Math.max(shake, 2);
+                for (let k = 0; k < 8; k++) particles.push({
+                    x: ev.tabla.x + Math.random() * ev.tabla.w, y: ev.tabla.y + 2,
+                    vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 90,
+                    life: 0.35 + Math.random() * 0.2, color: '196,150,96'
+                });
+            }
+        }
         const usaBanderas = Array.isArray(nivel.banderas);
         // niveles con banderitas: el checkpoint solo cambia al tocar una bandera;
-        // el resto: último sitio seguro pisado (para reaparecer tras caer o perder las vidas)
-        if (!usaBanderas && p.onGround) checkpoint = { x: p.x, y: p.y };
+        // el resto: último sitio seguro pisado (solo suelo fijo: ni tablas ni rocas ni dardos)
+        if (!usaBanderas && p.onGround && solidAt(p.x, p.y)) checkpoint = { x: p.x, y: p.y };
         if (usaBanderas) {
             nivel.banderas.forEach((b, i) => {
                 if (!banderasActivas[i] && Math.abs(p.x - b.x) < 20 && Math.abs(p.y - b.y) < 12) {
@@ -483,9 +581,7 @@
         for (const en of enemies) {
             if (!en.alive) continue;
             const estadoAntes = en.state;
-            const rocasAntes = en.rocks.slice();
-            const dardosAntes = en.darts.slice();
-            updateEnemy(en, p, C.DT, solidAt);
+            updateEnemy(en, p, C.DT, en.type === 'spear' ? solidParedesRocas : solidAt);
             // cada enemigo avisa con su propia voz lo que está a punto de hacer
             if (en.type === 'spear') {
                 if (estadoAntes === 'patrol' && en.state === 'warn') Sonido.lanceroAviso();
@@ -508,13 +604,13 @@
                 if (estadoAntes === 'idle' && en.state === 'aim') Sonido.dardoAviso();
                 else if (estadoAntes === 'aim' && en.state === 'shoot') Sonido.dardoDisparo();
             }
-            // rocas que caen solas (las que golpean al jugador se marcan como golpeo)
-            for (const r of rocasAntes) {
-                if (!en.rocks.includes(r) && !r.golpeo) Sonido.rocaImpacto();
+            // rocas que aterrizan y se asientan como plataforma temporal (las que golpean al jugador se marcan como golpeo)
+            for (const r of en.rocks) {
+                if (r.settled && !r._impactoSonado && !r.golpeo) { r._impactoSonado = true; Sonido.rocaImpacto(); }
             }
-            // dardos que chocan con paredes o plataformas dentro del mapa
-            for (const d of dardosAntes) {
-                if (!en.darts.includes(d) && !d.golpeo && d.x > 0 && d.x < MAP_W) Sonido.dardoImpacto();
+            // dardos que se clavan en paredes o plataformas dentro del mapa como escalón temporal
+            for (const d of en.darts) {
+                if (d.stuck && !d._impactoSonado && !d.golpeo && d.x > 0 && d.x < MAP_W) { d._impactoSonado = true; Sonido.dardoImpacto(); }
             }
             // pasos de patrulla, solo si el enemigo está cerca del jugador
             if (en.state === 'patrol' && en.prevX !== undefined && Math.abs(en.x - p.x) < 560) {
@@ -535,6 +631,7 @@
                 if (en.type === 'spikes') Sonido.picosPincho();
             }
             for (const roca of en.rocks) {
+                if (roca.settled) continue;
                 if (Math.abs(roca.x - p.x) < 14 && Math.abs(roca.y - (p.y - 12)) < 16 && invuln <= 0) {
                     roca.alive = false; roca.golpeo = true; lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
                     Sonido.rocaGolpe();
@@ -542,7 +639,9 @@
                 }
             }
             for (const dardo of en.darts) {
-                if (Math.abs(dardo.x - p.x) < 14 && Math.abs(dardo.y - (p.y - 14)) < 16 && invuln <= 0) {
+                if (dardo.stuck) continue;
+                const altSlime = p.squashed ? C.SQUASH_H : C.HIT_H;
+                if (Math.abs(dardo.x - p.x) < 14 && dardo.y >= p.y - altSlime && dardo.y <= p.y && invuln <= 0) {
                     dardo.alive = false; dardo.golpeo = true; lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
                     p.vx = (dardo.vx > 0 ? 1 : -1) * 120; p.vy = -120;
                     Sonido.slimeDano();
@@ -800,6 +899,133 @@
         }
     }
 
+    // ---- Colinas de la Pradera: cueva grande al fondo, cuevita de cristales y boca de la cueva ----
+    function dibujarCuevaGrandeFondo(c, cx, cy, s, ahora) {
+        c.save();
+        c.translate(cx, cy);
+        c.scale(s, s);
+        // montana de piedra con musgo
+        c.fillStyle = '#6a647e';
+        c.beginPath();
+        c.moveTo(-118, 0); c.lineTo(-98, -52); c.lineTo(-64, -96); c.lineTo(-24, -122); c.lineTo(24, -128);
+        c.lineTo(68, -106); c.lineTo(104, -62); c.lineTo(124, 0); c.closePath(); c.fill();
+        c.fillStyle = '#837c98';
+        c.beginPath();
+        c.moveTo(-98, -52); c.lineTo(-64, -96); c.lineTo(-24, -122); c.lineTo(10, -110); c.lineTo(-34, -74); c.lineTo(-56, -24); c.lineTo(-106, -18); c.closePath(); c.fill();
+        c.fillStyle = '#4f8a52';
+        c.beginPath(); c.ellipse(-58, -94, 22, 9, -0.4, 0, Math.PI * 2); c.ellipse(38, -112, 26, 9, 0.2, 0, Math.PI * 2); c.fill();
+        // boca de la cueva
+        c.fillStyle = '#241c34';
+        c.beginPath();
+        c.moveTo(-44, 0); c.lineTo(-44, -44); c.quadraticCurveTo(0, -106, 44, -44); c.lineTo(44, 0); c.closePath(); c.fill();
+        c.fillStyle = '#120d1e';
+        c.beginPath();
+        c.moveTo(-34, 0); c.lineTo(-34, -42); c.quadraticCurveTo(0, -90, 34, -42); c.lineTo(34, 0); c.closePath(); c.fill();
+        // cristales que brillan en la penumbra
+        const br = 0.55 + 0.45 * Math.sin(ahora / 420);
+        for (const [gx, gy, gw, gh, col] of [[-30, -34, 9, 20, '160,120,230'], [-15, -40, 8, 16, '120,200,240'], [20, -36, 10, 22, '190,140,240'], [4, -20, 7, 13, '130,220,230']]) {
+            c.fillStyle = `rgba(${col}, ${(0.55 + 0.35 * br).toFixed(2)})`;
+            c.beginPath(); c.moveTo(gx, gy + gh); c.lineTo(gx + gw / 2, gy); c.lineTo(gx + gw, gy + gh); c.closePath(); c.fill();
+        }
+        c.fillStyle = 'rgba(220, 190, 255, 0.16)';
+        c.beginPath(); c.ellipse(0, -40, 40, 44, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+    }
+
+    function dibujarBocaCueva(c, x, y, ahora) {
+        // y = suelo; arco de piedra con la boca de la cueva grande y banderines
+        const roca = '#6f6884', rocaCl = '#8d86a4', rocaOsc = '#4a4460', hueco = '#100b1a';
+        c.fillStyle = roca;
+        c.beginPath();
+        c.moveTo(x - 150, y); c.lineTo(x - 136, y - 96); c.lineTo(x - 96, y - 156); c.lineTo(x - 40, y - 190);
+        c.lineTo(x + 26, y - 196); c.lineTo(x + 84, y - 168); c.lineTo(x + 124, y - 112); c.lineTo(x + 144, y); c.closePath(); c.fill();
+        c.fillStyle = rocaCl;
+        c.beginPath();
+        c.moveTo(x - 136, y - 96); c.lineTo(x - 96, y - 156); c.lineTo(x - 40, y - 190); c.lineTo(x + 4, y - 184);
+        c.lineTo(x - 46, y - 138); c.lineTo(x - 76, y - 70); c.lineTo(x - 128, y - 40); c.closePath(); c.fill();
+        c.strokeStyle = rocaOsc; c.lineWidth = 3; c.lineJoin = 'round';
+        c.beginPath();
+        c.moveTo(x - 150, y); c.lineTo(x - 136, y - 96); c.lineTo(x - 96, y - 156); c.lineTo(x - 40, y - 190);
+        c.lineTo(x + 26, y - 196); c.lineTo(x + 84, y - 168); c.lineTo(x + 124, y - 112); c.lineTo(x + 144, y); c.stroke();
+        // musgo en la cima
+        c.fillStyle = '#4e8a54';
+        c.beginPath(); c.ellipse(x - 52, y - 174, 26, 10, -0.3, 0, Math.PI * 2); c.ellipse(x + 36, y - 186, 30, 10, 0.2, 0, Math.PI * 2); c.fill();
+        // boca
+        c.fillStyle = rocaOsc;
+        c.beginPath(); c.moveTo(x - 68, y); c.lineTo(x - 68, y - 88); c.quadraticCurveTo(x, y - 172, x + 68, y - 88); c.lineTo(x + 68, y); c.closePath(); c.fill();
+        c.fillStyle = hueco;
+        c.beginPath(); c.moveTo(x - 56, y); c.lineTo(x - 56, y - 84); c.quadraticCurveTo(x, y - 154, x + 56, y - 84); c.lineTo(x + 56, y); c.closePath(); c.fill();
+        // cristales dentro y resplandor
+        const br = 0.55 + 0.45 * Math.sin(ahora / 380);
+        for (const [gx, gy, gw, gh, col] of [[-46, y - 72, 12, 28, '160,120,230'], [26, y - 64, 13, 26, '190,140,240'], [-8, y - 44, 10, 20, '120,200,240'], [44, y - 38, 9, 18, '130,220,230']]) {
+            c.fillStyle = `rgba(${col}, ${(0.55 + 0.35 * br).toFixed(2)})`;
+            c.beginPath(); c.moveTo(x + gx, y + gy + gh); c.lineTo(x + gx + gw / 2, y + gy); c.lineTo(x + gx + gw, y + gy + gh); c.closePath(); c.fill();
+        }
+        c.fillStyle = `rgba(190, 160, 255, ${(0.10 + 0.06 * br).toFixed(3)})`;
+        c.beginPath(); c.ellipse(x, y - 78, 52, 62, 0, 0, Math.PI * 2); c.fill();
+        // banderines de la meta colgando a los lados
+        for (const lado of [-1, 1]) {
+            const bx = x + lado * 102;
+            c.fillStyle = '#6b4526'; c.fillRect(bx - 2, y - 128, 4, 128);
+            for (let k = 0; k < 3; k++) {
+                c.fillStyle = k % 2 === 0 ? '#e6b93e' : '#d94c4c';
+                const ty = y - 120 + k * 22;
+                c.beginPath(); c.moveTo(bx + 2, ty); c.lineTo(bx + 22, ty + 5 + Math.sin(ahora / 240 + k) * 2); c.lineTo(bx + 2, ty + 14); c.closePath(); c.fill();
+            }
+        }
+    }
+
+    function dibujarCuevitaCristales(ahora) {
+        if (!nivel.cuevita) return;
+        const { x0, x1 } = nivel.cuevita;
+        const br = 0.6 + 0.4 * Math.sin(ahora / 460);
+        const cristal = (x, ySuelo, alto, ancho, col, haciaAbajo) => {
+            const dir = haciaAbajo ? 1 : -1;
+            ctx.fillStyle = `rgba(${col}, 0.85)`;
+            ctx.beginPath();
+            ctx.moveTo(x - ancho / 2, ySuelo);
+            ctx.lineTo(x, ySuelo + dir * alto);
+            ctx.lineTo(x + ancho / 2, ySuelo);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = `rgba(255,255,255,${(0.22 + 0.14 * br).toFixed(2)})`;
+            ctx.beginPath(); ctx.moveTo(x, ySuelo + dir * alto); ctx.lineTo(x + ancho / 2, ySuelo); ctx.lineTo(x + ancho * 0.12, ySuelo); ctx.closePath(); ctx.fill();
+            const g = ctx.createRadialGradient(x, ySuelo + dir * alto * 0.5, 2, x, ySuelo + dir * alto * 0.5, alto * 1.1);
+            g.addColorStop(0, `rgba(${col}, ${(0.22 * br).toFixed(3)})`); g.addColorStop(1, `rgba(${col}, 0)`);
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, ySuelo + dir * alto * 0.5, alto * 1.1, 0, Math.PI * 2); ctx.fill();
+        };
+        // estalactitas de cristal colgando del techo de la cuevita
+        for (const [cx, alto, ancho, col] of [[3070, 52, 20, '150,110,230'], [3150, 34, 16, '120,200,240'], [3230, 64, 22, '180,130,240'], [3340, 40, 18, '130,210,230'], [3420, 58, 22, '170,120,235'], [3540, 46, 18, '120,190,240'], [3610, 70, 24, '190,140,240']]) {
+            cristal(cx, 40, alto, ancho, col, true);
+        }
+        // cristales del suelo (detrás de las plataformas y el secreto)
+        for (const [cx, alto, ancho, col] of [[3050, 44, 20, '140,110,225'], [3120, 28, 16, '115,190,235'], [3460, 30, 16, '120,190,235'], [3560, 52, 22, '170,125,235'], [3620, 68, 26, '185,140,240'], [3650, 40, 18, '130,205,235']]) {
+            cristal(cx, 390, alto, ancho, col, false);
+        }
+    }
+
+    function dibujarTablas(ahora) {
+        for (const t of tablas) {
+            if (t.estado === 'fuera') continue;
+            ctx.save();
+            let dy = 0, tilt = 0;
+            if (t.estado === 'aviso') { dy = Math.sin(ahora / 22) * 1.5; tilt = Math.sin(ahora / 30) * 0.035; }
+            else if (t.estado === 'cae') { dy = t.caida; tilt = ((t.x / 37) % 1) * 0.3; }
+            ctx.translate(t.x + t.w / 2, t.y + t.h / 2 + dy);
+            ctx.rotate(tilt);
+            ctx.fillStyle = t.estado === 'aviso' ? '#b9834f' : '#9a6a3c';
+            ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
+            ctx.fillStyle = 'rgba(255,225,180,0.35)'; ctx.fillRect(-t.w / 2, -t.h / 2, t.w, 3);
+            ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 2; ctx.strokeRect(-t.w / 2 + 1, -t.h / 2 + 1, t.w - 2, t.h - 2);
+            ctx.strokeStyle = 'rgba(80,50,26,0.55)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(-t.w / 2 + 8, -3); ctx.lineTo(-t.w / 2 + 18, 2); ctx.moveTo(t.w / 2 - 22, -2); ctx.lineTo(t.w / 2 - 9, 3); ctx.stroke();
+            if (t.estado === 'aviso') {
+                ctx.strokeStyle = 'rgba(40,24,14,0.7)'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(-6, -t.h / 2 + 2); ctx.lineTo(-1, 2); ctx.lineTo(5, -4); ctx.stroke();
+            }
+            ctx.restore();
+        }
+    }
+
     function draw() {
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
         const oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -814,6 +1040,7 @@
             for (const s of [off, off + W]) for (const [cx, cy, rx, ry, color] of colinas) colina(cx + s, cy, rx, ry, color);
         };
         const tema = nivel.tema;
+        const esColinas = tema === 'colinas';
         if (tema === 'cueva') {
             // la cueva procedural se repite como pared lejana con parallax suave
             ctx.fillStyle = '#05090c'; ctx.fillRect(0, 0, W, H);
@@ -867,14 +1094,22 @@
                 ctx.beginPath(); ctx.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48); ctx.stroke();
             }
             ctx.restore();
-            capa(0.15, [[220, 420, 380, 190, '#9fd2ba'], [620, 430, 330, 150, '#8ec9b2']]);
+            capa(0.15, esColinas ? [[220, 420, 380, 190, '#a8d6a4'], [620, 430, 330, 150, '#93c79a']] : [[220, 420, 380, 190, '#9fd2ba'], [620, 430, 330, 150, '#8ec9b2']]);
             // castillo a lo lejos, crece con el avance del nivel
             const progCastillo = nivel.castillo ? Math.max(0, Math.min(1, p.x / META.x)) : 0;
             if (nivel.castillo && progCastillo > 0.22) {
                 const cs = 0.34 + 0.86 * Math.min(1, (progCastillo - 0.22) / 0.72);
                 dibujarCastilloFondo(ctx, 640, 326, cs, ahoraBg);
             }
-            capa(0.35, [[80, 440, 300, 130, '#7cc79c'], [520, 450, 360, 120, '#74bf94'], [300, 460, 420, 100, '#62b184']]);
+            // la cueva grande (donde vive la Madre Lanzarrocas) crece al fondo conforme avanzas
+            if (esColinas) {
+                const progCueva = Math.max(0, Math.min(1, p.x / META.x));
+                if (progCueva > 0.1) {
+                    const cs = 0.3 + 0.95 * Math.min(1, (progCueva - 0.1) / 0.78);
+                    dibujarCuevaGrandeFondo(ctx, 632, 330, cs, ahoraBg);
+                }
+            }
+            capa(0.35, esColinas ? [[80, 440, 300, 130, '#86c98c'], [520, 450, 360, 120, '#79bd82'], [300, 460, 420, 100, '#69b077']] : [[80, 440, 300, 130, '#7cc79c'], [520, 450, 360, 120, '#74bf94'], [300, 460, 420, 100, '#62b184']]);
             // arbolitos decorativos sobre las colinas cercanas
             const arbol = (x, y, s) => {
                 ctx.fillStyle = '#6d4a2f'; ctx.fillRect(x - 2 * s, y - 10 * s, 4 * s, 12 * s);
@@ -883,7 +1118,9 @@
                 ctx.fillStyle = '#5aa868'; ctx.beginPath(); ctx.arc(x - 2 * s, y - 19 * s, 5 * s, 0, Math.PI * 2); ctx.fill();
             };
             const offA = -((cam.x * 0.35) % W);
-            const arboles = [[40, 362, 1], [88, 356, 0.8], [152, 364, 0.9], [520, 354, 0.9], [562, 360, 0.75], [735, 356, 0.95], [784, 364, 0.8]];
+            const arboles = esColinas
+                ? [[40, 362, 1], [88, 356, 0.8], [152, 364, 0.9], [235, 358, 0.7], [410, 362, 0.85], [520, 354, 0.9], [562, 360, 0.75], [640, 360, 0.8], [735, 356, 0.95], [784, 364, 0.8], [110, 366, 0.65], [470, 366, 0.7]]
+                : [[40, 362, 1], [88, 356, 0.8], [152, 364, 0.9], [520, 354, 0.9], [562, 360, 0.75], [735, 356, 0.95], [784, 364, 0.8]];
             for (const sft of [offA, offA + W]) for (const [ax, ay, as] of arboles) arbol(ax + sft, ay, as);
             // la cueva aparece como fondo del tramo final (salvo en el nivel del castillo)
             let alfaCueva = 0;
@@ -892,40 +1129,23 @@
             if (alfaCueva > 0) {
                 ctx.save(); ctx.globalAlpha = alfaCueva; ctx.drawImage(cuevaImg, 0, 0); ctx.restore();
             }
+            // la cuevita de cristales (tramo 4 de Colinas): oscurece el fondo y cambia el ambiente
+            if (esColinas && nivel.cuevita) {
+                const centro = cam.x + W / 2;
+                const dentro = Math.max(0, Math.min(1, (centro - nivel.cuevita.x0 + 60) / 150)) * Math.max(0, Math.min(1, (nivel.cuevita.x1 + 60 - centro) / 150));
+                if (dentro > 0) {
+                    const cg = ctx.createLinearGradient(0, 0, 0, H);
+                    cg.addColorStop(0, `rgba(14, 10, 32, ${(0.62 * dentro).toFixed(3)})`);
+                    cg.addColorStop(1, `rgba(24, 14, 40, ${(0.42 * dentro).toFixed(3)})`);
+                    ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
+                }
+                Sonido.ambiente(dentro);
+            }
         }
 
         // mundo: desplazado por la cámara y la sacudida
         ctx.save();
         ctx.translate(-Math.round(cam.x) + ox, oy);
-        for (const [sx, sy, sw, sh, tipoBloque] of SOLIDOS) {
-            if (!sh) continue;
-            if (tipoBloque === 'madera') {
-                // postes del puente de madera
-                ctx.fillStyle = '#5a3a20';
-                ctx.fillRect(sx + 8, sy + sh, 6, 440 - (sy + sh));
-                ctx.fillRect(sx + sw - 14, sy + sh, 6, 440 - (sy + sh));
-                ctx.fillStyle = '#3f2916';
-                ctx.fillRect(sx + 12, sy + sh, 2, 440 - (sy + sh));
-                ctx.fillRect(sx + sw - 10, sy + sh, 2, 440 - (sy + sh));
-            }
-            if (bloquesImg.complete && bloquesImg.naturalWidth) {
-                ctx.save();
-                ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
-                const esPilar = sw <= 32 && sh > 40;
-                for (let ty = sy; ty < sy + sh; ty += 32) {
-                    for (let tx = sx; tx < sx + sw; tx += 32) {
-                        const esTapa = ty === sy;
-                        const idx = tipoBloque === 'madera' ? 3 : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
-                        ctx.drawImage(bloquesImg, idx * 32, 0, 32, 32, tx, ty, 32, 32);
-                    }
-                }
-                ctx.restore();
-            } else {
-                ctx.fillStyle = tipoBloque === 'madera' ? '#8a5a34' : '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
-                ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
-                ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
-            }
-        }
         const ahora = performance.now();
         // ---- huecos (vacío o pinchos en el fondo) y río animado ----
         for (const [hx, hw, conPinchos] of (nivel.huecos || [])) {
@@ -962,11 +1182,45 @@
                 ctx.beginPath(); ctx.ellipse(x + 8, H - 4, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
             }
         }
+        if (esColinas) dibujarCuevitaCristales(ahora);
+        // tablas frágiles del puente (se crujen y caen 0.5 s después de pisarlas)
+        dibujarTablas(ahora);
+        for (const [sx, sy, sw, sh, tipoBloque] of SOLIDOS) {
+            if (!sh) continue;
+            if (tipoBloque === 'madera') {
+                // postes del puente de madera
+                ctx.fillStyle = '#5a3a20';
+                ctx.fillRect(sx + 8, sy + sh, 6, 440 - (sy + sh));
+                ctx.fillRect(sx + sw - 14, sy + sh, 6, 440 - (sy + sh));
+                ctx.fillStyle = '#3f2916';
+                ctx.fillRect(sx + 12, sy + sh, 2, 440 - (sy + sh));
+                ctx.fillRect(sx + sw - 10, sy + sh, 2, 440 - (sy + sh));
+            }
+            if (bloquesImg.complete && bloquesImg.naturalWidth) {
+                ctx.save();
+                ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
+                const esPilar = sw <= 32 && sh > 40;
+                for (let ty = sy; ty < sy + sh; ty += 32) {
+                    for (let tx = sx; tx < sx + sw; tx += 32) {
+                        const esTapa = ty === sy;
+                        const idx = tipoBloque === 'madera' ? 3 : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
+                        ctx.drawImage(bloquesImg, idx * 32, 0, 32, 32, tx, ty, 32, 32);
+                    }
+                }
+                ctx.restore();
+            } else {
+                ctx.fillStyle = tipoBloque === 'madera' ? '#8a5a34' : '#5b4636'; ctx.fillRect(sx, sy, sw, sh);
+                ctx.fillStyle = '#6fbf5a'; ctx.fillRect(sx, sy, sw, 5);
+                ctx.fillStyle = '#8ed673'; ctx.fillRect(sx, sy, sw, 2);
+            }
+        }
         // peñasco decorativo de la cascada secreta
-        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length) ? nivel.estrellasGrandes[0][0] : null;
+        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && nivel.tema !== 'colinas') ? nivel.estrellasGrandes[0][0] : null;
         if (cascadaX !== null) dibujarCascada(ctx, cascadaX, ahora, false);
         // puerta del castillo al final del nivel del castillo
         if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
+        // boca de la cueva grande (meta de Colinas de la Pradera)
+        if (nivel.bocaCueva) dibujarBocaCueva(ctx, META.x, META.y + 13, ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
@@ -1061,7 +1315,7 @@
             let f, voltear = false;
             if (en.type === 'spear') {
                 if (en.state === 'warn') f = 2;
-                else if (en.state === 'charge') f = 3 + (Math.floor(ahora / 70) & 1);
+                else if (en.state === 'charge' || en.state === 'fall') f = 3 + (Math.floor(ahora / 70) & 1);
                 else if (en.state === 'recover') f = 5;
                 else f = Math.floor(ahora / 260 + en.x / 17) & 1;
                 voltear = en.dir < 0;
@@ -1090,6 +1344,7 @@
         // sombra de cada roca en el suelo donde va a caer
         for (const en of enemies) {
             for (const r of en.rocks) {
+                if (r.settled) continue;
                 const prog = Math.max(0, Math.min(1, r.flight / r.T));
                 ctx.fillStyle = `rgba(20,30,40,${0.15 + 0.25 * prog})`;
                 ctx.beginPath();
@@ -1097,22 +1352,40 @@
                 ctx.fill();
             }
         }
+        // rocas: en vuelo (pequeñas) o asentadas como plataforma temporal (duran 8 s)
         for (const en of enemies) {
             for (const r of en.rocks) {
-                ctx.fillStyle = '#7f8c8d';
-                ctx.beginPath(); ctx.arc(r.x, r.y, 5, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#aab7b8';
-                ctx.fillRect(Math.round(r.x) - 2, Math.round(r.y) - 3, 2, 2);
+                if (r.settled) {
+                    ctx.save();
+                    if (r.timer < 1.5 && Math.floor(r.timer * 10) % 2 === 0) ctx.globalAlpha = 0.45;
+                    ctx.fillStyle = '#6c7a7d';
+                    ctx.beginPath(); ctx.ellipse(r.x, r.targetY + 5, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#8f9c9e';
+                    ctx.beginPath(); ctx.ellipse(r.x - 3, r.targetY + 1, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#aab7b8';
+                    ctx.fillRect(Math.round(r.x) - 4, Math.round(r.targetY) - 1, 3, 2);
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = '#7f8c8d';
+                    ctx.beginPath(); ctx.arc(r.x, r.y, 5, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#aab7b8';
+                    ctx.fillRect(Math.round(r.x) - 2, Math.round(r.y) - 3, 2, 2);
+                }
             }
         }
-        // dardos en vuelo (frame 19 de enemigos.png, se voltea según la dirección)
+        // dardos: en vuelo o clavados como escalones temporales (duran 6 s)
         for (const en of enemies) {
             for (const d of en.darts) {
                 ctx.save();
                 ctx.translate(Math.round(d.x), Math.round(d.y));
-                if (d.vx < 0) ctx.scale(-1, 1);
-                ctx.fillStyle = 'rgba(255,255,255,0.35)';
-                ctx.fillRect(-34, -1, 12, 2);
+                const dir = d.stuck ? (d.dir || 1) : (d.vx < 0 ? -1 : 1);
+                if (dir < 0) ctx.scale(-1, 1);
+                if (d.stuck) {
+                    if (d.timer < 1.2 && Math.floor(d.timer * 10) % 2 === 0) ctx.globalAlpha = 0.45;
+                } else {
+                    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+                    ctx.fillRect(-34, -1, 12, 2);
+                }
                 if (enemigosImg.complete && enemigosImg.naturalWidth) {
                     ctx.drawImage(enemigosImg, 19 * 48, 0, 48, 48, -24, -24, 48, 48);
                 }
@@ -1138,7 +1411,8 @@
         const cx = Math.round(p.x), cy = Math.round(p.y - faseFestejo * 18);
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.scale((p.facing < 0 ? -1 : 1) * sqX * (1 + faseFestejo * 0.1), sqY * (1 - faseFestejo * 0.1));
+        const aplastadoX = p.squashed ? 1.38 : 1, aplastadoY = p.squashed ? 0.48 : 1;
+        ctx.scale((p.facing < 0 ? -1 : 1) * sqX * aplastadoX * (1 + faseFestejo * 0.1), sqY * aplastadoY * (1 - faseFestejo * 0.1));
         if (invuln > 0 && Math.floor(invuln * 14) % 2 === 0) ctx.globalAlpha = 0.35;
         if (slimeImg.complete && slimeImg.naturalWidth) {
             let f = 0;
@@ -1184,7 +1458,7 @@
             const esUltimo = nivelIdx === NIVELES.length - 1;
             const rec = records[nivelIdx];
             const conEstrellas = Array.isArray(nivel.estrellas);
-            const base = esUltimo ? '¡Nivel 3 superado!  ·  ¡Piso de los jefes desbloqueado!' : `¡Nivel ${nivelIdx + 1} superado!`;
+            const base = esUltimo ? `¡Nivel ${NIVELES.length} superado!  ·  ¡Piso de los jefes desbloqueado!` : `¡Nivel ${nivelIdx + 1} superado!`;
             const lineas = [`${base}  ·  ${tiempo.toFixed(1)} s  ·  ${intentos} intentos${rec !== undefined ? `  ·  récord ${rec.toFixed(1)} s` : ''}`];
             if (conEstrellas) {
                 const total = nivel.estrellas.length;

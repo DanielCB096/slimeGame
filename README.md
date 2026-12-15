@@ -4,7 +4,7 @@ Juego de plataformas 2D en Canvas 2D con un slime de protagonista. El controlado
 
 ## Estado actual
 
-Jugable de principio a fin con **tres mapas** de scroll horizontal, cámara con parallax, checkpoints, récords locales y sonido procedural: **correr, saltar, dash, paredes, cinco enemigos con reacciones propias, trampas, vidas, estrellas coleccionables y meta**. El nivel 1 es un tutorial de 6 tramos con 30 estrellas, 2 banderitas, río, castillo que crece al fondo y puerta de meta.
+Jugable de principio a fin con **cuatro mapas** de scroll horizontal, cámara con parallax, checkpoints, récords locales y sonido procedural: **correr, saltar, aplastarse, dash, paredes, enemigos con reacciones propias, trampas, vidas, estrellas coleccionables y meta**. El nivel 1 es un tutorial de 6 tramos con 30 estrellas, 2 banderitas, río, castillo que crece al fondo y puerta de meta. El nivel 2 (nuevo, del documento de diseño) es **Colinas de la Pradera**: puente de tablas frágiles, lanzarrocas con rocas que se asientan como puente, cuevita de cristales con piedras caedoras y meta en la boca de la cueva grande donde vive la Madre Lanzarrocas. Tras el último mapa se abre el **Piso de los jefes** (Rey Lancero y Madre Lanzarrocas jugables; faltan los jefes 3 a 5).
 
 ## Jugar
 
@@ -19,6 +19,7 @@ Abre <http://127.0.0.1:8000/>.
 - `←` `→` moverse
 - `Espacio` o `Z` saltar (mantén para saltar más alto)
 - `X` dash; con flechas, en 8 direcciones
+- `Abajo` (o `S`) **aplastarse**: el slime se achata, corre más lento en el suelo y esquiva los dardos del lanzadardos (pasan por encima)
 - `R` reiniciar el nivel
 - `Enter` saltar la espera y pasar al siguiente nivel al llegar a la meta; tras el tercer mapa, entrar al Piso de los jefes
 - `C` cambiar el color del slime (o clic en las muestras de color bajo el canvas)
@@ -27,12 +28,22 @@ Abre <http://127.0.0.1:8000/>.
 ## Mapas
 
 1. **Pradera** (4900 px, 6 tramos): rediseño tutorial con nubes, sol dorado, árboles y castillo al horizonte que crece con el avance. **30 estrellas** (5+5+4+11+5) que dibujan la ruta buena, **2 banderitas** de punto de control (x=1330 y x=3330), **2 lanceros** (tramo 3 y 5), **1 casco de punta** (plataforma del tramo 4), **río con puente de madera** (caer al agua = −1 vida y vuelves a la banderita), **2 hoyos de pinchos**, un hueco ancho opcional con 3 estrellas que solo se recogen con dash, una plataforma alta opcional con 3 estrellas y una **cascada secreta** con una estrella grande escondida. Letreros de madera enseñan a moverse, saltar, «¡cuidado!», «CASTILLO →», «¡no le caigas encima!» y «dash →». Al final, puerta del castillo con atrio; resultados con tiempo, intentos, estrellitas y vidas: con **20 o más estrellitas** se obtiene la **estrella grande del nivel** (desbloquea protagonistas).
-2. **Cueva luminosa** (2200 px): todo el nivel dentro de la cueva procedural repetida como pared lejana, bloques de piedra y ambiente de cascada/gotas. Dos lanceros, dos cascos con punta, un lanzadardos, un lanzarrocas y un saltarín, más trampas del techo y de suelo.
-3. **Ruinas del atardecer** (2600 px): cielo de atardecer con sol bajo y colinas violetas; la ruta más larga y con más enemigos (dos lanceros, dos cascos con punta, dos lanzadardos, dos lanzarrocas y un saltarín).
+3. **Cueva luminosa** (2200 px): todo el nivel dentro de la cueva procedural repetida como pared lejana, bloques de piedra y ambiente de cascada/gotas. Dos lanceros, dos cascos con punta, un lanzadardos, un lanzarrocas y un saltarín, más trampas del techo y de suelo.
+4. **Ruinas del atardecer** (2600 px): cielo de atardecer con sol bajo y colinas violetas; la ruta más larga y con más enemigos (dos lanceros, dos cascos con punta, dos lanzadardos, dos lanzarrocas y un saltarín).
+
+2. **Colinas de la Pradera** (4640 px, Mundo 1 · Nivel 2 del documento): 30 estrellas, 2 banderitas, 1 casco de punta, 2 lanceros, 3 lanzarrocas y 2 piedras caedoras; secreto con estrella grande tras los cristales de la cuevita. Seis tramos: colinas con escalones altos y un hoyo de pinchos; **puente roto** de 8 tablas que crujen y se caen 0,5 s después de pisarlas (con repisa secreta debajo); arena de los lanzarrocas con un hoyo donde la roca puede caer y hacer de puente; **cuevita de cristales** con el letrero «¡mira arriba!» y dos piedras caedoras; ladera con lancero y lanzarrocas; y atrio en la **boca de la cueva grande** (la cueva crece al fondo conforme avanzas y se oye el rugido de la Madre).
+
+## Mecánicas nuevas
+
+- **Aplastarse** (mantener abajo): el slime se aplasta (hitbox de 16 px de alto en vez de 38), corre a 40 px/s en el suelo y los dardos del lanzadardos pasan por encima. El dash lo desaplasta.
+- **Tablas frágiles**: las del puente de Colinas aguantan firmes hasta que se pisan; entonces crujen 0,5 s y se caen (dejan de ser sólidas). Se reinician al reaparecer o recargar el nivel.
+- **Rocas asentadas**: las rocas del lanzarrocas ya no desaparecen al caer: se asientan 8 s como plataforma temporal (se pueden pisar; si caen en un hueco sin suelo quedan a la altura del suelo y sirven de puente). El lancero que embiste contra una roca asentada se estrella y queda cansado.
+- **Dardos clavados**: los dardos del lanzadardos se clavan ~6 s en paredes y plataformas y hacen de escalón temporal.
+- **Reglas de enemigos**: el **casco de punta** ya no se puede pisar ni atravesar con dash (siempre daña: se esquiva saltándolo o rodeándolo); el **lancero** es inofensivo mientras está cansado y, si se queda sin suelo durante la embestida, se cae; el **saltarín** sigue interceptando en el aire; el lanzarrocas tarda en asentarse y su roca asentada ya no daña.
 
 ## Objetivo
 
-Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y se pasa automáticamente al siguiente (`Enter` lo salta al instante; en el nivel 1 la pantalla de resultados dura 4.5 s para leer estrellitas y récord). Tras el tercer mapa se muestra «¡Nivel 3 superado! · ¡Piso de los jefes desbloqueado!» y `Enter` entra al **Piso de los jefes** (`escenaJefe.html?piso=1`). `R` repite el nivel actual desde el principio (en el nivel 1 también reinicia estrellas y banderitas).
+Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y se pasa automáticamente al siguiente (`Enter` lo salta al instante; en el nivel 1 la pantalla de resultados dura 4.5 s para leer estrellitas y récord). Tras el último mapa se muestra «¡Nivel 4 superado! · ¡Piso de los jefes desbloqueado!» y `Enter` entra al **Piso de los jefes** (`escenaJefe.html?piso=1`). `R` repite el nivel actual desde el principio (en el nivel 1 también reinicia estrellas y banderitas).
 
 En el nivel 1 las estrellas se recogen tocándolas con el centro del slime; las banderitas activan el punto de control y al caer en un hoyo o al río se pierde 1 vida y se reaparece en la última banderita. Si pierdes todas las vidas también vuelves a la banderita con 3 corazones. En los otros mapas se reaparece en el último sitio pisado.
 
@@ -42,9 +53,11 @@ Para probar un mapa directo desde la consola del navegador: `__njNivel(1)`, `__n
 
 ## Piso de los jefes
 
-Al superar el mapa 3 (Ruinas del atardecer) se desbloquea el **Piso de los jefes**: pulsa `Enter` en la pantalla de resultados y se abre `escenaJefe.html?piso=1`. Son cinco jefes encadenados: **Rey Lancero**, Madre Lanzarrocas, Saltarín Mayor, Guardián del Ácido y Capitán Cerbatana (de momento solo el Rey Lancero tiene pelea completa; los demás son marcadores hasta su implementación). El progreso se guarda en `localStorage` (`slime-jefes`): al volver a entrar se continúa por el primer jefe pendiente, y al completar los cinco se muestra «¡Piso de los jefes completado!» y `Enter` regresa a los niveles. Si ya están todos superados, entrar de nuevo reinicia la cadena desde el Rey Lancero.
+Al superar el último mapa (Ruinas del atardecer) se desbloquea el **Piso de los jefes**: pulsa `Enter` en la pantalla de resultados y se abre `escenaJefe.html?piso=1`. Son cinco jefes encadenados: **Rey Lancero**, **Madre Lanzarrocas**, Saltarín Mayor, Guardián del Ácido y Capitán Cerbatana (de momento Rey Lancero y Madre Lanzarrocas tienen pelea completa; los otros tres son marcadores hasta su implementación). El progreso se guarda en `localStorage` (`slime-jefes`): al volver a entrar se continúa por el primer jefe pendiente, y al completar los cinco se muestra «¡Piso de los jefes completado!» y `Enter` regresa a los niveles. Si ya están todos superados, entrar de nuevo reinicia la cadena desde el Rey Lancero.
 
-El **Rey Lancero** se juega con las mismas teclas (mover, saltar, dash; `R` reinicia el intento, `M` silencia). Patrulla el centro, avisa 0,6 s (se coloca a 125 px de ti), embiste a 280 px/s y si saltas por encima se estrella contra los pinchos: pierde 1 de sus 5 puntos de vida. Al perder el 3.º se enoja (fase 2): corona chueca, embestida un 10 % más rápida y a veces **finta** el aviso con un «¡JA!» (no saltes). Al 5.º golpe queda derrotado con la corona en el suelo. Los pinchos de las paredes también te hacen daño. Se abre también suelto con `escenaJefe.html` y el jefe de prueba con `?dummy=1`; hooks de consola: `__njJefe`, `__njGanar`, `__njEstado`, `__njAvanzar(seg)`.
+El **Rey Lancero** se juega con las mismas teclas (mover, saltar, dash; `R` reinicia el intento, `M` silencia). Patrulla el centro, avisa 0,6 s (se coloca a 125 px de ti), embiste a 280 px/s y si saltas por encima se estrella contra los pinchos: pierde 1 de sus 5 puntos de vida. Al perder el 3.º se enoja (fase 2): corona chueca, embestida un 10 % más rápida y a veces **finta** el aviso con un «¡JA!» (no saltes). Al 5.º golpe queda derrotado con la corona en el suelo. Los pinchos de las paredes también te hacen daño.
+
+La **Madre Lanzarrocas** (Jefe 2) está en una cueva de cristales, sobre una plataforma alta sostenida por dos pilares de 4 puntos cada uno. Su ciclo es reposo → apunta (una sombra pulsante en el suelo sigue tu x) → lanza una roca gigante en parábola → recupera. La roca rueda por el suelo hacia el pilar vivo más cercano y le quita 1 punto; tú puedes saltarla (34 px de alto de choque) o colocarte para que caiga donde convenga. Al caer el primer pilar se enoja (fase 2: tiempos más cortos y lanza más seguido, ojos rojos y vapor); al caer los dos, la plataforma se desploma con ella y el puente cae. El HUD muestra dos indicadores de pilar con 4 marcas cada uno. Se abre también suelto con `escenaJefe.html?jefe=lanzarrocas` y el jefe de prueba con `?dummy=1`; hooks de consola: `__njJefe`, `__njGanar`, `__njEstado`, `__njAvanzar(seg)`.
 
 ## Enemigos
 
@@ -59,6 +72,8 @@ Orden de presentación en el mapa: lancero, slime con casco de punta, lanzadardo
 | **Lanzadardos** | Slime turquesa con casco, carcaj y cerbatana. Quieto y mirando hacia un lado: **sin límite de distancia**, si estás a su frente, a la altura de su dardo (misma plataforma o salto a su nivel) y sin paredes ni plataformas en medio, apunta 0.5 s con un brillo en la boca del arma y dispara un dardo horizontal recto; recarga 1.6 s. Si sales de su vista antes de disparar, cancela el apuntado. | Pisarlo por arriba o dash (de lado daña). Se evita pasando por detrás, saltando el dardo o saliendo de su línea de tiro. |
 
 Tienes 3 corazones. Al recibir daño: retroceso (salvo rocas), 1 s de invulnerabilidad con parpadeo, hit-stop y sacudida. Las distancias usan 1 m = 84 px (los 5 m del lanzarrocas son su alcance de 420 px).
+
+**Reglas actualizadas (documento de diseño):** el casco de punta ya no se vence con dash ni pisándolo (siempre daña; se esquiva saltándolo o rodeándolo); el lancero es inofensivo durante su cansancio y puede caer al vacío si pierde el suelo mientras embiste; las rocas del lanzarrocas se asientan 8 s como plataformas temporales (también si caen en un hoyo); los dardos del lanzadardos se clavan 6 s como escalones; y el slime puede **aplastarse** con abajo para esquivar los dardos.
 
 ## Trampas
 
@@ -90,6 +105,8 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 ## Archivos
 
 - `controller.js` — física y feel (constantes en `C`). `controller.test.js` — 8 pruebas.
+- `puente.js` + `puente.test.js` — tablas frágiles del puente (aviso 0,5 s, caída, solidez y reinicio). 3 pruebas.
+- `nivel2.test.js` — 4 pruebas del nivel Colinas de la Pradera (conteos, saltos obligatorios con la física real, cruce del puente corriendo y caída si te quedas encima).
 - `enemies.js` — lógica de los cinco enemigos (patrulla, aviso/embestida/recuperación, apuntado/recarga, salto reflejo, línea de visión y dardos del lanzadardos). `enemies.test.js` — 14 pruebas.
 - `trampas.js` — lógica de las trampas del techo: estalactitas y piedras caedoras (aviso, caída, impacto, rotura y reaparición). `trampas.test.js` — 7 pruebas.
 - `peligros.js` — lógica de las trampas de suelo: pinchos con ciclo, rodillo serrado que patrulla y charco ácido con burbujas. `peligros.test.js` — 6 pruebas.
@@ -104,17 +121,18 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 - `generar_enemigos.py` → `enemigos.png` (20 frames de 48×48 con el diseño del arte conceptual: lancero rojo furioso, slime morado con casco de acero, gólem de piedra, saltarín naranja y lanzadardos turquesa con carcaj y cerbatana, más el dardo en vuelo; incluye guardia, aviso/embestida, cansancio, apuntado, disparo con fogonazo, recarga y salto). Vista: `_preview_enemigos.png`.
 - `generar_trampas.py` → `trampas.png` (12 frames de 48×48: estalactita 0-5 y piedra caedora 6-11), `pinchos.png` (5 frames), `rodillo.png` (8 frames de giro) y `acido.png` (4 frames de burbujeo). Vistas: `_preview_trampas.png`, `_preview_pinchos.png`, `_preview_rodillo.png`, `_preview_acido.png`.
 - `cueva.html` + `cueva.js` — arte de la cueva luminosa procedural; `cueva.js` expone `dibujarCueva(ctx, W, H)` y `cueva.html` es su vista previa. En el nivel se usa como fondo del tramo final.
-- `jefes.js` + `jefes.test.js` — lógica pura de las arenas de jefes: `ARENA_PRUEBA`, `ARENA_LANCERO`, Rey Lancero completo (patrulla, aviso que se coloca a 125 px, embestida, finta, estrellado con rebote, enojo/fase 2, vuelta y derrota; 5 puntos de vida) y 18 pruebas.
+- `jefes.js` + `jefes.test.js` — lógica pura de las arenas de jefes: `ARENA_PRUEBA`, `ARENA_LANCERO` (Rey Lancero completo) y `ARENA_LANZARROCAS` (Madre Lanzarrocas: sombra que sigue al jugador, roca en parábola, elección de pilar, pilares de 4 HP, fase 2, derrota del puente, contacto con rocas); 24 pruebas.
 - `particulas.js` + `particulas.test.js` — partículas de las arenas (polvo, líneas de velocidad, chispas, astillas, estrellas orbitales). 7 pruebas.
-- `escenaJefe.js` + `escenaJefe.html` — arena del castillo jugable con `ARENA_LANCERO`, hoja `jefe_lancero.png` + `jefe_lancero.json` (6 estados × 4 cuadros), HUD de jefe, eventos con sacudida/hit-stop/destello, Piso de los jefes con progreso en `localStorage` (`slime-jefes`) y regreso con `Enter` a los niveles; `?piso=1`, `?dummy=1` y hooks `__njJefe`, `__njGanar`, `__njIr`, `__njEstado`, `__njAvanzar`.
+- `generar_madre.py` → `jefe_lanzarrocas.png` (4×6 cuadros de 112×112: reposo, apunta, lanza, recupera, enojo, derrota), `roca_gigante.png` (8 frames de 64×64), `pilar.png` (5 frames de 32×252) y `_preview_madre.png`.
+- `escenaJefe.js` + `escenaJefe.html` — arenas de jefes jugables: castillo del Rey Lancero (`ARENA_LANCERO`) y cueva de cristales de la Madre Lanzarrocas (`ARENA_LANZARROCAS`, con pilares que se agrietan, plataforma que se inclina y se desploma, sombra del objetivo y HUD con dos indicadores de pilar). Piso de los jefes con progreso en `localStorage` (`slime-jefes`) y regreso con `Enter` a los niveles; `?piso=1`, `?jefe=lanzarrocas`, `?dummy=1` y hooks `__njJefe`, `__njGanar`, `__njIr`, `__njEstado`, `__njAvanzar`.
 - `generar_jefes.py` → `jefe_lancero.png` (hoja 1280×1440), `jefe_lancero.json`, `_preview_rey.png` y `arena_castillo.png` (tiles de 32×32 del castillo). `generar_pared_pinchos.py` → `pared_pinchos.png` (2 cuadros de 48×48) y `_preview_pared_pinchos.png`.
-- `sonido.js` incluye además los sonidos `rey*` del Rey Lancero (`reyAviso`, `reyCarga`, `reyPaso`, `reyFinta`, `reyEstrella`, `reyAturdido`, `reyEnojo`, `reyDerrota`) y `sonido.test.js` (4 pruebas).
+- `sonido.js` incluye además los sonidos de la Madre Lanzarrocas (`madreApunta`, `madreLanza`, `rocaCae`, `rocaRueda`, `pilarGolpe`, `pilarCae`, `madreEnojo`, `puenteCae`), los de las tablas (`tablaCruje`, `tablaCae`) y los `rey*` del Rey Lancero (`reyAviso`, `reyCarga`, `reyPaso`, `reyFinta`, `reyEstrella`, `reyAturdido`, `reyEnojo`, `reyDerrota`) y `sonido.test.js` (4 pruebas).
 - `IDEAS.md` — ideas y conceptos pendientes (incluye los 5 jefes finales). `JEFES_TAREAS.md` — plan detallado de tareas, movimiento y animaciones para crear a los 5 jefes uno por uno (Jefe 1 Rey Lancero implementado; faltan los jefes 2 a 5).
 
 ## Pruebas
 
 ```powershell
-node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js nivel1.test.js jefes.test.js particulas.test.js sonido.test.js
+node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js nivel1.test.js nivel2.test.js puente.test.js jefes.test.js particulas.test.js sonido.test.js
 ```
 
 ## Pendiente

@@ -18,6 +18,10 @@ const E = Object.freeze({
     ROCK_FLIGHT_MIN: 0.55,
     ROCK_FLIGHT_MAX: 1.15,
     ROCK_FLIGHT_DIV: 700,
+    ROCK_SETTLED_TIME: 8,          // roca asentada = plataforma temporal ~8 s
+    DART_STUCK_TIME: 6,            // dardo clavado = escalón ~6 s
+    PLAYER_H: 38,                  // alto del slime de pie (lo usa la vista del lanzadardos)
+    PLAYER_SQUASH_H: 16,           // alto del slime aplastado
     JUMPER_RADIUS: 210,           // 2.5 m
     JUMPER_VY: -350,              // sube ~68 px, como el salto máximo del slime
     JUMPER_RECOVER: 0.7,
@@ -76,13 +80,31 @@ function updateSpear(e, player, dt, solidAt) {
     } else if (e.state === 'charge') {
         const nx = e.x + e.dir * E.SPEAR_CHARGE * dt;
         const alcanzo = e.targetX !== null && (e.dir > 0 ? nx >= e.targetX : nx <= e.targetX);
-        if (alcanzo || hayPared(e.x, e.y, e.dir, solidAt) || !hayPiso(e.x, e.y, e.dir, solidAt)) {
-            if (alcanzo) e.x = e.targetX;
+        if (!solidAt(e.x, e.y + 4)) {
+            // el suelo desapareció bajo sus pies (tabla rota, borde...): se cae
+            e.state = 'fall';
+            e.charging = false;
+            e.vy = 0;
+        } else if (alcanzo || hayPared(e.x, e.y, e.dir, solidAt)) {
+            if (alcanzo && !hayPared(e.x, e.y, e.dir, solidAt)) e.x = e.targetX;
             e.state = 'recover';
             e.charging = false;
             e.timer = E.SPEAR_RECOVER;
         } else {
             e.x = nx;
+        }
+    } else if (e.state === 'fall') {
+        e.charging = false;
+        e.vy += E.GRAVITY * dt;
+        e.x += e.dir * E.SPEAR_CHARGE * 0.4 * dt;
+        e.y += e.vy * dt;
+        if (solidAt(e.x, e.y + 1)) {
+            while (solidAt(e.x, e.y)) e.y -= 1;
+            e.vy = 0;
+            e.state = 'recover';
+            e.timer = E.SPEAR_RECOVER;
+        } else if (e.y > 520) {
+            e.alive = false;
         }
     } else if (e.state === 'recover') {
         e.charging = false;
@@ -100,7 +122,7 @@ function sueloEn(x, desdeY, solidAt) {
     for (let y = Math.floor(desdeY); y <= desdeY + 400; y++) {
         if (solidAt(x, y + 1)) return y;
     }
-    return desdeY;
+    return 390; // sin suelo (hueco): la roca se asienta a la altura del suelo y sirve de puente
 }
 
 // Lanzarrocas: reposo fuera de 5 m, apunta 0.5 s, lanza al punto donde estabas y recarga 1.75 s.
@@ -162,7 +184,8 @@ function tieneVistaDardo(e, player, solidAt) {
     const dx = player.x - e.x;
     if (dx * e.dir <= 0) return false;
     const yDardo = e.y - E.DART_Y;
-    if (yDardo < player.y - 38 || yDardo > player.y) return false;
+    const alto = player.squashed ? E.PLAYER_SQUASH_H : E.PLAYER_H;
+    if (yDardo < player.y - alto || yDardo > player.y) return false;
     for (let x = e.x + e.dir * 22; (x - player.x) * e.dir < 0; x += e.dir * 8) {
         if (solidAt(x, yDardo)) return false;
     }
@@ -179,7 +202,7 @@ function updateDart(e, player, dt, solidAt) {
         else {
             e.timer -= dt;
             if (e.timer <= 0) {
-                e.darts.push({ x: e.x + e.dir * 20, y: e.y - E.DART_Y, vx: e.dir * E.DART_SPEED, alive: true });
+                e.darts.push({ x: e.x + e.dir * 20, y: e.y - E.DART_Y, vx: e.dir * E.DART_SPEED, alive: true, stuck: false, dir: e.dir, timer: 0 });
                 e.state = 'shoot';
                 e.timer = E.DART_SHOOT;
                 e.cooldown = E.DART_COOLDOWN;
@@ -201,31 +224,91 @@ function updateEnemy(e, player, dt, solidAt) {
     else if (e.type === 'jumper') updateJumper(e, player, dt);
     else if (e.type === 'dart') updateDart(e, player, dt, solidAt);
     for (const r of e.rocks) {
-        r.vy += E.ROCK_GRAVITY * dt;
-        r.x += r.vx * dt; r.y += r.vy * dt;
-        r.flight += dt;
-        if ((r.vy > 0 && solidAt(r.x, r.y + 6)) || r.flight >= r.T) r.alive = false;
+        if (r.settled) {
+            r.timer -= dt;
+            if (r.timer <= 0) r.alive = false;
+        } else {
+            r.vy += E.ROCK_GRAVITY * dt;
+            r.x += r.vx * dt; r.y += r.vy * dt;
+            r.flight += dt;
+            if ((r.vy > 0 && solidAt(r.x, r.y + 6)) || r.flight >= r.T) {
+                // la roca se asienta tal cual en su objetivo: sirve de plataforma temporal
+                r.settled = true; r.vx = 0; r.vy = 0;
+                r.x = r.targetX; r.y = r.targetY + 6;
+                r.timer = E.ROCK_SETTLED_TIME;
+            }
+        }
     }
     e.rocks = e.rocks.filter((r) => r.alive);
     for (const d of e.darts) {
-        d.x += d.vx * dt;
-        if (solidAt(d.x, d.y) || d.x < -80 || d.x > 4200) d.alive = false;
+        if (d.stuck) {
+            d.timer -= dt;
+            if (d.timer <= 0) d.alive = false;
+        } else {
+            const dir = Math.sign(d.vx) || 1;
+            d.x += d.vx * dt;
+            if (d.x < -80 || d.x > 6000) d.alive = false;
+            else if (solidAt(d.x, d.y)) {
+                // se clava en la pared/plataforma y queda como escalón temporal
+                d.stuck = true; d.dir = dir; d.vx = 0; d.timer = E.DART_STUCK_TIME; d.x -= dir * 2;
+            }
+        }
     }
     e.darts = e.darts.filter((d) => d.alive);
     return e;
 }
 
+// Plataformas temporales: rocas asentadas y dardos clavados.
+function rockPlatformAt(enemies, x, y) {
+    for (const en of enemies) {
+        if (!en.alive) continue;
+        for (const r of en.rocks) {
+            if (!r.settled || !r.alive) continue;
+            if (x >= r.x - 12 && x <= r.x + 12 && y > r.targetY && y <= r.targetY + 14) return true;
+        }
+    }
+    return false;
+}
+
+// La roca asentada también hace de muro bajo para el Lancero que embiste contra ella.
+function rockWallAt(enemies, x, y) {
+    for (const en of enemies) {
+        if (!en.alive) continue;
+        for (const r of en.rocks) {
+            if (!r.settled || !r.alive) continue;
+            if (Math.abs(x - r.x) <= 12 && y > r.targetY - 22 && y <= r.targetY + 14) return true;
+        }
+    }
+    return false;
+}
+
+function dartPlatformAt(enemies, x, y) {
+    for (const en of enemies) {
+        if (!en.alive) continue;
+        for (const d of en.darts) {
+            if (!d.stuck || !d.alive) continue;
+            const x0 = (d.dir || 1) > 0 ? d.x - 20 : d.x;
+            const x1 = (d.dir || 1) > 0 ? d.x : d.x + 20;
+            if (x >= x0 && x <= x1 && y > d.y - 2 && y <= d.y + 4) return true;
+        }
+    }
+    return false;
+}
+
 // Resultado del contacto: 'stomp' (pisado), 'dash' (atravesado con dash) o 'damage'.
+// Reglas nuevas: el Casco de punta no se puede pisar ni atravesar con dash (siempre daña);
+// el Lancero cansado (recover) es inofensivo; el Saltarín en el aire intercepta.
 function touchResult(e, player, playerVy) {
     const dx = Math.abs(player.x - e.x), dy = Math.abs(player.y - e.y);
     if (dx > E.HIT_W || dy > E.HIT_H) return null;
-    if (player.dashTime > 0) return 'dash';
     if (e.type === 'spikes') return 'damage';
+    if (player.dashTime > 0) return 'dash';
     if (e.type === 'jumper' && e.state === 'air') return 'damage';
+    if (e.type === 'spear' && (e.state === 'recover' || e.state === 'fall')) return null;
     const desdeArriba = playerVy > 0 && player.y - e.y < 14;
     return desdeArriba ? 'stomp' : 'damage';
 }
 
-const api = { E, createEnemy, updateEnemy, touchResult };
+const api = { E, createEnemy, updateEnemy, touchResult, dartPlatformAt, rockPlatformAt, rockWallAt };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') window.Enemigos = api;

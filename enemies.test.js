@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { E, createEnemy, updateEnemy, touchResult } = require('./enemies.js');
+const { E, createEnemy, updateEnemy, touchResult, dartPlatformAt, rockPlatformAt } = require('./enemies.js');
 
 const DT = 1 / 30;
 const piso = (x, y) => y > 100;
@@ -56,7 +56,7 @@ test('la embestida del lancero choca con la pared y no se sale de la plataforma'
     assert.ok(e.x < 400);
 });
 
-test('el slime con casco de punta patrulla su plataforma sin perseguir y no se puede pisar', () => {
+test('el slime con casco de punta patrulla su plataforma sin perseguir y no se puede pisar ni atravesar con dash', () => {
     const plataforma = (x, y) => y > 100 && x >= 0 && x <= 300;
     const e = createEnemy('spikes', 150, 100, { dir: 1 });
     const p = jugador(10);
@@ -71,7 +71,8 @@ test('el slime con casco de punta patrulla su plataforma sin perseguir y no se p
     assert.ok(minX < 30 && maxX > 270, 'recorre casi toda la plataforma');
     e.x = 150;
     assert.equal(touchResult(e, { x: 150, y: 96, dashTime: 0 }, 120), 'damage', 'caerle encima daña');
-    assert.equal(touchResult(e, { x: 150, y: 100, dashTime: 0.1 }, 0), 'dash');
+    assert.equal(touchResult(e, { x: 150, y: 100, dashTime: 0.1 }, 0), 'damage', 'el dash tampoco lo atraviesa: es un peligro que se esquiva');
+    assert.equal(touchResult(e, { x: 150, y: 100, dashTime: 0 }, 0), 'damage');
 });
 
 test('el lanzarrocas descansa fuera de 5 m y apunta 0.5 s antes de lanzar', () => {
@@ -103,13 +104,38 @@ test('la roca cae en arco donde estabas al lanzar y marca ese punto', () => {
     assert.equal(roca.targetX, 600, 'objetivo fijado al lanzar');
     assert.equal(roca.targetY, 100, 'sombra en el suelo bajo donde estabas');
     assert.ok(roca.vx > 0 && roca.vy < 0, 'sale hacia ti y hacia arriba');
-    p.x = 100; // te mueves después: la roca no te persigue
+    p.x = 300 + E.THROWER_RANGE + 200; // te vas lejos: la roca no te persigue y el lanzarrocas no vuelve a disparar
     let minY = roca.y, ultimaX = roca.x, ticks = 0;
-    while (e.rocks.length > 0 && ticks < 200) { avanzar(e, p); minY = Math.min(minY, roca.y); ultimaX = roca.x; ticks++; }
-    assert.equal(e.rocks.length, 0, 'la roca aterriza');
+    while (!roca.settled && ticks < 200) { avanzar(e, p); minY = Math.min(minY, roca.y); ultimaX = roca.x; ticks++; }
+    assert.equal(roca.settled, true, 'la roca aterriza y se asienta');
     assert.ok(minY < 100, 'describe un arco por encima del suelo');
     assert.ok(Math.abs(ultimaX - 600) < 15, `cae donde estabas (x=${ultimaX})`);
     assert.ok(ticks >= 25 && ticks <= 40, `vuelo de ~1 s (${ticks} ticks)`);
+    // la roca asentada es plataforma temporal (8 s) y luego desaparece
+    assert.equal(roca.x, 600);
+    assert.equal(roca.targetY, 100);
+    assert.equal(rockPlatformAt([e], 600, 100), false, 'justo en el borde superior no colisiona');
+    assert.equal(rockPlatformAt([e], 600, 106), true, 'se puede pisar la roca asentada');
+    assert.equal(rockPlatformAt([e], 640, 106), false, 'fuera del ancho de la roca');
+    avanzar(e, p, Math.round((E.ROCK_SETTLED_TIME - 0.2) / DT));
+    assert.equal(e.rocks.length, 1, 'sigue ahí antes de los 8 s');
+    avanzar(e, p, Math.round(0.4 / DT));
+    assert.equal(e.rocks.length, 0, 'desaparece tras ROCK_SETTLED_TIME');
+});
+
+test('la roca lanzada sobre un hueco sin suelo se asienta a la altura del suelo como puente', () => {
+    const e = createEnemy('thrower', 300, 100);
+    // jugador en el aire sobre un hueco (x=600 sin suelo)
+    const hueco = (x, y) => y > 100 && x < 550;
+    const p = jugador(600);
+    avanzar(e, p, 1, hueco);
+    while (e.rocks.length === 0) avanzar(e, p, 1, hueco);
+    const roca = e.rocks[0];
+    assert.equal(roca.targetY, 390, 'sin suelo se asienta a y=390');
+    let ticks = 0;
+    while (!roca.settled && ticks < 200) { avanzar(e, p, 1, hueco); ticks++; }
+    assert.equal(roca.settled, true);
+    assert.equal(rockPlatformAt([e], 600, 395), true, 'sirve de puente en el hueco');
 });
 
 test('el lanzarrocas recarga 1.5-2 s, cancela si sales del radio y vuelve a reposo', () => {
@@ -123,9 +149,10 @@ test('el lanzarrocas recarga 1.5-2 s, cancela si sales del radio y vuelve a repo
     while (e.state === 'reload' && recarga < 120) { avanzar(e, p); recarga++; }
     assert.ok(recarga >= 52 && recarga <= 54, `recarga de ~1.75 s (${recarga} ticks)`);
     assert.equal(e.state, 'idle');
+    const rocasAntes = e.rocks.length; // la primera roca puede seguir asentada como plataforma
     let apunta = 0;
-    while (e.rocks.length === 0 && apunta < 40) { avanzar(e, p); apunta++; }
-    assert.equal(e.rocks.length, 1, 'lanza una segunda roca tras apuntar de nuevo');
+    while (e.rocks.length === rocasAntes && apunta < 40) { avanzar(e, p); apunta++; }
+    assert.equal(e.rocks.length, rocasAntes + 1, 'lanza una segunda roca tras apuntar de nuevo');
     assert.ok(apunta >= 15 && apunta <= 17, `vuelve a apuntar ~0.5 s (${apunta} ticks)`);
 
     const cancelado = createEnemy('thrower', 300, 100);
@@ -237,18 +264,60 @@ test('el lanzadardos cancela el apuntado si sales de vista, recarga 1.6 s y vuel
     assert.ok(e.darts.length >= 2 && e.darts[e.darts.length - 1] !== primero, 'lanza un segundo dardo');
 });
 
-test('el dardo vuela recto (sin gravedad) y desaparece al chocar con un sólido', () => {
+test('el dardo vuela recto (sin gravedad) y se clava ~6 s como escalón al chocar con un sólido', () => {
     const e = createEnemy('dart', 600, 100, { dir: -1 });
     const p = jugador(900); // detrás: el lanzadardos no apunta
-    e.darts.push({ x: 400, y: 81, vx: -E.DART_SPEED, alive: true });
+    e.darts.push({ x: 400, y: 81, vx: -E.DART_SPEED, alive: true, stuck: false, dir: -1, timer: 0 });
     const pared = (x, y) => y > 100 || (x <= 300 && y > 60);
     avanzar(e, p, 1, pared);
     assert.equal(e.darts.length, 1);
     assert.ok(Math.abs(e.darts[0].x - (400 - E.DART_SPEED * DT)) < 1e-9, 'avanza a velocidad constante');
     assert.equal(e.darts[0].y, 81, 'no cae: vuela horizontal');
     assert.equal(e.darts[0].vx, -E.DART_SPEED, 'no se frena');
+    assert.equal(dartPlatformAt([e], 400, 83), false, 'en vuelo no es plataforma');
     avanzar(e, p, 15, pared);
-    assert.equal(e.darts.length, 0, 'desaparece al chocar con la pared');
+    assert.equal(e.darts.length, 1, 'al chocar con la pared no desaparece: se clava');
+    const d = e.darts[0];
+    assert.equal(d.stuck, true);
+    assert.equal(d.vx, 0);
+    assert.ok(Math.abs(d.x - 300) <= 4, `clavado junto a la pared (x=${d.x})`);
+    // escalón temporal: se puede pisar la vara y caduca a los ~6 s
+    assert.equal(dartPlatformAt([e], d.x + 10, d.y + 2), true, 'la vara clavada es plataforma');
+    assert.equal(dartPlatformAt([e], d.x + 10, d.y - 8), false, 'por encima no');
+    avanzar(e, p, Math.round((E.DART_STUCK_TIME - 0.2) / DT), pared);
+    assert.equal(e.darts.length, 1, 'sigue clavado antes de 6 s');
+    avanzar(e, p, Math.round(0.4 / DT), pared);
+    assert.equal(e.darts.length, 0, 'desaparece tras DART_STUCK_TIME');
+});
+
+test('el slime aplastado esquiva los dardos: el lanzadardos no lo ve y el dardo pasa por encima', () => {
+    const e = createEnemy('dart', 1000, 100, { dir: -1 });
+    const aplastado = jugador(300, 100, { squashed: true });
+    avanzar(e, aplastado, 5);
+    assert.equal(e.state, 'idle', 'aplastado pasa por debajo de su línea de tiro');
+    const dePie = jugador(300, 100, { squashed: false });
+    avanzar(e, dePie, 1);
+    assert.equal(e.state, 'aim', 'de pie sí lo ve');
+});
+
+test('el lancero cansado (recover) es inofensivo y el que se queda sin suelo durante la carga se cae', () => {
+    const e = createEnemy('spear', 100, 100, { dir: 1 });
+    e.state = 'recover'; e.timer = 0.8;
+    assert.equal(touchResult(e, { x: 100, y: 100, dashTime: 0 }, 0), null, 'cansado no daña');
+    e.state = 'charge';
+    assert.equal(touchResult(e, { x: 100, y: 100, dashTime: 0 }, 0), 'damage', 'embistiendo sí daña');
+    // carga sobre una plataforma que se acaba a x=240: se cae al suelo de abajo (y=200) en vez de quedar flotando
+    const borde = (x, y) => (y > 100 && x <= 240) || y > 200;
+    const f = createEnemy('spear', 200, 100, { dir: 1 });
+    f.state = 'charge'; f.charging = true; f.targetX = 400;
+    let ticks = 0;
+    while (f.state === 'charge' && ticks < 100) { avanzar(f, jugador(400, 100), 1, borde); ticks++; }
+    assert.equal(f.state, 'fall', 'sin suelo pasa a caer');
+    ticks = 0;
+    while (f.state === 'fall' && ticks < 300) { avanzar(f, jugador(400, 100), 1, borde); ticks++; }
+    assert.ok(f.alive, 'cae y aterriza en el suelo de abajo');
+    assert.equal(f.state, 'recover');
+    assert.ok(f.y > 100);
 });
 
 test('al cuadrado rojo se le pisa por encima y el dash lo atraviesa', () => {
