@@ -19,6 +19,7 @@
     const bloquesImg = new Image(); bloquesImg.src = 'bloques.png';
     const tilesImg = new Image(); tilesImg.src = 'arena_castillo.png';
     const reyImg = new Image(); reyImg.src = 'jefe_lancero.png';
+    const paredImg = new Image(); paredImg.src = 'pared_pinchos.png'; // T1-02: tiles 48x48 de pared con pinchos
 
     // Hoja jefe_lancero.png: espejo de jefe_lancero.json (4 columnas x 6 filas, cuadros 320x240).
     const REY = {
@@ -266,10 +267,22 @@
         ctx.fillStyle = '#ffd35c'; ctx.beginPath(); ctx.ellipse(fx + flick, fy - 4, 2.3, 4 + flick * 0.6, 0, 0, Math.PI * 2); ctx.fill();
     }
 
-    function dibujarPinchos() {
-        // Franja oscura pegada a los muros y conos metálicos apuntando al centro.
+    function dibujarPinchos(t) {
+        // T1-02: tiles de pared con pinchos (48x48, 2 cuadros: normal / destello) de pared_pinchos.png.
+        // La arena de pinchos ocupa y=300..390: dos tiles apilados (300..396; el suelo tapa el borde inferior).
+        if (paredImg.complete && paredImg.naturalWidth) {
+            const cuadro = (t % 2.2) < 0.22 ? 1 : 0;
+            const cuadroDer = ((t + 1.1) % 2.2) < 0.22 ? 1 : 0;
+            // pared izquierda: los pinchos apuntan a la derecha, tal cual el tile
+            for (let k = 0; k < 2; k++) ctx.drawImage(paredImg, cuadro * 48, 0, 48, 48, 0, 300 + k * 48, 48, 48);
+            // pared derecha: el mismo tile volteado en horizontal
+            ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
+            for (let k = 0; k < 2; k++) ctx.drawImage(paredImg, cuadroDer * 48, 0, 48, 48, 0, 300 + k * 48, 48, 48);
+            ctx.restore();
+            return;
+        }
+        // Respaldo vectorial si la imagen aún no ha cargado
         ctx.fillStyle = '#1d1c28'; ctx.fillRect(0, 296, 10, 94); ctx.fillRect(790, 296, 10, 94);
-        ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(8, 296, 2, 94); ctx.fillRect(790, 296, 2, 94);
         const filas = [314, 338, 362, 386];
         for (const cy of filas) {
             for (const lado of [0, 1]) {
@@ -277,14 +290,8 @@
                 const tip = lado === 0 ? 41 : 759;
                 ctx.fillStyle = '#565c75';
                 ctx.beginPath(); ctx.moveTo(base, cy - 9); ctx.lineTo(tip, cy); ctx.lineTo(base, cy + 9); ctx.closePath(); ctx.fill();
-                ctx.fillStyle = '#8f98b4';
-                ctx.beginPath(); ctx.moveTo(base, cy - 9); ctx.lineTo(tip, cy); ctx.lineTo(base, cy - 2); ctx.closePath(); ctx.fill();
-                ctx.fillStyle = '#c8d0e4'; ctx.beginPath(); ctx.ellipse(base + (lado === 0 ? 3.5 : -3.5), cy - 1, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill();
                 ctx.strokeStyle = '#22243a'; ctx.lineWidth = 1.6;
                 ctx.beginPath(); ctx.moveTo(base, cy - 9); ctx.lineTo(tip, cy); ctx.lineTo(base, cy + 9); ctx.closePath(); ctx.stroke();
-                // placa base
-                ctx.fillStyle = '#3a3f55'; ctx.fillRect(lado === 0 ? 8 : 786, cy - 10, 6, 20);
-                ctx.strokeStyle = '#22243a'; ctx.lineWidth = 1.4; ctx.strokeRect(lado === 0 ? 8 : 786, cy - 10, 6, 20);
             }
         }
     }
@@ -332,7 +339,7 @@
         // antorchas
         for (const tx of [236, 466, 676]) dibujarAntorcha(tx, 96, t);
         // pinchos de las paredes
-        dibujarPinchos();
+        dibujarPinchos(t);
         // suelo de piedra
         for (let y = 390; y < 450; y += 32) for (let x = 0; x < 800; x += 32) T(5, x, y);
         ctx.fillStyle = 'rgba(255, 228, 190, 0.14)'; ctx.fillRect(0, 390, 800, 3);
