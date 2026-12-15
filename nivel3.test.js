@@ -87,17 +87,18 @@ test('nivel 3: los 4 saltarines tienen suelo y el lanzadardos dispara hacia la p
     assert.equal(darts.some(([, x, y]) => x === 2120 && y === 365), true);
 });
 
-test('nivel 3: flujo nivel -> jefe -> siguiente nivel (Saltarín Mayor devuelve a Cueva luminosa)', () => {
-    // la cadena de jefes del documento: 3.er jefe = Saltarín Mayor, y el nivel 4 = Cueva luminosa
-    assert.equal(NIVELES.length, 5);
+test('nivel 3: flujo nivel -> jefe -> siguiente nivel (Saltarín Mayor devuelve a El Bosque Sombrío)', () => {
+    // la cadena de jefes del documento: 3.er jefe = Saltarín Mayor, y el nivel 4 = El Bosque Sombrío (Mundo 2)
+    assert.equal(NIVELES.length, 6);
     assert.equal(NIVELES[2].jefe, 'saltarin');
-    assert.equal(NIVELES[3].nombre, 'Cueva luminosa');
+    assert.equal(NIVELES[3].nombre, 'El Bosque Sombrío');
+    assert.equal(NIVELES[4].nombre, 'Cueva luminosa');
     const i = 2;
     const volver = (i + 2 <= NIVELES.length) ? i + 2 : 1;
     assert.equal(volver, 4, 'al vencer al Saltarín Mayor se vuelve al mapa ?nivel=4');
-    // ?nivel=N acepta 1..5 (NIVELES.length) y el 3 es el Acantilado
+    // ?nivel=N acepta 1..6 (NIVELES.length) y el 3 es el Acantilado
     assert.equal(src.includes('/[?&]nivel=(\\d+)/'), true);
-    assert.equal(NIVELES[volver - 1].nombre, 'Cueva luminosa');
+    assert.equal(NIVELES[volver - 1].nombre, 'El Bosque Sombrío');
     // la función urlJefeNivel de escena.js usa jefe e historia=1
     assert.ok(src.includes('escenaJefe.html?jefe=${NIVELES[i].jefe}&historia=1&volver=${volver}'));
     // registros de enemigos válidos en enemies.js

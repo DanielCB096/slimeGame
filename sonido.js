@@ -489,6 +489,79 @@
             ruido({ dur: 0.4, vol: 0.03, tipo: 'highpass', f0: 4200, cuando: 1.14, ataque: 0.05 });
         }
 
+        // --- Mundo 2 · El Bosque Sombrío: honguito de esporas, sueño, lianas y jaula de Brisa ---
+        function hongoAviso() {
+            osc({ f0: 190, f1: 280, dur: 0.34, tipo: 'sine', vol: 0.08, ataque: 0.08, curva: 'lin' });
+            osc({ f0: 380, f1: 560, dur: 0.3, tipo: 'triangle', vol: 0.032, cuando: 0.03, ataque: 0.08, curva: 'lin' });
+            ruido({ dur: 0.3, vol: 0.03, tipo: 'bandpass', f0: 420, f1: 820, q: 2.2, ataque: 0.12 });
+        }
+
+        function hongoEsporas() {
+            ruido({ dur: 0.34, vol: 0.11, tipo: 'bandpass', f0: 1300, f1: 520, q: 1.4, ataque: 0.01 });
+            ruido({ dur: 0.22, vol: 0.05, tipo: 'highpass', f0: 2600, cuando: 0.03, ataque: 0.02 });
+            osc({ f0: 240, f1: 120, dur: 0.28, tipo: 'sine', vol: 0.09, ataque: 0.006 });
+            osc({ f0: 520, f1: 380, dur: 0.16, tipo: 'triangle', vol: 0.03, cuando: 0.06, ataque: 0.02 });
+        }
+
+        function slimeDuerme() {
+            // bostezo gomoso que cae de tono + ronquidito
+            osc({ f0: 520, f1: 210, dur: 0.4, tipo: 'sine', vol: 0.11, ataque: 0.02, curva: 'lin' });
+            osc({ f0: 260, f1: 140, dur: 0.36, tipo: 'triangle', vol: 0.055, cuando: 0.04, ataque: 0.03 });
+            ruido({ dur: 0.3, vol: 0.03, tipo: 'lowpass', f0: 700, f1: 260, q: 1, cuando: 0.12, ataque: 0.08 });
+            osc({ f0: 120, f1: 92, dur: 0.22, tipo: 'sine', vol: 0.07, cuando: 0.42, ataque: 0.05 });
+        }
+
+        function slimeDespierta() {
+            osc({ f0: 300, f1: 620, dur: 0.16, tipo: 'sine', vol: 0.09, ataque: 0.006 });
+            osc({ f0: 600, f1: 880, dur: 0.12, tipo: 'triangle', vol: 0.05, cuando: 0.08, ataque: 0.008 });
+            ruido({ dur: 0.08, vol: 0.03, tipo: 'highpass', f0: 2800 });
+        }
+
+        function lianaAgarra() {
+            // boing de enredadera al agarrarse
+            osc({ f0: 260, f1: 430, dur: 0.12, tipo: 'sine', vol: 0.13, ataque: 0.004 });
+            osc({ f0: 430, f1: 300, dur: 0.1, tipo: 'triangle', vol: 0.05, cuando: 0.1, ataque: 0.006 });
+            ruido({ dur: 0.08, vol: 0.05, tipo: 'bandpass', f0: 700, f1: 1300, q: 2 });
+        }
+
+        function lianaSuelta() {
+            // silbido de impulso al soltar el columpio
+            ruido({ dur: 0.22, vol: 0.1, tipo: 'bandpass', f0: 900, f1: 2100, q: 1.3, ataque: 0.01 });
+            osc({ f0: 340, f1: 620, dur: 0.18, tipo: 'sine', vol: 0.055, ataque: 0.01 });
+            osc({ f0: 680, f1: 980, dur: 0.12, tipo: 'triangle', vol: 0.03, cuando: 0.04, ataque: 0.01 });
+        }
+
+        function cuerdaRompe() {
+            // chasquido seco de cuerda + crujido de ramas
+            ruido({ dur: 0.09, vol: 0.16, tipo: 'bandpass', f0: 1900, f1: 700, q: 1.8, ataque: 0.002 });
+            osc({ f0: 420, f1: 120, dur: 0.14, tipo: 'square', vol: 0.08, ataque: 0.002 });
+            ruido({ dur: 0.3, vol: 0.1, tipo: 'lowpass', f0: 900, f1: 240, q: 1, cuando: 0.05 });
+            for (let i = 0; i < 3; i++) {
+                ruido({ dur: 0.06, vol: 0.06 - i * 0.012, tipo: 'bandpass', f0: 520, f1: 880, q: 3, cuando: 0.16 + i * 0.07 });
+            }
+        }
+
+        function brisaRescate() {
+            // aleteo y chirridos de alegría + jingle de victoria
+            for (let i = 0; i < 4; i++) {
+                ruido({ dur: 0.07, vol: 0.07, tipo: 'bandpass', f0: 900, f1: 1500, q: 1.2, cuando: i * 0.11, ataque: 0.006 });
+            }
+            const chirr = [1320, 1568, 1760, 1568, 2093];
+            chirr.forEach((f, i) => {
+                osc({ f0: f, f1: f * 1.12, dur: 0.09, tipo: 'sine', vol: 0.075, cuando: 0.12 + i * 0.1, ataque: 0.006 });
+                osc({ f0: f * 1.5, f1: f * 1.6, dur: 0.07, tipo: 'triangle', vol: 0.03, cuando: 0.14 + i * 0.1, ataque: 0.006 });
+            });
+            const notas = [[523.25, 0.66], [659.25, 0.78], [783.99, 0.9], [1046.5, 1.02], [1318.5, 1.16]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.07, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.024, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.06], [1318.5, 0.05], [1568.0, 0.046]]) {
+                osc({ f0: f, f1: f, dur: 0.46, tipo: 'triangle', vol: v, cuando: 1.34, ataque: 0.012 });
+            }
+            ruido({ dur: 0.4, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.36, ataque: 0.05 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -730,6 +803,7 @@
             picosPaso, picosPincho, picosDerrota, rocaApuntar, rocaLanzar, rocaVuelo, rocaImpacto, rocaGolpe,
             lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
             mayorSalta, mayorCae, mayorAterriza, mayorBonk, mayorPinchado, mayorAturdido, mayorDerrota,
+            hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -774,6 +848,7 @@
         'picosPaso', 'picosPincho', 'picosDerrota', 'rocaApuntar', 'rocaLanzar', 'rocaVuelo', 'rocaImpacto', 'rocaGolpe',
         'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
         'mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota',
+        'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

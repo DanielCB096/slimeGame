@@ -4,6 +4,7 @@
     const { C, createPlayer, step } = window.Controlador;
     const { createEnemy, updateEnemy, touchResult, dartPlatformAt, rockPlatformAt, rockWallAt } = window.Enemigos;
     const { crearTablas, solidAtTablas, actualizarTablas } = window.Puente;
+    const { B: BOSQUE, crearHongos, actualizarHongos, tocaEsporas, crearLianas, actualizarLiana, puedeAgarrar, agarrarLiana, actualizarColgada, soltarLiana, soltarLianaPorDano, puntoLiana, cuerpoColgando, crearJaula, solidNudo, tocaNudo, romperJaula, actualizarJaula } = window.Bosque;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -257,6 +258,83 @@
             estrellasGrandes: [[1605, 352]] // secreto en la roca del lancero
         },
         {
+            // Nivel 4 (Mundo 2 · Nivel 1 del documento): El Bosque Sombrío.
+            // Noche, ácido, honguito de esporas, lianas columpio y rescate de Brisa en su jaula de ramas.
+            // Tramos: 1 entrada (ácido y casco) · 2 raíces y ruta alta (bandera 1 + secreto) ·
+            // 3 el honguito (3 hongos, charco y saltarín) · 4 las lianas (bandera 2, liana de práctica,
+            // charco grande con dos lianas y lanzadardos) · 5 claro de Brisa (jaula sobre el ácido) ·
+            // 6 boca de la cueva del ácido (meta).
+            nombre: 'El Bosque Sombrío', tema: 'bosque', ancho: 6120,
+            spawn: { x: 60, y: 390 }, meta: { x: 6020, y: 377 },
+            sinCueva: true, bocaAcido: true, caidaY: 500,
+            solidos: [
+                // tramo 1: entrada al bosque (0..880) con dos charcos y el casco
+                [0, 390, 880, 60],
+                // tramo 2: raíces (936..2066): raíz grande con bandera 1 y ruta alta con secreto
+                [936, 390, 1130, 60],
+                [996, 344, 120, 16],
+                [1160, 302, 220, 16],
+                [1420, 256, 84, 16],
+                [1540, 214, 84, 16],
+                [1670, 174, 90, 16],
+                [1790, 134, 100, 14],
+                [1930, 212, 90, 16],
+                [1846, 272, 34, 118],   // tronco contra el que se estrella el lancero
+                // tramo 3: el honguito (2120..3200) con una raíz opcional
+                [2120, 390, 1080, 60],
+                [2440, 336, 110, 16],
+                // tramo 4: las lianas (3260..4400): rama ancha con bandera 2, liana de práctica,
+                // charco grande (4140..4360) con dos lianas encadenadas y rama del lanzadardos
+                [3260, 390, 1140, 60],
+                [3290, 344, 190, 16],
+                [4400, 336, 130, 16],
+                // tramo 5: claro de Brisa (4560..5460): ramas para subir a la cuerda de la jaula
+                [4560, 390, 900, 60],
+                [4600, 346, 80, 16],
+                [4700, 304, 80, 16],
+                [4800, 260, 80, 16],
+                [4890, 212, 100, 16],
+                [4830, 344, 190, 16],
+                // tramo 6: boca de la cueva del ácido (meta)
+                [5520, 390, 600, 60]
+            ],
+            enemigos: [
+                ['spikes', 600, 390, { minX: 520, maxX: 685 }],
+                ['spear', 1980, 390, { minX: 1890, maxX: 2040, dir: -1 }],
+                ['jumper', 3070, 390],
+                ['dart', 4465, 336, { dir: -1 }]
+            ],
+            trampas: [], pinchos: [], rodillos: [],
+            charcos: [[430, 390, 44], [770, 390, 52], [2720, 390, 64], [4250, 390, 220], [4950, 390, 150]],
+            agua: [],
+            hongos: [[2320, 390, 1.0], [2620, 390, 1.4], [2960, 390, 1.0]],
+            lianas: [[3640, 205], [4180, 205], [4310, 205]],
+            rescate: { x: 4990, y: 284 },
+            banderas: [{ x: 1300, y: 302 }, { x: 3350, y: 344 }],
+            huecos: [[880, 56, false], [2066, 54, false], [3200, 60, false], [4400, 30, false], [4530, 30, false], [5460, 60, false]],
+            letreros: [
+                [250, 390, ['¡no toques', 'lo morado!']],
+                [2180, 390, ['las esporas', 'dan sueño']],
+                [3430, 344, ['salta y', 'agárrate →']],
+                [5560, 390, ['cueva del', 'ácido →']]
+            ],
+            estrellas: [
+                // tramo 1 (5)
+                [140, 364], [300, 322], [445, 334], [650, 318], [820, 364],
+                // tramo 2 (5)
+                [1056, 306], [1300, 264], [1582, 176], [1715, 136], [1975, 174],
+                // tramo 3 (5)
+                [2200, 364], [2360, 364], [2495, 300], [2720, 326], [3010, 364],
+                // tramo 4 (5)
+                [3370, 302], [3575, 272], [3705, 272], [3860, 350], [3990, 340],
+                // tramo 5 (5)
+                [4640, 308], [4740, 266], [4840, 222], [4940, 174], [5120, 340],
+                // tramo 6 (5)
+                [5570, 356], [5690, 336], [5810, 320], [5930, 340], [6040, 326]
+            ],
+            estrellasGrandes: [[1840, 100]]
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -332,7 +410,12 @@
     window.__njEstado = () => ({
         nivel: nivelIdx + 1, estrellas: estrellasRecogidas, totalEstrellas: estrellas.length,
         secreto: estrellaGrandeRecogida, banderas: banderasActivas.slice(),
-        checkpoint: { x: checkpoint.x, y: checkpoint.y }, lives, intentos, ganado, tiempo
+        checkpoint: { x: checkpoint.x, y: checkpoint.y }, lives, intentos, ganado, tiempo,
+        dormido: sleepT > 0, sleepT, colgando: lianaActual ? lianas.indexOf(lianaActual) : -1,
+        brisa: brisaRescatada,
+        jaula: jaula ? { estado: jaula.estado, x: jaula.x, y: jaula.y } : null,
+        lianas: lianas.map((l) => ({ x: Math.round(puntoLiana(l).x), y: Math.round(puntoLiana(l).y), estado: l.estado })),
+        hongos: hongos.map((h) => ({ x: h.x, y: h.y, infla: h.infla, nube: h.nube ? { x: Math.round(h.nube.x), y: Math.round(h.nube.y), r: Math.round(h.nube.r) } : null }))
     });
 
     // borde superior exclusivo: los pies en y = sy pisan la plataforma sin bloquear el movimiento horizontal
@@ -343,7 +426,7 @@
     // Nuevas mecánicas: tablas frágiles, rocas asentadas y dardos clavados también son sólidos.
     const solidConRocas = (x, y) => solidAt(x, y) || rockPlatformAt(enemies, x, y);
     const solidParedesRocas = (x, y) => solidConRocas(x, y) || rockWallAt(enemies, x, y);
-    const solidConAyudas = (x, y) => solidConRocas(x, y) || dartPlatformAt(enemies, x, y) || solidAtTablas(tablas, x, y);
+    const solidConAyudas = (x, y) => solidConRocas(x, y) || dartPlatformAt(enemies, x, y) || solidAtTablas(tablas, x, y) || solidNudo(jaula, x, y);
 
     // Bloques estilo Minecraft: 0 cesped, 1 tierra, 2 piedra, 3 madera, 4 tronco, 5 hojas
     const bloquesImg = new Image();
@@ -453,7 +536,12 @@
         return nivel.rodillos.map(([x, y, minX, maxX, dir]) => crearRodillo(x, y, { minX, maxX, dir }));
     }
     function crearCharcos() {
-        return nivel.charcos.map(([x, y]) => crearCharco(x, y));
+        return nivel.charcos.map(([x, y, ancho]) => crearCharco(x, y, ancho ? { ancho } : undefined));
+    }
+    function crearJaulaDeNivel() {
+        const r = nivel.rescate;
+        if (!r) return null;
+        return crearJaula(r.x, r.y, { abierta: brisaRescatada, brisaX: r.brisaX, brisaY: r.brisaY });
     }
     function crearEstrellas() {
         return (nivel.estrellas || []).map(([x, y], i) => ({ x, y, fase: i, recogida: false }));
@@ -469,6 +557,11 @@
     let charcos = crearCharcos();
     let estrellas = crearEstrellas();
     let estrellasGrandes = crearEstrellasGrandes();
+    let hongos = crearHongos(nivel.hongos);
+    let lianas = crearLianas(nivel.lianas);
+    let brisaRescatada = false;
+    let jaula = crearJaulaDeNivel();
+    let sleepT = 0, lianaActual = null, lianaPrevJump = false;
     let estrellasRecogidas = 0, estrellaGrandeRecogida = false;
     let banderasActivas = (nivel.banderas || []).map(() => false);
     let lives = 3, invuln = 0;
@@ -496,6 +589,11 @@
         charcos = crearCharcos();
         estrellas = crearEstrellas();
         estrellasGrandes = crearEstrellasGrandes();
+        hongos = crearHongos(nivel.hongos);
+        lianas = crearLianas(nivel.lianas);
+        brisaRescatada = false;
+        jaula = crearJaulaDeNivel();
+        sleepT = 0; lianaActual = null; lianaPrevJump = false;
         estrellasRecogidas = 0; estrellaGrandeRecogida = false;
         banderasActivas = (nivel.banderas || []).map(() => false);
         particles.length = 0; trail.length = 0;
@@ -523,6 +621,7 @@
             estrellasGrandes = crearEstrellasGrandes();
             estrellasRecogidas = 0; estrellaGrandeRecogida = false;
             banderasActivas = (nivel.banderas || []).map(() => false);
+            brisaRescatada = false;
         } else {
             invuln = 1;
         }
@@ -533,6 +632,10 @@
         pinchosSuelo = crearPinchosSuelo();
         rodillos = crearRodillos();
         charcos = crearCharcos();
+        hongos = crearHongos(nivel.hongos);
+        lianas = crearLianas(nivel.lianas);
+        jaula = crearJaulaDeNivel();
+        sleepT = 0; lianaActual = null; lianaPrevJump = false;
         particles.length = 0; trail.length = 0;
         dashFx = 0; dustFx = 0; shake = 0; freeze = 0;
         sqX = sqY = 1; sqVX = sqVY = 0;
@@ -571,11 +674,96 @@
             jump: keys.has('Space') || keys.has('KeyZ'),
             dash: keys.has('KeyX')
         };
+        const dt = C.DT;
+        // --- Mundo 2 · El Bosque Sombrío: sueño del honguito, lianas columpio y jaula de Brisa ---
+        if (sleepT > 0 && invuln > 0) sleepT = 0; // recibir daño te despierta
+        if (sleepT > 0) {
+            sleepT -= dt;
+            if (sleepT <= 0) {
+                sleepT = 0;
+                if (Sonido.slimeDespierta) Sonido.slimeDespierta();
+                for (let k = 0; k < 6; k++) particles.push({
+                    x: p.x + (Math.random() - 0.5) * 16, y: p.y - 42, vx: (Math.random() - 0.5) * 44, vy: -24 - Math.random() * 30,
+                    life: 0.4, color: '214,236,160'
+                });
+            }
+        }
+        const dormido = sleepT > 0;
+        const inputMov = dormido ? { left: false, right: false, up: false, down: false, jump: false, dash: false } : input;
+        // lianas: las que no se usan se balancean solas
+        for (const l of lianas) { if (l !== lianaActual) actualizarLiana(l, dt); }
+        if (lianaActual && invuln > 0) {
+            // un dardo (u otro daño) te suelta de la liana
+            soltarLianaPorDano(lianaActual);
+            lianaActual = null;
+        }
+        if (lianaActual) {
+            const l = lianaActual;
+            if (inputMov.jump && !lianaPrevJump) {
+                // soltar el columpio con el impulso tangencial
+                actualizarColgada(l, dt, inputMov);
+                const vel = soltarLiana(l);
+                p.vx = vel.vx; p.vy = vel.vy; p.prevJump = true; p.coyote = 0;
+                lianaActual = null;
+                if (Sonido.lianaSuelta) Sonido.lianaSuelta();
+            } else {
+                actualizarColgada(l, dt, inputMov);
+                const c = cuerpoColgando(l);
+                p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false;
+                p.coyote = 0; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                p.prevJump = Boolean(inputMov.jump); p.prevDash = Boolean(inputMov.dash);
+                if (Math.abs(l.omega) > 0.6) p.facing = l.omega > 0 ? 1 : -1;
+                lianaPrevJump = Boolean(inputMov.jump);
+            }
+        }
         const antesGround = p.onGround;
         const antesDash = p.dashTime;
         const vyAntes = p.vy;
-        step(p, input, solidConAyudas);
-        const dt = C.DT;
+        if (!lianaActual) step(p, inputMov, solidConAyudas);
+        // agarrarse a una liana: en el aire, con las manos cerca del nudo
+        if (!lianaActual && !dormido && !p.onGround) {
+            for (const l of lianas) {
+                if (puedeAgarrar(l, p)) {
+                    agarrarLiana(l, p);
+                    lianaActual = l;
+                    lianaPrevJump = Boolean(inputMov.jump);
+                    const c = cuerpoColgando(l);
+                    p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                    if (Sonido.lianaAgarra) Sonido.lianaAgarra();
+                    break;
+                }
+            }
+        }
+        // honguitos de esporas: aviso -> nube que duerme 1 s (sin quitar vida)
+        for (const ev of actualizarHongos(hongos, dt)) {
+            if (ev.tipo === 'aviso') { if (Sonido.hongoAviso) Sonido.hongoAviso(); }
+            else if (ev.tipo === 'esporas') {
+                if (Sonido.hongoEsporas) Sonido.hongoEsporas();
+                for (let k = 0; k < 8; k++) particles.push({
+                    x: ev.x + (Math.random() - 0.5) * 20, y: ev.y + (Math.random() - 0.5) * 16,
+                    vx: (Math.random() - 0.5) * 60, vy: -12 - Math.random() * 30, life: 0.5 + Math.random() * 0.3, color: '212,238,150'
+                });
+            }
+        }
+        if (sleepT <= 0 && tocaEsporas(hongos, p)) {
+            sleepT = BOSQUE.DORMIR;
+            if (Sonido.slimeDuerme) Sonido.slimeDuerme();
+            estirar(1.1, 0.88);
+        }
+        // jaula de Brisa: caer sobre el nudo con abajo pulsado rompe la cuerda
+        if (jaula && tocaNudo(jaula, p, vyAntes)) {
+            romperJaula(jaula);
+            brisaRescatada = true;
+            shake = Math.max(shake, 6); freeze = Math.max(freeze, 3);
+            if (Sonido.cuerdaRompe) Sonido.cuerdaRompe();
+            if (Sonido.brisaRescate) Sonido.brisaRescate();
+            for (let k = 0; k < 26; k++) particles.push({
+                x: jaula.x + (Math.random() - 0.5) * 34, y: jaula.y + 44 + (Math.random() - 0.5) * 34,
+                vx: (Math.random() - 0.5) * 190, vy: -30 - Math.random() * 130, life: 0.7 + Math.random() * 0.45,
+                color: k % 2 ? '255,224,102' : '206,170,240'
+            });
+        }
+        if (jaula) actualizarJaula(jaula, dt);
         // tablas frágiles: crujen 0.5 s al pisarlas y se caen
         for (const ev of actualizarTablas(tablas, p, dt)) {
             if (ev.tipo === 'aviso') { if (Sonido.tablaCruje) Sonido.tablaCruje(); }
@@ -1181,6 +1369,222 @@
         c.fillStyle = '#2a1a12'; c.beginPath(); c.arc(x - 4, y - 188, 1.1, 0, Math.PI * 2); c.arc(x + 4, y - 188, 1.1, 0, Math.PI * 2); c.fill();
     }
 
+    // ---- Mundo 2 · El Bosque Sombrío: boca de la cueva del ácido, hongos, lianas y la jaula de Brisa ----
+    function dibujarBocaAcido(c, x, y, ahora, avance) {
+        const pulso = 0.85 + 0.15 * Math.sin(ahora / 260);
+        c.save();
+        // roca exterior de la cueva
+        c.fillStyle = '#2c2a3e';
+        c.beginPath();
+        c.moveTo(x - 120, y); c.lineTo(x - 108, y - 70); c.quadraticCurveTo(x - 92, y - 150, x - 30, y - 174);
+        c.quadraticCurveTo(x + 30, y - 190, x + 84, y - 132); c.quadraticCurveTo(x + 110, y - 90, x + 122, y); c.closePath(); c.fill();
+        // musgo
+        c.fillStyle = '#3d5a44'; c.beginPath(); c.ellipse(x - 56, y - 156, 26, 9, -0.4, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(x + 46, y - 170, 22, 8, 0.35, 0, Math.PI * 2); c.fill();
+        // boca
+        c.fillStyle = '#14101f';
+        c.beginPath();
+        c.moveTo(x - 68, y); c.lineTo(x - 64, y - 74); c.quadraticCurveTo(x - 58, y - 132, x, y - 136);
+        c.quadraticCurveTo(x + 58, y - 132, x + 64, y - 74); c.lineTo(x + 68, y); c.closePath(); c.fill();
+        // resplandor morado interior que crece con el avance
+        const fuerza = 0.65 + 0.35 * avance;
+        const gr = c.createRadialGradient(x, y - 54, 4, x, y - 54, 86);
+        gr.addColorStop(0, `rgba(218, 164, 255, ${(0.6 * pulso * fuerza).toFixed(3)})`);
+        gr.addColorStop(0.55, `rgba(150, 84, 220, ${(0.45 * pulso * fuerza).toFixed(3)})`);
+        gr.addColorStop(1, 'rgba(60, 30, 100, 0)');
+        c.fillStyle = gr;
+        c.beginPath(); c.ellipse(x, y - 60, 62, 72, 0, 0, Math.PI * 2); c.fill();
+        // dientes de roca en el borde superior
+        c.fillStyle = '#332f47';
+        for (const dx of [-46, -22, 8, 32]) {
+            c.beginPath(); c.moveTo(x + dx, y - 126 + Math.abs(dx) * 0.2); c.lineTo(x + dx + 8, y - 98 + Math.abs(dx) * 0.15); c.lineTo(x + dx + 15, y - 124 + Math.abs(dx) * 0.2); c.closePath(); c.fill();
+        }
+        // burbujas moradas que suben del ácido
+        for (let k = 0; k < 6; k++) {
+            const t = (ahora / (1400 + k * 120) + k * 0.27) % 1;
+            const bx = x - 36 + k * 14 + Math.sin(ahora / 320 + k * 2) * 5;
+            const by = y - 4 - t * 96;
+            c.fillStyle = `rgba(228, 192, 255, ${((1 - t) * 0.75).toFixed(3)})`;
+            c.beginPath(); c.arc(bx, by, 2.4 + (k % 2) * 1.4, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+    }
+
+    function dibujarHongos(ahora) {
+        for (const h of hongos) {
+            const x = Math.round(h.x), y = Math.round(h.y);
+            const infla = h.infla ? 1 + 0.09 * Math.abs(Math.sin(ahora / 45)) : 1;
+            // resplandor
+            const g = ctx.createRadialGradient(x, y - 30, 2, x, y - 30, 44);
+            g.addColorStop(0, h.infla ? 'rgba(202, 150, 255, 0.36)' : 'rgba(170, 120, 236, 0.22)');
+            g.addColorStop(1, 'rgba(120, 80, 200, 0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 30, 44, 0, Math.PI * 2); ctx.fill();
+            // tallo
+            ctx.fillStyle = '#e6dcc4'; ctx.fillRect(x - 6, y - 24, 12, 24);
+            ctx.fillStyle = '#c9bea4'; ctx.fillRect(x - 6, y - 24, 4, 24);
+            ctx.fillStyle = '#b3a88e'; ctx.fillRect(x - 8, y - 4, 16, 4);
+            // carita dormilona
+            ctx.fillStyle = '#5a4a63'; ctx.fillRect(x - 4, y - 15, 3, 2); ctx.fillRect(x + 1, y - 15, 3, 2);
+            ctx.fillRect(x - 2, y - 10, 4, 1.6);
+            // sombrero
+            ctx.save(); ctx.translate(x, y - 24); ctx.scale(infla, infla);
+            ctx.fillStyle = '#8d4fc4';
+            ctx.beginPath(); ctx.ellipse(0, 2, 25, 19, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#6a3a9e'; ctx.fillRect(-25, 1, 50, 4);
+            ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.ellipse(-8, -7, 8, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f1d6ff';
+            for (const [sx, sy, sr] of [[-12, -2, 3.2], [3, -9, 3.8], [13, 0, 2.6], [-2, 2, 2.2]]) { ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill(); }
+            ctx.restore();
+            // nube de esporas
+            if (h.nube) {
+                const n = h.nube;
+                const k = Math.max(0, Math.min(1, 1 - n.t / n.dur));
+                for (let j = 0; j < 9; j++) {
+                    const ang = j * Math.PI * 2 / 9 + n.t * 0.8;
+                    const rad = n.r * (0.3 + 0.5 * ((j * 37) % 10) / 10);
+                    const px = n.x + Math.cos(ang) * rad;
+                    const py = n.y + Math.sin(ang) * rad * 0.8;
+                    ctx.fillStyle = `rgba(216, 240, 152, ${(0.32 * k + 0.1).toFixed(3)})`;
+                    ctx.beginPath(); ctx.arc(px, py, 5 + (j % 3) * 2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.strokeStyle = `rgba(226, 246, 170, ${(0.22 * k).toFixed(3)})`;
+                ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.stroke();
+                // motitas brillantes
+                for (let j = 0; j < 5; j++) {
+                    const a2 = n.t * 2.2 + j * 1.3;
+                    ctx.fillStyle = `rgba(246, 255, 200, ${(0.6 * k).toFixed(3)})`;
+                    ctx.fillRect(Math.round(n.x + Math.cos(a2) * n.r * 0.55), Math.round(n.y + Math.sin(a2) * n.r * 0.45), 2, 2);
+                }
+            }
+            // aviso: se infla y marca «!»
+            if (h.infla) {
+                ctx.fillStyle = 'rgba(244, 226, 255, 0.9)'; ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText('!', x, y - 56);
+                ctx.textAlign = 'left';
+            }
+        }
+    }
+
+    function dibujarLianasMundo(ahora) {
+        for (const l of lianas) {
+            const b = puntoLiana(l);
+            // hojas en el anclaje
+            ctx.fillStyle = '#2f5a3c';
+            ctx.beginPath(); ctx.ellipse(l.ax - 8, l.ay + 2, 11, 5, -0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(l.ax + 9, l.ay + 1, 11, 5, 0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#4f7d4c';
+            ctx.beginPath(); ctx.ellipse(l.ax - 5, l.ay, 7, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+            // cuerda
+            ctx.strokeStyle = '#243c28'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = l.estado === 'colgada' ? '#9ad06e' : '#6ea85a'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(l.ax, l.ay); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.lineCap = 'butt';
+            // nudillo
+            ctx.fillStyle = '#35633f'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#7cbb5c'; ctx.beginPath(); ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.arc(b.x - 2, b.y - 2, 2, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+
+    function dibujarJaulaBrisa(ahora) {
+        if (!jaula) return;
+        const x = jaula.x, y = jaula.y;
+        const abierta = jaula.estado === 'abierta';
+        const cy = y + 46 + (abierta ? jaula.caida : 0);
+        ctx.save();
+        if (!abierta) {
+            // cuerda desde la rama hasta el nudo
+            ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(x, y - 72); ctx.lineTo(x, y - 4); ctx.stroke();
+            ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x, y - 72); ctx.lineTo(x, y - 4); ctx.stroke();
+            // nudo
+            ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.arc(x, y + 2, 9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#a97a4c'; ctx.beginPath(); ctx.arc(x, y + 2, 6, 0, Math.PI * 2); ctx.fill();
+            // cuerda de la jaula
+            ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, cy - 22); ctx.stroke();
+        } else {
+            // trozo de cuerda roto colgando
+            ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(x, y - 72); ctx.lineTo(x + Math.sin(ahora / 160) * 4, y - 22); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 20); ctx.stroke();
+        }
+        // jaula de ramas: cúpula y barrotes
+        const cw = 26, chTop = cy - 24, chBot = cy + 22;
+        const wobble = abierta ? Math.sin(ahora / 60) * 0.06 * Math.max(0, 1 - jaula.t) : 0;
+        ctx.translate(x, cy); ctx.rotate(wobble); ctx.translate(-x, -cy);
+        ctx.strokeStyle = '#2e2014'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x - cw, chBot); ctx.lineTo(x - cw, chTop + 6); ctx.quadraticCurveTo(x, chTop - 22, x + cw, chTop + 6); ctx.lineTo(x + cw, chBot); ctx.closePath(); ctx.stroke();
+        ctx.strokeStyle = '#7d5a34'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(x - cw, chBot); ctx.lineTo(x - cw, chTop + 6); ctx.quadraticCurveTo(x, chTop - 22, x + cw, chTop + 6); ctx.lineTo(x + cw, chBot); ctx.closePath(); ctx.stroke();
+        for (const bx of [x - cw / 2, x + cw / 2]) {
+            const extra = abierta && jaula.t < 0.4 ? (bx < x ? -7 : 7) : 0;
+            ctx.beginPath(); ctx.moveTo(bx, chBot); ctx.quadraticCurveTo(bx + extra, (chTop + chBot) / 2, bx, chTop - 4); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(x - cw, chTop + 4); ctx.quadraticCurveTo(x, chTop - 6, x + cw, chTop + 4); ctx.stroke();
+        ctx.fillStyle = '#4f7d4c';
+        ctx.beginPath(); ctx.ellipse(x - cw, chTop + 2, 9, 4, -0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + cw, chBot - 2, 9, 4, 0.5, 0, Math.PI * 2); ctx.fill();
+        if (!brisaRescatada) {
+            // Brisa dormida dentro de la jaula (murciélaga morada)
+            const by = cy + 2 + Math.sin(ahora / 420) * 1.5;
+            ctx.fillStyle = '#52357f';
+            ctx.beginPath(); ctx.moveTo(x - 12, by - 4); ctx.quadraticCurveTo(x - 27, by + 10, x - 12, by + 17); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x + 12, by - 4); ctx.quadraticCurveTo(x + 27, by + 10, x + 12, by + 17); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#6f4aa8'; ctx.beginPath(); ctx.ellipse(x, by, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#8e6bd0'; ctx.beginPath(); ctx.ellipse(x - 3, by - 3, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+            // orejas
+            ctx.fillStyle = '#5a3a8c';
+            ctx.beginPath(); ctx.moveTo(x - 11, by - 11); ctx.lineTo(x - 13, by - 23); ctx.lineTo(x - 3, by - 14); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x + 11, by - 11); ctx.lineTo(x + 13, by - 23); ctx.lineTo(x + 3, by - 14); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#c9a6f2';
+            ctx.beginPath(); ctx.moveTo(x - 9, by - 13); ctx.lineTo(x - 11, by - 20); ctx.lineTo(x - 5, by - 14); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x + 9, by - 13); ctx.lineTo(x + 11, by - 20); ctx.lineTo(x + 5, by - 14); ctx.closePath(); ctx.fill();
+            // ojos cerrados
+            ctx.strokeStyle = '#2e1d4c'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(x - 5, by - 2, 3, 0.2, Math.PI - 0.2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x + 5, by - 2, 3, 0.2, Math.PI - 0.2); ctx.stroke();
+        }
+        ctx.restore();
+        if (abierta) {
+            // Brisa liberada: sale volando hacia arriba a la izquierda con destellos
+            const t = jaula.t;
+            const k = Math.min(1, t / 1.8);
+            const bx = x - 70 * k + Math.sin(t * 5) * 8;
+            const by = cy - 10 - 150 * k - Math.abs(Math.sin(t * 7)) * 6;
+            if (t < 4.2) {
+                const ala = Math.sin(t * 16) * 0.7;
+                ctx.save(); ctx.globalAlpha = t > 3.2 ? Math.max(0, (4.2 - t)) : 1;
+                ctx.translate(bx, by);
+                ctx.fillStyle = '#8e6bd0';
+                for (const s of [-1, 1]) {
+                    ctx.save(); ctx.translate(s * 8, -2); ctx.scale(s, 1); ctx.rotate(ala);
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(24, -12, 30, 4); ctx.quadraticCurveTo(18, 6, 12, 14); ctx.quadraticCurveTo(8, 6, 0, 8); ctx.closePath(); ctx.fill();
+                    ctx.restore();
+                }
+                ctx.fillStyle = '#6f4aa8'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 13, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#5a3a8c';
+                ctx.beginPath(); ctx.moveTo(-9, -9); ctx.lineTo(-11, -20); ctx.lineTo(-2, -12); ctx.closePath(); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(9, -9); ctx.lineTo(11, -20); ctx.lineTo(2, -12); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, -2, 2.6, 0, Math.PI * 2); ctx.arc(4, -2, 2.6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#2e1d4c'; ctx.beginPath(); ctx.arc(-4, -2, 1.2, 0, Math.PI * 2); ctx.arc(4, -2, 1.2, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#2e1d4c'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0, 2, 3, 0.2, Math.PI - 0.2); ctx.stroke();
+                ctx.restore();
+                if (t < 1.8) {
+                    // corazoncitos
+                    for (let j = 0; j < 3; j++) {
+                        const hx = x - 20 - j * 18 + Math.sin(t * 4 + j) * 6, hy = cy - 14 - t * 26 - j * 12;
+                        ctx.fillStyle = `rgba(255, 150, 190, ${Math.max(0, 1 - t / 1.8).toFixed(3)})`;
+                        ctx.beginPath(); ctx.arc(hx - 3, hy, 3.4, 0, Math.PI * 2); ctx.arc(hx + 3, hy, 3.4, 0, Math.PI * 2); ctx.fill();
+                        ctx.beginPath(); ctx.moveTo(hx - 6.4, hy + 1.5); ctx.lineTo(hx, hy + 9.5); ctx.lineTo(hx + 6.4, hy + 1.5); ctx.closePath(); ctx.fill();
+                    }
+                }
+            }
+        }
+    }
+
     function dibujarTablas(ahora) {
         for (const t of tablas) {
             if (t.estado === 'fuera') continue;
@@ -1283,6 +1687,71 @@
                     ctx.fillStyle = 'rgba(104, 142, 96, 0.55)';
                     ctx.fillRect(x0 + rw * 0.22, 390 - rh, rw * 0.5, 4);
                 }
+            }
+            Sonido.ambiente(0);
+        } else if (tema === 'bosque') {
+            // El Bosque Sombrío: noche, luna, árboles en silueta, niebla, luciérnagas y el resplandor morado de la cueva del ácido.
+            const ahoraBg = performance.now();
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, '#0a0e24'); g.addColorStop(0.5, '#152040'); g.addColorStop(1, '#232a4c');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            // luna
+            ctx.fillStyle = 'rgba(220, 232, 255, 0.16)'; ctx.beginPath(); ctx.arc(660, 90, 58, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e8efff'; ctx.beginPath(); ctx.arc(660, 90, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#c9d6f2'; ctx.beginPath(); ctx.arc(650, 80, 7, 0, Math.PI * 2); ctx.arc(672, 100, 5, 0, Math.PI * 2); ctx.fill();
+            // estrellas
+            for (let k = 0; k < 26; k++) {
+                const sx = (k * 197 + 53) % W, sy = 14 + (k * 67) % 170;
+                ctx.fillStyle = `rgba(226, 236, 255, ${(0.35 + 0.3 * Math.sin(ahoraBg / 900 + k)).toFixed(3)})`;
+                ctx.fillRect(sx, sy, 2, 2);
+            }
+            // resplandor morado de la cueva del ácido al fondo: crece tramo a tramo
+            const avanceB = Math.max(0, Math.min(1, p.x / META.x));
+            if (avanceB > 0.08) {
+                const k = Math.min(1, (avanceB - 0.08) / 0.8);
+                const r = 90 + 140 * k;
+                const gr = ctx.createRadialGradient(640, 336, 8, 640, 336, r);
+                gr.addColorStop(0, `rgba(196, 128, 255, ${(0.34 + 0.42 * k).toFixed(3)})`);
+                gr.addColorStop(0.55, `rgba(130, 70, 210, ${(0.2 + 0.24 * k).toFixed(3)})`);
+                gr.addColorStop(1, 'rgba(60, 30, 110, 0)');
+                ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(640, 336, r, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(20, 14, 36, 0.85)';
+                ctx.beginPath(); ctx.moveTo(556, 390); ctx.quadraticCurveTo(596, 390 - 120 * k, 640, 390 - 130 * k);
+                ctx.quadraticCurveTo(690, 390 - 116 * k, 724, 390); ctx.closePath(); ctx.fill();
+            }
+            // tres capas de árboles en silueta con parallax
+            const bosqueCapa = (par, col, alto, n, ancho) => {
+                const off = -((cam.x * par) % (W + 220));
+                ctx.fillStyle = col;
+                for (let rep = 0; rep < 2; rep++) {
+                    for (let k = 0; k < n; k++) {
+                        const tx = k * ancho + ((k * 53) % 70) + off + rep * (W + 220);
+                        const th = alto + ((k * 37) % 60);
+                        ctx.fillRect(tx, 390 - th * 0.55, 16 + (k % 3) * 5, th * 0.55 + 20);
+                        ctx.beginPath(); ctx.arc(tx + 10, 390 - th * 0.62, 34 + (k % 4) * 8, 0, Math.PI * 2);
+                        ctx.arc(tx - 16, 390 - th * 0.46, 26 + (k % 3) * 7, 0, Math.PI * 2);
+                        ctx.arc(tx + 38, 390 - th * 0.44, 28 + (k % 2) * 8, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+            };
+            bosqueCapa(0.12, '#1b2748', 300, 5, 190);
+            bosqueCapa(0.28, '#13203a', 280, 6, 160);
+            bosqueCapa(0.5, '#0b1528', 260, 5, 190);
+            // niebla baja
+            for (let k = 0; k < 3; k++) {
+                ctx.fillStyle = `rgba(146, 164, 214, ${(0.07 + k * 0.02).toFixed(3)})`;
+                const fx = ((ahoraBg / (60 + k * 25) + k * 260) % (W + 240)) - 120;
+                ctx.beginPath(); ctx.ellipse(fx, 372 + k * 10, 190, 22, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            // luciérnagas que parpadean
+            for (let k = 0; k < 16; k++) {
+                const bx = ((k * 151 + Math.sin(ahoraBg / 2100 + k) * 46) % W + W) % W;
+                const by = 170 + ((k * 83) % 210) + Math.sin(ahoraBg / 1300 + k * 1.7) * 22;
+                const a = 0.35 + 0.55 * Math.abs(Math.sin(ahoraBg / 700 + k * 1.3));
+                ctx.fillStyle = `rgba(220, 255, 130, ${a.toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(200, 255, 120, ${(a * 0.25).toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill();
             }
             Sonido.ambiente(0);
         } else {
@@ -1448,6 +1917,7 @@
         // boca de la cueva grande (meta de Colinas de la Pradera)
         if (nivel.bocaCueva) dibujarBocaCueva(ctx, META.x, META.y + 13, ahora);
         if (nivel.bocaTorre) dibujarPuertaTorre(ctx, META.x, META.y + 13, ahora);
+        if (nivel.bocaAcido) dibujarBocaAcido(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
@@ -1522,19 +1992,31 @@
             }
         }
         for (const ch of charcos) {
-            const f = Math.floor(ahora / 170 + ch.x / 37) % 4;
-            if (acidoImg.complete && acidoImg.naturalWidth) {
-                ctx.drawImage(acidoImg, f * 48, 0, 48, 48, Math.round(ch.x) - 24, Math.round(ch.y) - 44, 48, 48);
+            const ancho = ch.ancho || 40;
+            const n = Math.max(1, Math.round(ancho / 44));
+            for (let k = 0; k < n; k++) {
+                const cx = ch.x - ancho / 2 + (k + 0.5) * (ancho / n);
+                const f = Math.floor(ahora / 170 + cx / 37) % 4;
+                if (acidoImg.complete && acidoImg.naturalWidth) {
+                    ctx.drawImage(acidoImg, f * 48, 0, 48, 48, Math.round(cx) - 24, Math.round(ch.y) - 44, 48, 48);
+                } else {
+                    ctx.fillStyle = '#7b3fb0'; ctx.fillRect(cx - ancho / (2 * n), ch.y - 14, ancho / n, 10);
+                }
             }
             // burbujas que suben del charco
-            for (let k = 0; k < 3; k++) {
+            const nb = 3 + Math.floor(ancho / 60);
+            for (let k = 0; k < nb; k++) {
                 const ciclo = (ahora / 900 + k * 0.37 + ch.x * 0.01) % 1;
-                const bx = ch.x - 9 + k * 9 + Math.sin(ahora / 260 + k * 2) * 2;
+                const bx = ch.x - ancho / 2 + 10 + ((k * 29 + ch.x * 0.1) % Math.max(1, ancho - 20)) + Math.sin(ahora / 260 + k * 2) * 2;
                 const by = ch.y - 17 - ciclo * 15;
                 ctx.fillStyle = `rgba(206,170,240,${(1 - ciclo) * 0.75})`;
                 ctx.beginPath(); ctx.arc(bx, by, 1.5 + (k % 2) * 0.7, 0, Math.PI * 2); ctx.fill();
             }
         }
+        // Mundo 2 · El Bosque Sombrío: hongos con esporas, lianas columpio y jaula de Brisa
+        if (hongos.length) dibujarHongos(ahora);
+        if (lianas.length) dibujarLianasMundo(ahora);
+        if (jaula) dibujarJaulaBrisa(ahora);
         // enemigos: frame según su estado
         for (const en of enemies) {
             if (!en.alive) continue;
@@ -1657,11 +2139,21 @@
             ctx.fillRect(-6, -6, 12, 5);
         }
         ctx.restore();
+        // slime dormido por las esporas: Zzz flotando
+        if (sleepT > 0) {
+            const zx = cx + 16 + Math.sin(ahora / 300) * 4, zy = cy - 50 - ((ahora / 380) % 12);
+            ctx.fillStyle = 'rgba(226, 236, 255, 0.9)';
+            ctx.font = 'bold 15px system-ui, sans-serif';
+            ctx.fillText('Z', zx, zy);
+            ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.fillText('z', zx + 11, zy - 10);
+        }
         // meta: estrella dorada al final del mapa (con resplandor en la puerta del castillo)
         const bob = Math.sin(performance.now() / 260) * 3;
-        if (nivel.castillo || nivel.bocaTorre) {
+        if (nivel.castillo || nivel.bocaTorre || nivel.bocaAcido) {
             const rg = ctx.createRadialGradient(META.x, META.y, 2, META.x, META.y, 48);
-            rg.addColorStop(0, 'rgba(255,224,102,0.55)'); rg.addColorStop(1, 'rgba(255,224,102,0)');
+            if (nivel.bocaAcido) { rg.addColorStop(0, 'rgba(200, 140, 255, 0.62)'); rg.addColorStop(1, 'rgba(200, 140, 255, 0)'); }
+            else { rg.addColorStop(0, 'rgba(255,224,102,0.55)'); rg.addColorStop(1, 'rgba(255,224,102,0)'); }
             ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(META.x, META.y, 48, 0, Math.PI * 2); ctx.fill();
         }
         ctx.fillStyle = ganado ? '#ffe066' : '#f2a93b';
@@ -1694,6 +2186,9 @@
                 lineas.push(granEstrella
                     ? '★ ¡Estrella grande del nivel! Desbloquea protagonistas'
                     : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
+            }
+            if (nivel.rescate && brisaRescatada) {
+                lineas.push('¡Brisa rescatada! Su planeo te acompañará en la Cueva de la Marea Ácida.');
             }
             if (esUltimo) {
                 lineas.push('Has vencido a Rey Lancero, Madre Lanzarrocas y Saltarín Mayor.');
