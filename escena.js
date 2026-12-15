@@ -16,9 +16,16 @@
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const W = canvas.width, H = canvas.height;
-    // Acceso al Piso de los jefes tras superar el último mapa (T0-04).
+    // Flujo tipo documento de diseño: antes de cada jefe se pasa su nivel.
+    // Al ganar un nivel con `jefe`, se entra en su sala (escenaJefe) y al vencerla se vuelve al siguiente nivel.
+    // El Piso de los jefes (cadena 1→5) queda como modo extra en escenaJefe.html?piso=1.
     const URL_PISO_JEFES = 'escenaJefe.html?piso=1';
+    const JEFES_NIVEL = { lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const esNivelFinal = () => nivelIdx === NIVELES.length - 1;
+    const urlJefeNivel = (i) => {
+        const volver = (i + 2 <= NIVELES.length) ? i + 2 : 1;
+        return `escenaJefe.html?jefe=${NIVELES[i].jefe}&historia=1&volver=${volver}`;
+    };
 
     // Cada nivel: tema de fondo, ancho, spawn, meta, plataformas [x, y, ancho, alto] y enemigos [tipo, x, y]
     const NIVELES = [
@@ -28,6 +35,7 @@
             nombre: 'Pradera', tema: 'pradera', ancho: 4900,
             spawn: { x: 60, y: 390 }, meta: { x: 4660, y: 247 },
             castillo: true, sinCueva: true, caidaY: 432,
+            jefe: 'lancero', jefeAviso: 'La puerta del castillo se abre: te espera el Rey Lancero.',
             solidos: [
                 // suelos (con huecos reales entre ellos)
                 [0, 390, 1220, 60],          // tramos 1 y 2 (suelo seguro)
@@ -103,6 +111,7 @@
             nombre: 'Colinas de la Pradera', tema: 'colinas', ancho: 4640,
             spawn: { x: 60, y: 390 }, meta: { x: 4520, y: 237 },
             colinas: true, sinCueva: true, bocaCueva: true, caidaY: 500,
+            jefe: 'lanzarrocas', jefeAviso: 'La cueva grande ruge: te espera la Madre Lanzarrocas.',
             cuevita: { x0: 3000, x1: 3660 },
             solidos: [
                 // tramo 1: colinas (0..600) con escalones altos
@@ -354,7 +363,7 @@
     let dashFx = 0, dustFx = 0, shake = 0;
     const particles = [];
     const trail = [];
-    let ganado = false, intentos = 1, tiempo = 0, finTimer = 0;
+    let ganado = false, intentos = 1, tiempo = 0, finTimer = 0, saliendo = false;
     // Enemigos y vidas
     function crearEnemigos() {
         return nivel.enemigos.map(([type, x, y, opts]) => createEnemy(type, x, y, opts));
@@ -418,7 +427,7 @@
         dashFx = 0; dustFx = 0; shake = 0; freeze = 0;
         sqX = sqY = 1; sqVX = sqVY = 0;
         pasoDist = 0; ultimaPlataforma = -1;
-        lives = 3; invuln = 0; ganado = false; tiempo = 0; intentos = 1; finTimer = 0;
+        lives = 3; invuln = 0; ganado = false; tiempo = 0; intentos = 1; finTimer = 0; saliendo = false;
         cam.x = 0;
         Sonido.nivelNuevo();
     }
@@ -463,9 +472,9 @@
         if (e.code === 'KeyM') { if (!e.repeat) Sonido.alternarSilencio(); return; }
         if (e.code === 'KeyC') { if (!e.repeat) elegirPaleta(paletaIdx + 1); return; }
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-            if (!e.repeat && ganado) {
-                // Tras el último mapa, Enter abre el Piso de los jefes (5 jefes encadenados).
-                if (esNivelFinal()) location.href = URL_PISO_JEFES;
+            if (!e.repeat && ganado && !saliendo) {
+                if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); }
+                else if (esNivelFinal()) { saliendo = true; location.href = 'index.html'; }
                 else siguienteNivel();
             }
             return;
@@ -478,6 +487,7 @@
     addEventListener('keyup', (e) => keys.delete(e.code));
 
     function update() {
+        if (saliendo) return;
         const input = {
             left: keys.has('ArrowLeft') || keys.has('KeyA'),
             right: keys.has('ArrowRight') || keys.has('KeyD'),
@@ -742,9 +752,12 @@
                 if (!rec || tiempo < rec) { records[nivelIdx] = +tiempo.toFixed(2); guardarRecords(); }
                 finTimer = usaBanderas ? 4.5 : 2.0;
             }
-        } else if (nivelIdx + 1 < NIVELES.length) {
+        } else if (nivel.jefe || nivelIdx + 1 < NIVELES.length) {
             finTimer -= dt;
-            if (finTimer <= 0) { siguienteNivel(); return; }
+            if (finTimer <= 0) {
+                if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); return; }
+                siguienteNivel(); return;
+            }
         }
         const limiteCaida = nivel.caidaY || H + 80;
         if (p.y > limiteCaida) {
@@ -1458,7 +1471,7 @@
             const esUltimo = nivelIdx === NIVELES.length - 1;
             const rec = records[nivelIdx];
             const conEstrellas = Array.isArray(nivel.estrellas);
-            const base = esUltimo ? `¡Nivel ${NIVELES.length} superado!  ·  ¡Piso de los jefes desbloqueado!` : `¡Nivel ${nivelIdx + 1} superado!`;
+            const base = esUltimo ? '¡Juego completado!' : `¡Nivel ${nivelIdx + 1} superado!`;
             const lineas = [`${base}  ·  ${tiempo.toFixed(1)} s  ·  ${intentos} intentos${rec !== undefined ? `  ·  récord ${rec.toFixed(1)} s` : ''}`];
             if (conEstrellas) {
                 const total = nivel.estrellas.length;
@@ -1468,8 +1481,16 @@
                     ? '★ ¡Estrella grande del nivel! Desbloquea protagonistas'
                     : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
             }
-            if (esUltimo) lineas.push('Te esperan 5 jefes encadenados: empieza el Rey Lancero.');
-            lineas.push(esUltimo ? 'Enter: entrar al Piso de los jefes · R: repetir nivel' : `Siguiente: ${NIVELES[nivelIdx + 1].nombre} · Enter para saltar`);
+            if (esUltimo) {
+                lineas.push('Has vencido a Rey Lancero y Madre Lanzarrocas en esta aventura.');
+                lineas.push('Próximamente: Saltarín Mayor, Guardián del Ácido y Capitán Cerbatana.');
+                lineas.push('Enter: volver al inicio · R: repetir nivel');
+            } else if (nivel.jefe) {
+                lineas.push(nivel.jefeAviso || `Te espera ${JEFES_NIVEL[nivel.jefe]}.`);
+                lineas.push(`Enter: entrar a la sala de ${JEFES_NIVEL[nivel.jefe]} · R: repetir nivel`);
+            } else {
+                lineas.push(`Siguiente: ${NIVELES[nivelIdx + 1].nombre} · Enter para saltar`);
+            }
             let maxW = 0;
             ctx.font = 'bold 18px system-ui';
             maxW = Math.max(maxW, ctx.measureText(lineas[0]).width);
@@ -1502,6 +1523,15 @@
     }
 
     let acc = 0, last = performance.now(), freeze = 0;
+
+    // Arranque: ?nivel=N (1..NIVELES.length) carga ese mapa directamente (p. ej. al volver de la sala de un jefe).
+    {
+        const mn = location.search.match(/[?&]nivel=(\d+)/);
+        if (mn) {
+            const nn = Math.max(1, Math.min(NIVELES.length, parseInt(mn[1], 10)));
+            if (nn !== 1) cargarNivel(nn - 1);
+        }
+    }
     function loop(now) {
         acc += Math.min(0.1, (now - last) / 1000);
         last = now;

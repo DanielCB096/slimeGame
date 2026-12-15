@@ -48,11 +48,17 @@
     const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
     const nombreDerrotado = (tipo) => tipo === 'lanzarrocas' ? 'Madre Lanzarrocas derrotada' : `${NOMBRES[tipo] || tipo} derrotado`;
     const CLAVE_PISO = 'slime-jefes';
+    // Modo historia: se entra desde un nivel (escenaJefe.html?jefe=...&historia=1&volver=N);
+    // al vencer al jefe se vuelve a los niveles en el mapa N.
+    const modoHistoria = /[?&]historia=1/.test(location.search);
+    const mVolver = location.search.match(/[?&]volver=(\d+)/);
+    const nivelVolver = mVolver ? parseInt(mVolver[1], 10) : 0;
 
     let p, jefe, arena, solido, lives, invuln, shake, freeze, tiempo, mensaje, msgT, esperaPiso;
     let intentos = 1;
     let enPiso = false;
     let pisoCompletado = false;
+    let saliendo = false;
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
@@ -63,6 +69,12 @@
     const jefePendiente = () => { const hechos = leerPiso(); return CADENA.find((t) => !hechos.includes(t)) || null; };
 
     function ponerMensaje(texto, dur = 1.8) { mensaje = texto; msgT = dur; }
+
+    function volverANiveles() {
+        if (saliendo) return;
+        saliendo = true;
+        location.href = nivelVolver > 0 ? `index.html?nivel=${nivelVolver}` : 'index.html';
+    }
 
     function iniciarPiso(jefeForzado) {
         enPiso = true;
@@ -102,7 +114,7 @@
         p = createPlayer(arena.spawn.x, arena.spawn.y);
         jefe = crearJefe(tipo, arena);
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
-        lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
+        lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
         mensaje = ''; msgT = 0;
@@ -147,7 +159,7 @@
         jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y },
         pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
-        intentos, tiempo, mensaje, enPiso, pisoCompletado
+        intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver
     });
     // Avance rápido de la simulación para depurar estados (T1-11)
     window.__njAvanzar = (seg) => {
@@ -162,6 +174,7 @@
         if (e.repeat) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
             if (pisoCompletado) location.href = 'index.html';
+            else if (modoHistoria && jefe && jefe.victoria) volverANiveles();
             return;
         }
         if (e.code === 'KeyR') { repetirArena(); return; }
@@ -299,6 +312,7 @@
 
     // --- Actualización -------------------------------------------------------
     function update() {
+        if (saliendo) return;
         if (invuln > 0) invuln -= C.DT;
         tiempo += C.DT;
         if (msgT > 0) msgT -= C.DT;
@@ -377,6 +391,11 @@
                 esperaPiso += C.DT;
                 mensaje = `¡${nombreDerrotado(jefe.tipo)}!`;
                 if (esperaPiso >= 1.2) { esperaPiso = 0; siguienteDelPiso(); }
+            } else if (modoHistoria && nivelVolver > 0) {
+                esperaPiso += C.DT;
+                mensaje = `¡${nombreDerrotado(jefe.tipo)}! Volviendo a los niveles...`;
+                msgT = Math.max(msgT, 0.2);
+                if (esperaPiso >= 1.8) { esperaPiso = 0; volverANiveles(); return; }
             } else {
                 esperaPiso += C.DT;
                 mensaje = `¡${nombreDerrotado(jefe.tipo)}! Pulsa R para repetir.`;
