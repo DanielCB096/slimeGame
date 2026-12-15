@@ -1,0 +1,517 @@
+// Sonidos de Slime Game: síntesis procedural con Web Audio API (sin archivos).
+// Cada personaje tiene su propia voz; el nivel mezcla viento exterior y cueva.
+(() => {
+    'use strict';
+    let motor = null;
+    let silenciado = false;
+    try { silenciado = localStorage.getItem('slime-sonido-mudo') === '1'; } catch (e) { /* sin localStorage */ }
+    const AC = window.AudioContext || window.webkitAudioContext;
+
+    function crearMotor(ctx) {
+        const master = ctx.createGain();
+        master.gain.value = silenciado ? 0 : 0.85;
+        // compresor para que varios golpes simultáneos no saturen
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -6; comp.knee.value = 8; comp.ratio.value = 8;
+        comp.attack.value = 0.003; comp.release.value = 0.18;
+        master.connect(comp); comp.connect(ctx.destination);
+        const sfx = ctx.createGain(); sfx.gain.value = 3.4; sfx.connect(master);
+        const amb = ctx.createGain(); amb.gain.value = 1.6; amb.connect(master);
+
+        const noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const datos = noiseBuf.getChannelData(0);
+        for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
+
+        // --- primitivas de síntesis ---
+        const ahora = () => ctx.currentTime;
+
+        function osc({ f0, f1 = f0, dur = 0.15, tipo = 'sine', vol = 0.15, cuando = 0, ataque = 0.005, curva = 'exp', dest = sfx }) {
+            const t = ahora() + Math.max(0, cuando);
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = tipo;
+            o.frequency.setValueAtTime(Math.max(1, f0), t);
+            if (f1 !== f0) {
+                if (curva === 'lin') o.frequency.linearRampToValueAtTime(Math.max(1, f1), t + dur);
+                else o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+            }
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(ataque, dur * 0.8));
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g); g.connect(dest);
+            o.start(t); o.stop(t + dur + 0.04);
+        }
+
+        function ruido({ dur = 0.1, vol = 0.12, tipo = 'lowpass', f0 = 1000, f1 = f0, q = 1, cuando = 0, ataque = 0.004, curva = 'exp', dest = sfx }) {
+            const t = ahora() + Math.max(0, cuando);
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuf; src.loop = true;
+            const fl = ctx.createBiquadFilter();
+            fl.type = tipo; fl.Q.value = q;
+            fl.frequency.setValueAtTime(Math.max(10, f0), t);
+            if (f1 !== f0) {
+                if (curva === 'lin') fl.frequency.linearRampToValueAtTime(Math.max(10, f1), t + dur);
+                else fl.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
+            }
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(ataque, dur * 0.8));
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            src.connect(fl); fl.connect(g); g.connect(dest);
+            src.start(t, Math.random() * 0.9); src.stop(t + dur + 0.05);
+        }
+
+        // --- Slime protagonista: pasos suaves y elásticos ---
+        function slimePaso(corriendo, alt) {
+            const p = alt ? 1.09 : 1;
+            if (corriendo) {
+                ruido({ dur: 0.055, vol: 0.09, tipo: 'bandpass', f0: 560 * p, f1: 280 * p, q: 1.2 });
+                osc({ f0: 220 * p, f1: 155 * p, dur: 0.07, tipo: 'sine', vol: 0.10, ataque: 0.004 });
+            } else {
+                ruido({ dur: 0.075, vol: 0.06, tipo: 'bandpass', f0: 400 * p, f1: 210 * p, q: 1.1 });
+                osc({ f0: 165 * p, f1: 118 * p, dur: 0.085, tipo: 'sine', vol: 0.075, ataque: 0.005 });
+            }
+        }
+
+        function slimeSalto() {
+            osc({ f0: 260, f1: 540, dur: 0.13, tipo: 'sine', vol: 0.20, ataque: 0.006 });
+            osc({ f0: 390, f1: 780, dur: 0.10, tipo: 'triangle', vol: 0.055, cuando: 0.01, ataque: 0.006 });
+            ruido({ dur: 0.06, vol: 0.045, tipo: 'highpass', f0: 1500, f1: 900 });
+        }
+
+        function slimeSaltoPared() {
+            ruido({ dur: 0.07, vol: 0.07, tipo: 'bandpass', f0: 900, f1: 1600, q: 1.4 });
+            osc({ f0: 200, f1: 470, dur: 0.14, tipo: 'triangle', vol: 0.18, ataque: 0.005 });
+            osc({ f0: 320, f1: 690, dur: 0.10, tipo: 'sine', vol: 0.06, cuando: 0.015 });
+        }
+
+        function slimeAterriza(fuerza) {
+            const f = Math.max(0, Math.min(1, fuerza));
+            osc({ f0: 130 + 30 * (1 - f), f1: 52, dur: 0.12 + 0.06 * f, tipo: 'sine', vol: 0.15 + 0.18 * f, ataque: 0.004 });
+            osc({ f0: 240, f1: 165, dur: 0.07, tipo: 'triangle', vol: 0.05 + 0.06 * f, ataque: 0.003 });
+            ruido({ dur: 0.07 + 0.05 * f, vol: 0.06 + 0.09 * f, tipo: 'lowpass', f0: 420 + 320 * f, f1: 140, q: 0.8 });
+        }
+
+        function slimeDash() {
+            ruido({ dur: 0.22, vol: 0.18, tipo: 'bandpass', f0: 520, f1: 2500, q: 1.6, ataque: 0.012 });
+            ruido({ dur: 0.15, vol: 0.07, tipo: 'highpass', f0: 1300, f1: 3200, cuando: 0.02 });
+            osc({ f0: 500, f1: 1100, dur: 0.14, tipo: 'triangle', vol: 0.09, ataque: 0.008 });
+        }
+
+        function slimeDano() {
+            osc({ f0: 310, f1: 88, dur: 0.28, tipo: 'sawtooth', vol: 0.16, ataque: 0.004 });
+            osc({ f0: 430, f1: 140, dur: 0.20, tipo: 'square', vol: 0.06, ataque: 0.004 });
+            ruido({ dur: 0.16, vol: 0.14, tipo: 'lowpass', f0: 1800, f1: 300, q: 0.7 });
+            ruido({ dur: 0.05, vol: 0.09, tipo: 'highpass', f0: 2400, cuando: 0.005 });
+        }
+
+        function slimeMuerte() {
+            for (let i = 0; i < 3; i++) {
+                osc({ f0: 420 - i * 90, f1: 180 - i * 35, dur: 0.18, tipo: 'sine', vol: 0.17 - i * 0.03, cuando: i * 0.11, ataque: 0.01 });
+            }
+            osc({ f0: 280, f1: 58, dur: 0.5, tipo: 'triangle', vol: 0.09, cuando: 0.25, ataque: 0.02 });
+            ruido({ dur: 0.3, vol: 0.08, tipo: 'lowpass', f0: 900, f1: 200, cuando: 0.2 });
+        }
+
+        function slimeReaparece() {
+            ruido({ dur: 0.22, vol: 0.07, tipo: 'bandpass', f0: 300, f1: 1500, q: 1.2, cuando: 0.42 });
+            osc({ f0: 220, f1: 650, dur: 0.24, tipo: 'sine', vol: 0.13, cuando: 0.44, ataque: 0.02 });
+            osc({ f0: 440, f1: 880, dur: 0.12, tipo: 'triangle', vol: 0.05, cuando: 0.50, ataque: 0.01 });
+        }
+
+        function reiniciar() {
+            osc({ f0: 540, f1: 270, dur: 0.15, tipo: 'triangle', vol: 0.12, ataque: 0.006 });
+            osc({ f0: 270, f1: 540, dur: 0.16, tipo: 'triangle', vol: 0.09, cuando: 0.10, ataque: 0.006 });
+        }
+
+        function nivelNuevo() {
+            osc({ f0: 440, f1: 440, dur: 0.16, tipo: 'triangle', vol: 0.09, ataque: 0.01 });
+            osc({ f0: 660, f1: 660, dur: 0.20, tipo: 'triangle', vol: 0.09, cuando: 0.12, ataque: 0.01 });
+            ruido({ dur: 0.32, vol: 0.03, tipo: 'bandpass', f0: 400, f1: 1500, q: 1.2, ataque: 0.1 });
+        }
+
+        // --- Lancero: armadura, aviso metálico, embestida y cansancio ---
+        function lanceroPaso(alt) {
+            const p = alt ? 1.12 : 1;
+            osc({ f0: 760 * p, f1: 520 * p, dur: 0.045, tipo: 'square', vol: 0.028, ataque: 0.002 });
+            ruido({ dur: 0.03, vol: 0.03, tipo: 'highpass', f0: 2600, q: 1 });
+        }
+
+        function lanceroAviso() {
+            osc({ f0: 1320, f1: 1760, dur: 0.22, tipo: 'triangle', vol: 0.14, ataque: 0.005 });
+            osc({ f0: 1980, f1: 1980, dur: 0.18, tipo: 'sine', vol: 0.06, cuando: 0.03, ataque: 0.006 });
+            ruido({ dur: 0.2, vol: 0.09, tipo: 'bandpass', f0: 2400, f1: 4200, q: 3, ataque: 0.01 });
+        }
+
+        function lanceroCarga() {
+            osc({ f0: 165, f1: 90, dur: 0.3, tipo: 'sawtooth', vol: 0.14, ataque: 0.006 });
+            osc({ f0: 330, f1: 180, dur: 0.22, tipo: 'square', vol: 0.045, ataque: 0.005 });
+            ruido({ dur: 0.28, vol: 0.17, tipo: 'bandpass', f0: 950, f1: 350, q: 1.2, ataque: 0.005 });
+            ruido({ dur: 0.09, vol: 0.08, tipo: 'highpass', f0: 2500 });
+        }
+
+        function lanceroChoque(pared) {
+            if (pared) {
+                osc({ f0: 520, f1: 500, dur: 0.22, tipo: 'square', vol: 0.09, ataque: 0.002 });
+                osc({ f0: 780, f1: 760, dur: 0.2, tipo: 'triangle', vol: 0.075, cuando: 0.005, ataque: 0.002 });
+                ruido({ dur: 0.16, vol: 0.12, tipo: 'bandpass', f0: 1800, f1: 900, q: 2 });
+            } else {
+                ruido({ dur: 0.14, vol: 0.09, tipo: 'lowpass', f0: 900, f1: 300, q: 0.8 });
+                osc({ f0: 180, f1: 100, dur: 0.1, tipo: 'sine', vol: 0.08 });
+            }
+        }
+
+        function lanceroCansado() {
+            ruido({ dur: 0.38, vol: 0.085, tipo: 'bandpass', f0: 700, f1: 300, q: 1, ataque: 0.05 });
+            osc({ f0: 220, f1: 148, dur: 0.32, tipo: 'triangle', vol: 0.045, cuando: 0.02, ataque: 0.05 });
+        }
+
+        function lanceroDerrota() {
+            osc({ f0: 900, f1: 600, dur: 0.12, tipo: 'triangle', vol: 0.11, ataque: 0.002 });
+            osc({ f0: 500, f1: 180, dur: 0.16, tipo: 'square', vol: 0.07, cuando: 0.02, ataque: 0.004 });
+            ruido({ dur: 0.12, vol: 0.11, tipo: 'bandpass', f0: 1800, f1: 600, q: 1.5 });
+        }
+
+        // --- Slime con casco de punta: pasos gomosos con tintineo de casco ---
+        function picosPaso(alt) {
+            const p = alt ? 1.07 : 1;
+            osc({ f0: 150 * p, f1: 105 * p, dur: 0.08, tipo: 'sine', vol: 0.06, ataque: 0.004 });
+            ruido({ dur: 0.05, vol: 0.045, tipo: 'bandpass', f0: 450 * p, f1: 260 * p, q: 1.2 });
+            osc({ f0: 1500 * p, f1: 1200 * p, dur: 0.03, tipo: 'sine', vol: 0.018, cuando: 0.01, ataque: 0.002 });
+        }
+
+        function picosPincho() {
+            osc({ f0: 2400, f1: 1900, dur: 0.12, tipo: 'triangle', vol: 0.09, ataque: 0.002 });
+            ruido({ dur: 0.08, vol: 0.085, tipo: 'highpass', f0: 3500, q: 1 });
+        }
+
+        function picosDerrota() {
+            osc({ f0: 1100, f1: 700, dur: 0.10, tipo: 'triangle', vol: 0.09, ataque: 0.002 });
+            osc({ f0: 1300, f1: 900, dur: 0.09, tipo: 'triangle', vol: 0.065, cuando: 0.07, ataque: 0.002 });
+            osc({ f0: 200, f1: 90, dur: 0.18, tipo: 'sine', vol: 0.13, cuando: 0.02, ataque: 0.004 });
+            ruido({ dur: 0.14, vol: 0.09, tipo: 'bandpass', f0: 2200, f1: 1100, q: 2 });
+        }
+
+        // --- Lanzarrocas: tensión al apuntar, lanzamiento, silbo y golpe de roca ---
+        function rocaApuntar() {
+            osc({ f0: 220, f1: 330, dur: 0.14, tipo: 'triangle', vol: 0.09, ataque: 0.01 });
+            osc({ f0: 300, f1: 520, dur: 0.46, tipo: 'sine', vol: 0.045, cuando: 0.02, ataque: 0.2, curva: 'lin' });
+            ruido({ dur: 0.42, vol: 0.04, tipo: 'bandpass', f0: 500, f1: 1100, q: 2, cuando: 0.02, ataque: 0.2 });
+        }
+
+        function rocaLanzar() {
+            ruido({ dur: 0.24, vol: 0.16, tipo: 'bandpass', f0: 600, f1: 2200, q: 1.4, ataque: 0.01 });
+            osc({ f0: 260, f1: 150, dur: 0.18, tipo: 'square', vol: 0.065, ataque: 0.005 });
+            osc({ f0: 180, f1: 110, dur: 0.2, tipo: 'triangle', vol: 0.08, ataque: 0.01 });
+        }
+
+        function rocaVuelo(dur) {
+            const d = Math.max(0.3, Math.min(1.5, dur));
+            osc({ f0: 820, f1: 380, dur: d, tipo: 'sine', vol: 0.03, cuando: 0.03, ataque: 0.07 });
+        }
+
+        function rocaImpacto() {
+            osc({ f0: 120, f1: 55, dur: 0.16, tipo: 'sine', vol: 0.2, ataque: 0.003 });
+            ruido({ dur: 0.14, vol: 0.15, tipo: 'lowpass', f0: 900, f1: 200, q: 0.8 });
+            ruido({ dur: 0.05, vol: 0.07, tipo: 'bandpass', f0: 1800, f1: 900, q: 1.5 });
+        }
+
+        function rocaGolpe() {
+            osc({ f0: 150, f1: 65, dur: 0.14, tipo: 'sine', vol: 0.17, ataque: 0.003 });
+            ruido({ dur: 0.09, vol: 0.12, tipo: 'bandpass', f0: 1900, f1: 800, q: 1.6 });
+        }
+
+        function lanzarrocasDerrota() {
+            osc({ f0: 320, f1: 120, dur: 0.16, tipo: 'sine', vol: 0.15, ataque: 0.004 });
+            osc({ f0: 180, f1: 90, dur: 0.2, tipo: 'triangle', vol: 0.09, cuando: 0.02, ataque: 0.01 });
+            ruido({ dur: 0.12, vol: 0.11, tipo: 'bandpass', f0: 700, f1: 300, q: 1 });
+        }
+
+        // --- Saltarín: resorte al saltar, boop al caer ---
+        function saltarinSalto() {
+            osc({ f0: 180, f1: 560, dur: 0.16, tipo: 'sine', vol: 0.17, ataque: 0.004 });
+            osc({ f0: 560, f1: 430, dur: 0.10, tipo: 'sine', vol: 0.10, cuando: 0.15, ataque: 0.004 });
+            osc({ f0: 360, f1: 1040, dur: 0.14, tipo: 'triangle', vol: 0.05, cuando: 0.01, ataque: 0.004 });
+            ruido({ dur: 0.05, vol: 0.035, tipo: 'bandpass', f0: 900, f1: 1400, q: 2 });
+        }
+
+        function saltarinAterriza() {
+            osc({ f0: 330, f1: 140, dur: 0.13, tipo: 'sine', vol: 0.14, ataque: 0.004 });
+            osc({ f0: 160, f1: 110, dur: 0.12, tipo: 'triangle', vol: 0.06, cuando: 0.01, ataque: 0.005 });
+            ruido({ dur: 0.06, vol: 0.045, tipo: 'lowpass', f0: 600, f1: 200 });
+        }
+
+        function saltarinDerrota() {
+            osc({ f0: 620, f1: 900, dur: 0.08, tipo: 'triangle', vol: 0.11, ataque: 0.004 });
+            osc({ f0: 900, f1: 320, dur: 0.16, tipo: 'sine', vol: 0.11, cuando: 0.06, ataque: 0.004 });
+            ruido({ dur: 0.08, vol: 0.07, tipo: 'bandpass', f0: 1200, f1: 500, q: 1.5 });
+        }
+
+        function derrotaEnemigo(tipo) {
+            if (tipo === 'spear') lanceroDerrota();
+            else if (tipo === 'spikes') picosDerrota();
+            else if (tipo === 'thrower') lanzarrocasDerrota();
+            else if (tipo === 'jumper') saltarinDerrota();
+            else if (tipo === 'dart') lanzadardosDerrota();
+        }
+
+        // --- Golpes del slime: corte con dash y rebote al pisar ---
+        function impactoDash() {
+            ruido({ dur: 0.09, vol: 0.11, tipo: 'bandpass', f0: 2600, f1: 900, q: 1.8, ataque: 0.002 });
+            osc({ f0: 880, f1: 330, dur: 0.10, tipo: 'triangle', vol: 0.10, ataque: 0.002 });
+            osc({ f0: 140, f1: 70, dur: 0.08, tipo: 'sine', vol: 0.12, ataque: 0.002 });
+        }
+
+        function impactoPisa() {
+            osc({ f0: 190, f1: 420, dur: 0.10, tipo: 'sine', vol: 0.12, ataque: 0.004 });
+            ruido({ dur: 0.06, vol: 0.07, tipo: 'lowpass', f0: 800, f1: 300 });
+        }
+
+        // --- Lanzadardos: aviso, disparo, impacto del dardo, golpe y derrota ---
+        function dardoAviso() {
+            ruido({ dur: 0.06, vol: 0.06, tipo: 'bandpass', f0: 2600, f1: 1500, q: 2.5, ataque: 0.004 });
+            osc({ f0: 520, f1: 700, dur: 0.09, tipo: 'square', vol: 0.045, ataque: 0.004 });
+            osc({ f0: 360, f1: 760, dur: 0.44, tipo: 'sine', vol: 0.04, cuando: 0.03, ataque: 0.18, curva: 'lin' });
+            ruido({ dur: 0.04, vol: 0.04, tipo: 'bandpass', f0: 1700, f1: 2200, q: 2.2, cuando: 0.14 });
+        }
+
+        function dardoDisparo() {
+            ruido({ dur: 0.16, vol: 0.14, tipo: 'bandpass', f0: 3200, f1: 900, q: 1.5, ataque: 0.005 });
+            osc({ f0: 950, f1: 320, dur: 0.10, tipo: 'triangle', vol: 0.10, ataque: 0.003 });
+            osc({ f0: 170, f1: 80, dur: 0.09, tipo: 'square', vol: 0.06, ataque: 0.003 });
+            ruido({ dur: 0.12, vol: 0.035, tipo: 'highpass', f0: 2400, f1: 1600, cuando: 0.02 });
+        }
+
+        function dardoImpacto() {
+            osc({ f0: 1400, f1: 650, dur: 0.06, tipo: 'triangle', vol: 0.06, ataque: 0.002 });
+            ruido({ dur: 0.05, vol: 0.05, tipo: 'bandpass', f0: 2400, f1: 1200, q: 2 });
+        }
+
+        function dardoGolpe() {
+            osc({ f0: 210, f1: 85, dur: 0.10, tipo: 'sine', vol: 0.13, ataque: 0.003 });
+            ruido({ dur: 0.06, vol: 0.08, tipo: 'bandpass', f0: 2100, f1: 900, q: 1.6 });
+        }
+
+        function lanzadardosDerrota() {
+            osc({ f0: 640, f1: 220, dur: 0.16, tipo: 'triangle', vol: 0.12, ataque: 0.003 });
+            ruido({ dur: 0.11, vol: 0.10, tipo: 'bandpass', f0: 1700, f1: 700, q: 1.8 });
+            osc({ f0: 210, f1: 95, dur: 0.15, tipo: 'sine', vol: 0.10, cuando: 0.02, ataque: 0.004 });
+        }
+
+        // --- Trampas de suelo y piedra caedora ---
+        function pinchosAviso() {
+            ruido({ dur: 0.08, vol: 0.05, tipo: 'bandpass', f0: 1200, f1: 700, q: 2 });
+            osc({ f0: 260, f1: 180, dur: 0.09, tipo: 'square', vol: 0.04 });
+        }
+
+        function pinchosSalen() {
+            ruido({ dur: 0.10, vol: 0.09, tipo: 'highpass', f0: 2500, f1: 4200 });
+            osc({ f0: 520, f1: 1500, dur: 0.10, tipo: 'triangle', vol: 0.09, ataque: 0.003 });
+            osc({ f0: 180, f1: 110, dur: 0.08, tipo: 'square', vol: 0.045 });
+        }
+
+        function pinchosGolpe() {
+            osc({ f0: 260, f1: 90, dur: 0.12, tipo: 'sawtooth', vol: 0.11, ataque: 0.002 });
+            ruido({ dur: 0.09, vol: 0.11, tipo: 'bandpass', f0: 2400, f1: 800, q: 1.5 });
+        }
+
+        function rodilloRodar() {
+            osc({ f0: 90, f1: 70, dur: 0.10, tipo: 'triangle', vol: 0.045, ataque: 0.02 });
+            ruido({ dur: 0.09, vol: 0.03, tipo: 'lowpass', f0: 500, f1: 280, q: 1 });
+        }
+
+        function rodilloGolpe() {
+            osc({ f0: 160, f1: 55, dur: 0.18, tipo: 'square', vol: 0.09, ataque: 0.002 });
+            osc({ f0: 120, f1: 50, dur: 0.16, tipo: 'sine', vol: 0.15 });
+            ruido({ dur: 0.12, vol: 0.11, tipo: 'bandpass', f0: 1100, f1: 400, q: 1.4 });
+        }
+
+        function acidoBurbuja() {
+            const f = 280 + Math.random() * 120;
+            osc({ f0: f, f1: f * 1.8, dur: 0.07, tipo: 'sine', vol: 0.04 });
+            osc({ f0: f * 1.3, f1: f * 2.1, dur: 0.05, tipo: 'sine', vol: 0.022, cuando: 0.06 });
+        }
+
+        function acidoGolpe() {
+            ruido({ dur: 0.24, vol: 0.10, tipo: 'highpass', f0: 2800, f1: 1500, q: 1.2, ataque: 0.005 });
+            osc({ f0: 340, f1: 140, dur: 0.18, tipo: 'triangle', vol: 0.08, ataque: 0.004 });
+            osc({ f0: 190, f1: 90, dur: 0.16, tipo: 'sine', vol: 0.08, ataque: 0.004 });
+        }
+
+        function piedraAviso() {
+            for (let i = 0; i < 3; i++) {
+                osc({ f0: 1500 - i * 180, f1: 1100 - i * 150, dur: 0.05, tipo: 'triangle', vol: 0.05 - i * 0.01, cuando: i * 0.11, ataque: 0.002 });
+            }
+            ruido({ dur: 0.3, vol: 0.03, tipo: 'bandpass', f0: 1900, f1: 1300, q: 2.5, ataque: 0.08 });
+        }
+
+        function piedraCae() {
+            ruido({ dur: 0.5, vol: 0.065, tipo: 'bandpass', f0: 1400, f1: 500, q: 1.2, ataque: 0.03 });
+            osc({ f0: 640, f1: 190, dur: 0.5, tipo: 'sawtooth', vol: 0.04, ataque: 0.04 });
+        }
+
+        function piedraImpacto() {
+            osc({ f0: 95, f1: 40, dur: 0.26, tipo: 'sine', vol: 0.24, ataque: 0.003 });
+            osc({ f0: 520, f1: 360, dur: 0.2, tipo: 'square', vol: 0.05, ataque: 0.002 });
+            ruido({ dur: 0.24, vol: 0.17, tipo: 'lowpass', f0: 1000, f1: 160, q: 0.8 });
+            ruido({ dur: 0.08, vol: 0.08, tipo: 'bandpass', f0: 2300, f1: 900, q: 2 });
+        }
+
+        function piedraGolpe() {
+            osc({ f0: 140, f1: 55, dur: 0.13, tipo: 'sine', vol: 0.15, ataque: 0.002 });
+            osc({ f0: 700, f1: 420, dur: 0.08, tipo: 'square', vol: 0.045, ataque: 0.002 });
+            ruido({ dur: 0.08, vol: 0.09, tipo: 'bandpass', f0: 1900, f1: 800, q: 1.5 });
+        }
+
+        // --- Trampas del techo: crujido de aviso, caída, impacto y golpe ---
+        function trampaAviso() {
+            ruido({ dur: 0.16, vol: 0.055, tipo: 'bandpass', f0: 1500, f1: 850, q: 2.2, ataque: 0.01 });
+            osc({ f0: 190, f1: 140, dur: 0.14, tipo: 'square', vol: 0.045, ataque: 0.005 });
+            ruido({ dur: 0.10, vol: 0.04, tipo: 'bandpass', f0: 1100, f1: 1600, q: 2.5, cuando: 0.2 });
+            osc({ f0: 150, f1: 195, dur: 0.10, tipo: 'triangle', vol: 0.05, cuando: 0.2 });
+        }
+
+        function trampaCae() {
+            ruido({ dur: 0.55, vol: 0.07, tipo: 'bandpass', f0: 1800, f1: 520, q: 1.3, ataque: 0.03 });
+            osc({ f0: 720, f1: 230, dur: 0.55, tipo: 'sine', vol: 0.045, ataque: 0.05 });
+        }
+
+        function trampaImpacto() {
+            osc({ f0: 115, f1: 45, dur: 0.22, tipo: 'sine', vol: 0.24, ataque: 0.003 });
+            ruido({ dur: 0.22, vol: 0.18, tipo: 'lowpass', f0: 1200, f1: 180, q: 0.8 });
+            ruido({ dur: 0.09, vol: 0.10, tipo: 'bandpass', f0: 1900, f1: 800, q: 1.6 });
+            for (let i = 0; i < 3; i++) {
+                ruido({ dur: 0.05, vol: 0.05 - i * 0.01, tipo: 'bandpass', f0: 1500 - i * 250, f1: 700, q: 1.8, cuando: 0.08 + i * 0.07 });
+            }
+        }
+
+        function trampaGolpe() {
+            osc({ f0: 150, f1: 60, dur: 0.13, tipo: 'sine', vol: 0.16, ataque: 0.003 });
+            ruido({ dur: 0.08, vol: 0.11, tipo: 'bandpass', f0: 2200, f1: 850, q: 1.5 });
+        }
+
+        // --- Nivel: checkpoint, meta ---
+        function checkpoint() {
+            osc({ f0: 880, f1: 1175, dur: 0.10, tipo: 'sine', vol: 0.055, ataque: 0.006 });
+            osc({ f0: 1318, f1: 1318, dur: 0.14, tipo: 'sine', vol: 0.045, cuando: 0.06, ataque: 0.006 });
+        }
+
+        function metaGanada() {
+            const notas = [523.25, 659.25, 783.99, 1046.5];
+            notas.forEach((f, i) => {
+                osc({ f0: f, f1: f, dur: 0.28, tipo: 'triangle', vol: 0.16, cuando: i * 0.09, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.18, tipo: 'sine', vol: 0.045, cuando: i * 0.09, ataque: 0.008 });
+            });
+            osc({ f0: 1568, f1: 1568, dur: 0.45, tipo: 'sine', vol: 0.06, cuando: 0.40, ataque: 0.01 });
+            ruido({ dur: 0.45, vol: 0.03, tipo: 'highpass', f0: 5000, cuando: 0.36 });
+        }
+
+        // --- Ambiente: viento exterior que se cruza con la cueva (cascada + zumbido + gotas) ---
+        const t0 = ctx.currentTime;
+        const vientoSrc = ctx.createBufferSource(); vientoSrc.buffer = noiseBuf; vientoSrc.loop = true;
+        const vientoFiltro = ctx.createBiquadFilter(); vientoFiltro.type = 'lowpass'; vientoFiltro.frequency.value = 380; vientoFiltro.Q.value = 0.5;
+        const vientoGain = ctx.createGain(); vientoGain.gain.value = 0;
+        vientoSrc.connect(vientoFiltro); vientoFiltro.connect(vientoGain); vientoGain.connect(amb);
+        const lfoV = ctx.createOscillator(); lfoV.frequency.value = 0.13;
+        const lfoVG = ctx.createGain(); lfoVG.gain.value = 130;
+        lfoV.connect(lfoVG); lfoVG.connect(vientoFiltro.frequency);
+        vientoSrc.start(t0); lfoV.start(t0);
+
+        const aguaSrc = ctx.createBufferSource(); aguaSrc.buffer = noiseBuf; aguaSrc.loop = true;
+        const aguaFiltro = ctx.createBiquadFilter(); aguaFiltro.type = 'bandpass'; aguaFiltro.frequency.value = 720; aguaFiltro.Q.value = 0.45;
+        const cascadaGain = ctx.createGain(); cascadaGain.gain.value = 0;
+        aguaSrc.connect(aguaFiltro); aguaFiltro.connect(cascadaGain); cascadaGain.connect(amb);
+        const lfoA = ctx.createOscillator(); lfoA.frequency.value = 0.31;
+        const lfoAG = ctx.createGain(); lfoAG.gain.value = 170;
+        lfoA.connect(lfoAG); lfoAG.connect(aguaFiltro.frequency);
+        aguaSrc.start(t0); lfoA.start(t0);
+
+        const droneGain = ctx.createGain(); droneGain.gain.value = 0; droneGain.connect(amb);
+        const dr1 = ctx.createOscillator(); dr1.type = 'sine'; dr1.frequency.value = 55;
+        const dr2 = ctx.createOscillator(); dr2.type = 'triangle'; dr2.frequency.value = 82.5;
+        const drG1 = ctx.createGain(); drG1.gain.value = 0.6;
+        const drG2 = ctx.createGain(); drG2.gain.value = 0.32;
+        dr1.connect(drG1); drG1.connect(droneGain); dr2.connect(drG2); drG2.connect(droneGain);
+        dr1.start(t0); dr2.start(t0);
+
+        let mezcla = -1;
+        function fijarAmbiente(m) {
+            m = Math.max(0, Math.min(1, m));
+            if (Math.abs(m - mezcla) < 0.012) return;
+            mezcla = m;
+            const t = ctx.currentTime;
+            vientoGain.gain.setTargetAtTime(0.10 * (1 - m), t, 0.5);
+            cascadaGain.gain.setTargetAtTime(0.10 * m, t, 0.5);
+            droneGain.gain.setTargetAtTime(0.022 * m, t, 0.5);
+        }
+
+        const timerDrip = setInterval(() => {
+            if (silenciado || mezcla < 0.25) return;
+            if (Math.random() < 0.6) {
+                const base = 900 + Math.random() * 700;
+                osc({ f0: base, f1: base * 0.45, dur: 0.07, tipo: 'sine', vol: 0.032 * mezcla, dest: amb });
+            }
+        }, 850);
+
+        return {
+            ctx, master, fijarAmbiente, timerDrip,
+            slimePaso, slimeSalto, slimeSaltoPared, slimeAterriza, slimeDash, slimeDano, slimeMuerte, slimeReaparece,
+            reiniciar, nivelNuevo, lanceroPaso, lanceroAviso, lanceroCarga, lanceroChoque, lanceroCansado, lanceroDerrota,
+            picosPaso, picosPincho, picosDerrota, rocaApuntar, rocaLanzar, rocaVuelo, rocaImpacto, rocaGolpe,
+            lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
+            lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
+            trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
+            pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
+            piedraAviso, piedraCae, piedraImpacto, piedraGolpe, checkpoint, metaGanada
+        };
+    }
+
+    function iniciar(contextoExterno) {
+        if (motor && !contextoExterno) {
+            if (motor.ctx.state === 'suspended' && motor.ctx.resume) motor.ctx.resume();
+            return;
+        }
+        const ctx = contextoExterno || (AC ? new AC() : null);
+        if (!ctx) return;
+        if (motor) clearInterval(motor.timerDrip);
+        motor = crearMotor(ctx);
+        if (!contextoExterno && ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    }
+
+    function alternarSilencio() {
+        silenciado = !silenciado;
+        try { localStorage.setItem('slime-sonido-mudo', silenciado ? '1' : '0'); } catch (e) { /* sin localStorage */ }
+        if (motor) motor.master.gain.setTargetAtTime(silenciado ? 0 : 0.85, motor.ctx.currentTime, 0.03);
+        return silenciado;
+    }
+
+    function ambiente(m) {
+        if (motor) motor.fijarAmbiente(m);
+    }
+
+    const api = {
+        iniciar, alternarSilencio, ambiente,
+        silenciado: () => silenciado,
+        activo: () => Boolean(motor)
+    };
+    // exponer los sonidos como métodos del API (no hacen nada si el audio aún no arrancó)
+    const nombres = ['slimePaso', 'slimeSalto', 'slimeSaltoPared', 'slimeAterriza', 'slimeDash', 'slimeDano', 'slimeMuerte', 'slimeReaparece',
+        'reiniciar', 'nivelNuevo', 'lanceroPaso', 'lanceroAviso', 'lanceroCarga', 'lanceroChoque', 'lanceroCansado', 'lanceroDerrota',
+        'picosPaso', 'picosPincho', 'picosDerrota', 'rocaApuntar', 'rocaLanzar', 'rocaVuelo', 'rocaImpacto', 'rocaGolpe',
+        'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
+        'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
+        'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
+        'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',
+        'piedraAviso', 'piedraCae', 'piedraImpacto', 'piedraGolpe', 'checkpoint', 'metaGanada'];
+    for (const n of nombres) api[n] = (...args) => { if (motor) motor[n](...args); };
+
+    window.Sonido = api;
+    // el audio solo puede arrancar tras un gesto del usuario
+    addEventListener('keydown', () => iniciar(), { passive: true });
+    addEventListener('pointerdown', () => iniciar(), { passive: true });
+    document.addEventListener('visibilitychange', () => {
+        if (!motor) return;
+        if (document.hidden) motor.ctx.suspend();
+        else motor.ctx.resume();
+    });
+})();

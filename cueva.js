@@ -1,9 +1,8 @@
 // Cueva frondosa estilo Minecraft — ronda 3: textura por bloque, racimos y profundidad.
 (() => {
     'use strict';
-    const cv = document.getElementById('cueva');
-    const ctx = cv.getContext('2d');
-    const W = cv.width, H = cv.height;
+    // Se puede pintar en cualquier canvas (la vista previa o un fondo del nivel).
+    function dibujarCueva(ctx, W, H) {
     let seed = 4242;
     const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const pick = (a) => a[(rnd() * a.length) | 0];
@@ -131,4 +130,9 @@
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.72)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 80; i++) rect(rnd() < 0.6 ? 'rgba(255,224,120,0.75)' : 'rgba(190,230,255,0.5)', rnd() * W, 50 + rnd() * 360, 1 + (rnd() < 0.15 ? 1 : 0), 1 + (rnd() < 0.15 ? 1 : 0));
+    }
+
+    window.dibujarCueva = dibujarCueva;
+    const cv = document.getElementById('cueva');
+    if (cv) dibujarCueva(cv.getContext('2d'), cv.width, cv.height);
 })();
