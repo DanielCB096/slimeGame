@@ -702,6 +702,47 @@
             ruido({ dur: 0.42, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.58, ataque: 0.05 });
         }
 
+        // --- Mundo 3 · El Camino a la Fortaleza: redes trampa y rescate de Tula ---
+        function redAtrapa() {
+            // swoosh de hojas + crujido de cuerda al caer la red
+            ruido({ dur: 0.2, vol: 0.1, tipo: 'bandpass', f0: 700, f1: 1800, q: 1.3, ataque: 0.01 });
+            osc({ f0: 300, f1: 460, dur: 0.14, tipo: 'sine', vol: 0.09, ataque: 0.006 });
+            ruido({ dur: 0.08, vol: 0.07, tipo: 'bandpass', f0: 1200, f1: 600, q: 2.6, cuando: 0.14 });
+            osc({ f0: 160, f1: 110, dur: 0.12, tipo: 'triangle', vol: 0.06, cuando: 0.15, ataque: 0.004 });
+        }
+
+        function redSuelta() {
+            // la red se destensa y el slime cae
+            osc({ f0: 260, f1: 130, dur: 0.18, tipo: 'sine', vol: 0.1, ataque: 0.004 });
+            ruido({ dur: 0.16, vol: 0.07, tipo: 'bandpass', f0: 900, f1: 420, q: 1.8 });
+            osc({ f0: 520, f1: 300, dur: 0.12, tipo: 'triangle', vol: 0.035, cuando: 0.05, ataque: 0.004 });
+        }
+
+        function tulaRebote() {
+            // "clonc" metálico del caparazón + silbido del rebote + cuerda que se corta
+            osc({ f0: 520, f1: 780, dur: 0.1, tipo: 'square', vol: 0.07, ataque: 0.002 });
+            osc({ f0: 260, f1: 180, dur: 0.14, tipo: 'triangle', vol: 0.11, ataque: 0.003 });
+            ruido({ dur: 0.07, vol: 0.09, tipo: 'bandpass', f0: 1900, f1: 900, q: 2 });
+            ruido({ dur: 0.09, vol: 0.06, tipo: 'bandpass', f0: 600, f1: 1200, q: 3, cuando: 0.08 });
+        }
+
+        function tulaRescate() {
+            // red que se abre + croac tranquilo + notas de victoria
+            ruido({ dur: 0.24, vol: 0.1, tipo: 'bandpass', f0: 800, f1: 1900, q: 1.4, ataque: 0.01 });
+            osc({ f0: 200, f1: 150, dur: 0.14, tipo: 'triangle', vol: 0.08, ataque: 0.01 });
+            osc({ f0: 210, f1: 280, dur: 0.16, tipo: 'sawtooth', vol: 0.055, cuando: 0.2, ataque: 0.01 });
+            ruido({ dur: 0.12, vol: 0.05, tipo: 'highpass', f0: 2600, cuando: 0.34, ataque: 0.02 });
+            const notas = [[523.25, 0.46], [659.25, 0.58], [783.99, 0.70], [1046.5, 0.82], [1318.5, 0.96]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.068, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.024, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.06], [1318.5, 0.05], [1568.0, 0.046]]) {
+                osc({ f0: f, f1: f, dur: 0.46, tipo: 'triangle', vol: v, cuando: 1.12, ataque: 0.012 });
+            }
+            ruido({ dur: 0.4, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.14, ataque: 0.05 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -946,6 +987,7 @@
             hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
+            redAtrapa, redSuelta, tulaRebote, tulaRescate,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -993,6 +1035,7 @@
         'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
+        'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

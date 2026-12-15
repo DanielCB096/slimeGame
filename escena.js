@@ -7,6 +7,7 @@
     const { B: BOSQUE, crearHongos, actualizarHongos, tocaEsporas, crearLianas, actualizarLiana, puedeAgarrar, agarrarLiana, actualizarColgada, soltarLiana, soltarLianaPorDano, puntoLiana, cuerpoColgando, crearJaula, solidNudo, tocaNudo, romperJaula, actualizarJaula } = window.Bosque;
     const { crearMareas, actualizarMareas, tocaMarea, crearHundibles, solidHundibles, actualizarHundibles } = window.Marea;
     const { crearBalsas, actualizarBalsas, solidBalsas, dePieEnBalsa, crearValvulas, solidValvulas, tocaValvula, prensarValvula, actualizarValvula, crearLago, bajarLago, actualizarLago, tocaLago, secoEnLago, crearCorrientes, dentroCorriente } = window.Lago;
+    const { F: FORT, crearRedes, tocaRed, atraparRed, actualizarRedes, crearRescateTula, tocaCaparazon, reboteEnTula, actualizarTula } = window.Fortaleza;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -504,6 +505,90 @@
             estrellasGrandes: [[1770, 324]]
         },
         {
+            // Nivel 7 (Mundo 3 · Nivel 1 del documento): El Camino a la Fortaleza.
+            // Amanecer dorado rumbo a la fortaleza de madera del Capitán.
+            // Tramos: 1 salida de la cueva (casco, charquito que quedó de la cueva, rama secreta) ·
+            // 2 puentes colgantes (bandera 1, tablas frágiles y ruta baja con honguito y 4 estrellas) ·
+            // 3 las dos paredes de dardos (el lanzadardos arriba te hace la escalera con sus dardos clavados) ·
+            // 4 las redes trampa (bandera 2; la 1.ª sola, luego con lanzadardos y saltarín) ·
+            // 5 claro de Tula (rebotes en su caparazón para cortar las 3 cuerdas de la red grande) ·
+            // 6 atrio de la fortaleza (meta: puerta con banderas piratas).
+            nombre: 'El Camino a la Fortaleza', tema: 'amanecer', ancho: 6500,
+            spawn: { x: 60, y: 390 }, meta: { x: 6210, y: 377 },
+            sinCueva: true, bocaFortaleza: true, caidaY: 500,
+            solidos: [
+                // tramo 1: salida de la cueva (0..820) y rama alta secreta
+                [0, 390, 820, 60],
+                [600, 344, 70, 14],
+                [700, 302, 70, 14],
+                [810, 264, 80, 14],
+                // tramo 2: escalón, isla de la bandera 1, orilla R1 y escalón de la ruta baja
+                [820, 346, 70, 16],
+                [930, 300, 100, 16],
+                [1430, 300, 130, 16],
+                [1400, 352, 70, 14],
+                // ruta baja bajo el puente colgante (honguito y 4 estrellas)
+                [1060, 390, 330, 60],
+                // tramo 3: suelo de las paredes de dardos (G2 y G3), pared 1, repisa del 2.º lanzadardos, pared 2
+                [1590, 390, 994, 60],
+                [2180, 318, 36, 72],
+                [2640, 390, 860, 60],
+                [2900, 318, 90, 14],
+                [3120, 318, 110, 72],
+                [3260, 240, 36, 150],
+                // tramo 4: claro de las redes (G4), viga que corta los dardos y repisa del lanzadardos
+                [3540, 390, 1100, 60],
+                [3890, 308, 24, 40],
+                [4380, 348, 100, 14],
+                // tramo 5: claro de Tula (G5) y tramo 6: atrio de la fortaleza (G6, meta)
+                [4680, 390, 900, 60],
+                [5620, 390, 700, 60]
+            ],
+            enemigos: [
+                ['spikes', 560, 390, { minX: 480, maxX: 700, dir: -1 }],
+                ['spear', 1800, 390, { dir: -1, minX: 1680, maxX: 1900 }],
+                ['dart', 1960, 390, { dir: 1 }],       // pared de dardos 1 (dardo a 371 -> escalón en la pared)
+                ['dart', 2800, 390, { dir: 1 }],       // pared de dardos 2, escalón bajo (371)
+                ['dart', 2960, 318, { dir: 1 }],       // pared de dardos 2, escalón alto (299)
+                ['jumper', 4135, 390],
+                ['dart', 4420, 348, { dir: -1 }],      // redes 2 y 3 (dardo a 329)
+                ['dart', 4720, 390, { dir: 1 }]        // claro de Tula (dardo a 371)
+            ],
+            trampas: [], pinchos: [], rodillos: [],
+            charcos: [[360, 390, 48]],
+            agua: [],
+            hongos: [[1200, 390, 1.0]],
+            lianas: [],
+            puente: [[1030, 300, 40], [1070, 300, 40], [1110, 300, 40], [1150, 300, 40], [1190, 300, 40], [1230, 300, 40], [1270, 300, 40], [1310, 300, 40], [1350, 300, 40], [1390, 300, 40]],
+            redes: [[3770, 348], [4010, 348], [4240, 348]],
+            tula: { x: 5030, y: 390, puntoX: 4880 },
+            banderas: [{ x: 960, y: 300 }, { x: 3610, y: 390 }],
+            huecos: [[820, 570, false], [2584, 56, false], [4640, 40, false]],
+            letreros: [
+                [150, 390, ['¡alto! territorio', 'del Capitán']],
+                [2020, 390, ['¡que te haga', 'la escalera!']],
+                [3552, 390, ['¡redes!', 'no te pares']],
+                [4760, 390, ['el caparazón', 'rebota dardos']],
+                [5710, 390, ['fortaleza', 'del Capitán →']]
+            ],
+            estrellas: [
+                // tramo 1 (5)
+                [140, 364], [300, 352], [520, 320], [690, 360], [780, 330],
+                // tramo 2 (7): puente, islas y ruta baja
+                [870, 314], [985, 264], [1150, 270],
+                [1085, 356], [1160, 356], [1280, 340], [1350, 356],
+                // tramo 3 (6): paredes de dardos
+                [1700, 356], [2198, 282], [2945, 282], [3175, 282], [3278, 204], [3410, 356],
+                // tramo 4 (5): redes
+                [3600, 356], [3950, 336], [4125, 336], [4440, 310], [4560, 356],
+                // tramo 5 (4): claro de Tula
+                [4760, 320], [4950, 340], [5130, 340], [5300, 356],
+                // tramo 6 (3): atrio de la fortaleza
+                [5700, 356], [5920, 332], [6120, 356]
+            ],
+            estrellasGrandes: [[850, 228]]
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -591,7 +676,10 @@
         lago: lago ? { nivel: Math.round(lago.nivel * 10) / 10, objetivo: lago.objetivo, bajo: lago.nivel > lago.yIni + 1 } : null,
         valvulas: valvulas.map((v) => ({ x: v.x, estado: v.estado })),
         balsas: balsas.map((b) => ({ x: Math.round(b.x * 10) / 10, y: b.y, tipo: b.tipo })),
-        ruperto: rupertoRescatado
+        ruperto: rupertoRescatado,
+        redes: redes.map((r) => ({ x: r.x, y: r.y, estado: r.estado })), colgadoRed: redActual ? redes.indexOf(redActual) : -1,
+        tula: tulaRescate ? { estado: tulaRescate.estado, rebotes: tulaRescate.rebotes } : null, tulaRescatada,
+        dardos: enemies.flatMap((e) => e.darts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), stuck: Boolean(d.stuck) })))
     });
 
     // borde superior exclusivo: los pies en y = sy pisan la plataforma sin bloquear el movimiento horizontal
@@ -795,6 +883,10 @@
     let lago = nivel.lago ? crearLago(nivel.lago) : null;
     let corrientes = crearCorrientes(nivel.corrientes);
     let rupertoRescatado = false;
+    let redes = crearRedes(nivel.redes);
+    let redActual = null, redOffset = 0;
+    let tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
+    let tulaRescatada = false;
     let planeabaAntes = false;
     let estrellasRecogidas = 0, estrellaGrandeRecogida = false;
     let banderasActivas = (nivel.banderas || []).map(() => false);
@@ -835,6 +927,10 @@
         lago = nivel.lago ? crearLago(nivel.lago) : null;
         corrientes = crearCorrientes(nivel.corrientes);
         rupertoRescatado = false;
+        redes = crearRedes(nivel.redes);
+        redActual = null; redOffset = 0;
+        tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
+        tulaRescatada = false;
         planeabaAntes = false;
         estrellasRecogidas = 0; estrellaGrandeRecogida = false;
         banderasActivas = (nivel.banderas || []).map(() => false);
@@ -867,6 +963,8 @@
             valvulas = crearValvulas(nivel.valvulas);
             lago = nivel.lago ? crearLago(nivel.lago) : null;
             rupertoRescatado = false;
+            tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
+            tulaRescatada = false;
         } else {
             invuln = 1;
         }
@@ -885,6 +983,8 @@
         hundibles = crearHundibles(nivel.hundibles);
         balsas = crearBalsas(nivel.balsas);
         corrientes = crearCorrientes(nivel.corrientes);
+        redes = crearRedes(nivel.redes);
+        redActual = null; redOffset = 0;
         planeabaAntes = false;
         particles.length = 0; trail.length = 0;
         dashFx = 0; dustFx = 0; shake = 0; freeze = 0;
@@ -967,6 +1067,27 @@
                 lianaPrevJump = Boolean(inputMov.jump);
             }
         }
+        // redes trampa: si te atrapan quedas colgado ~2 s y puedes mecerte a izquierda/derecha
+        if (!redActual && !dormido) {
+            for (const red of redes) {
+                if (tocaRed(red, p)) {
+                    atraparRed(red);
+                    redActual = red;
+                    redOffset = Math.max(-FORT.RED_MEce, Math.min(FORT.RED_MEce, p.x - red.x));
+                    p.x = red.x + redOffset; p.y = red.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                    if (Sonido.redAtrapa) Sonido.redAtrapa();
+                    break;
+                }
+            }
+        }
+        if (redActual) {
+            const red = redActual;
+            if (inputMov.left) redOffset = Math.max(-FORT.RED_MEce, redOffset - 70 * dt);
+            if (inputMov.right) redOffset = Math.min(FORT.RED_MEce, redOffset + 70 * dt);
+            p.x = red.x + redOffset;
+            p.y = red.y + Math.sin(tiempo * 9) * 2;
+            p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false; p.coyote = 0;
+        }
         // balsas: se mueven solas y llevan consigo al jugador que va encima
         let balsaPisada = null;
         for (const b of balsas) { if (dePieEnBalsa(b, p)) balsaPisada = b; }
@@ -975,13 +1096,13 @@
         const antesGround = p.onGround;
         const antesDash = p.dashTime;
         const vyAntes = p.vy;
-        if (!lianaActual) step(p, inputMov, solidConAyudas);
+        if (!lianaActual && !redActual) step(p, inputMov, solidConAyudas);
         // corriente del río: en el aire empuja hacia la derecha (a Brisa, que planea, la arrastra más)
-        if (!p.onGround && !lianaActual) {
+        if (!p.onGround && !lianaActual && !redActual) {
             for (const c of corrientes) if (dentroCorriente(c, p.x, p.y)) { p.x += c.vx * dt; break; }
         }
         // agarrarse a una liana: en el aire, con las manos cerca del nudo
-        if (!lianaActual && !dormido && !p.onGround) {
+        if (!lianaActual && !redActual && !dormido && !p.onGround) {
             for (const l of lianas) {
                 if (puedeAgarrar(l, p)) {
                     agarrarLiana(l, p);
@@ -1031,6 +1152,13 @@
             });
         }
         if (jaula) actualizarJaula(jaula, dt);
+        // redes: cuando termina la colgada, suelta al jugador y se enfria antes de rearmarse
+        for (const ev of actualizarRedes(redes, dt)) {
+            if (ev.tipo === 'suelta' && redActual === ev.red) {
+                redActual = null; redOffset = 0; p.vx = 0; p.vy = 0;
+                if (Sonido.redSuelta) Sonido.redSuelta();
+            }
+        }
         // válvulas de práctica: caer encima con abajo las prensa, baja el lago y (la 1.ª) descubre a Ruperto
         for (const v of valvulas) {
             actualizarValvula(v, dt);
@@ -1058,6 +1186,7 @@
             if (Sonido.rupertoRescate) Sonido.rupertoRescate();
             for (let k = 0; k < 24; k++) particles.push({ x: nivel.ruperto.x + (Math.random() - 0.5) * 30, y: nivel.ruperto.y - 24 + (Math.random() - 0.2) * 26, vx: (Math.random() - 0.5) * 170, vy: -40 - Math.random() * 110, life: 0.6 + Math.random() * 0.4, color: k % 2 ? '150,236,170' : '255,224,102' });
         }
+        if (tulaRescate) actualizarTula(tulaRescate, dt);
         // tablas frágiles: crujen 0.5 s al pisarlas y se caen
         for (const ev of actualizarTablas(tablas, p, dt)) {
             if (ev.tipo === 'aviso') { if (Sonido.tablaCruje) Sonido.tablaCruje(); }
@@ -1207,6 +1336,24 @@
             }
             for (const dardo of en.darts) {
                 if (dardo.stuck) continue;
+                // rescate de Tula: el dardo que rebota en su caparazón corta una cuerda si estás en el punto marcado
+                if (tulaRescate && tulaRescate.estado === 'atrapada' && tocaCaparazon(tulaRescate, dardo)) {
+                    dardo.alive = false;
+                    if (Math.abs(p.x - tulaRescate.puntoX) <= 30) {
+                        const abre = reboteEnTula(tulaRescate);
+                        if (Sonido.tulaRebote) Sonido.tulaRebote();
+                        shake = Math.max(shake, 3);
+                        for (let k = 0; k < 10; k++) particles.push({ x: tulaRescate.x, y: tulaRescate.y - 32 - Math.random() * 18, vx: (Math.random() - 0.5) * 150, vy: -30 - Math.random() * 90, life: 0.45 + Math.random() * 0.25, color: k % 2 ? '196,150,96' : '255,224,102' });
+                        if (abre) {
+                            tulaRescatada = true;
+                            try { localStorage.setItem('slime-tula', '1'); } catch (e) { /* sin localStorage */ }
+                            if (Sonido.tulaRescate) Sonido.tulaRescate();
+                            freeze = Math.max(freeze, 2); shake = Math.max(shake, 6);
+                            for (let k = 0; k < 26; k++) particles.push({ x: tulaRescate.x + (Math.random() - 0.5) * 40, y: tulaRescate.y - 30 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 180, vy: -40 - Math.random() * 120, life: 0.6 + Math.random() * 0.4, color: k % 2 ? '150,236,170' : '255,224,102' });
+                        }
+                    }
+                    continue;
+                }
                 const altSlime = p.squashed ? C.SQUASH_H : C.HIT_H;
                 if (Math.abs(dardo.x - p.x) < 14 && dardo.y >= p.y - altSlime && dardo.y <= p.y && invuln <= 0) {
                     dardo.alive = false; dardo.golpeo = true; lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
@@ -2252,6 +2399,224 @@
         c.restore();
     }
 
+    // ---- Mundo 3 · El Camino a la Fortaleza: fortaleza de madera al fondo, puerta, redes y Tula ----
+    function dibujarFortalezaFondo(c, cx, cy, s, ahora) {
+        c.save(); c.translate(cx, cy); c.scale(s, s);
+        const madera = '#5a3c3a', maderaOsc = '#3f2828', maderaCl = '#7a5448', techo = '#8a3c3c';
+        // empalizada
+        for (let x = -86; x <= 86; x += 17) {
+            c.fillStyle = x % 34 === 0 ? maderaCl : madera; c.fillRect(x - 6, -56, 12, 58);
+            c.beginPath(); c.moveTo(x - 6, -56); c.lineTo(x, -68); c.lineTo(x + 6, -56); c.closePath(); c.fill();
+        }
+        // torre izquierda
+        c.fillStyle = madera; c.fillRect(-78, -128, 40, 74);
+        c.fillStyle = maderaCl; c.fillRect(-78, -128, 10, 74);
+        c.fillStyle = maderaOsc; c.fillRect(-72, -112, 12, 16);
+        // torre derecha (más alta, la del Capitán)
+        c.fillStyle = madera; c.fillRect(34, -156, 44, 102);
+        c.fillStyle = maderaCl; c.fillRect(34, -156, 11, 102);
+        c.fillStyle = maderaOsc; c.fillRect(42, -138, 12, 18); c.fillRect(62, -138, 8, 14);
+        // tejados
+        c.fillStyle = techo; c.beginPath(); c.moveTo(-86, -128); c.lineTo(-58, -160); c.lineTo(-30, -128); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(26, -156); c.lineTo(56, -196); c.lineTo(86, -156); c.closePath(); c.fill();
+        // banderas piratas ondeando
+        for (const [fx, fy, fw] of [[-58, -160, 22], [56, -196, 26]]) {
+            c.fillStyle = '#3a2a22'; c.fillRect(fx - 1, fy - 30, 3, 32);
+            const wv = Math.sin(ahora / 260 + fx) * 3;
+            c.fillStyle = '#22202c'; c.beginPath(); c.moveTo(fx + 2, fy - 30); c.lineTo(fx + fw + wv, fy - 25); c.lineTo(fx + fw * 0.8 + wv, fy - 14); c.lineTo(fx + 2, fy - 12); c.closePath(); c.fill();
+            c.fillStyle = '#e8e2d2'; c.beginPath(); c.arc(fx + fw * 0.5, fy - 21, 3.4, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#22202c'; c.beginPath(); c.arc(fx + fw * 0.5 - 1.3, fy - 21.6, 1, 0, Math.PI * 2); c.arc(fx + fw * 0.5 + 1.3, fy - 21.6, 1, 0, Math.PI * 2); c.fill();
+        }
+        // puerta
+        c.fillStyle = maderaOsc; c.beginPath(); c.moveTo(-18, 0); c.lineTo(-18, -42); c.quadraticCurveTo(0, -62, 18, -42); c.lineTo(18, 0); c.closePath(); c.fill();
+        c.fillStyle = '#2a1a1a'; c.beginPath(); c.moveTo(-11, 0); c.lineTo(-11, -38); c.quadraticCurveTo(0, -52, 11, -38); c.lineTo(11, 0); c.closePath(); c.fill();
+        c.restore();
+    }
+
+    function dibujarPuertaFortaleza(c, x, y, ahora) {
+        const madera = '#6a4632', maderaCl = '#8f6244', maderaOsc = '#3c261a', techo = '#8a3c3c';
+        c.save();
+        // empalizada lateral
+        for (const lado of [-1, 1]) {
+            for (let k = 0; k < 5; k++) {
+                const px = x + lado * (64 + k * 20);
+                c.fillStyle = k % 2 ? maderaCl : madera; c.fillRect(px - 8, y - 118 - (k % 2) * 8, 16, 118 + (k % 2) * 8);
+                c.fillStyle = maderaOsc; c.fillRect(px - 8, y - 122 - (k % 2) * 8, 16, 5);
+                c.beginPath(); c.moveTo(px - 8, y - 122 - (k % 2) * 8); c.lineTo(px, y - 134 - (k % 2) * 8); c.lineTo(px + 8, y - 122 - (k % 2) * 8); c.closePath(); c.fill();
+            }
+        }
+        // torres gemelas
+        for (const lado of [-1, 1]) {
+            const tx = x + lado * 74;
+            c.fillStyle = madera; c.fillRect(tx - 30, y - 164, 60, 164);
+            c.fillStyle = maderaCl; c.fillRect(tx - 30, y - 164, 12, 164);
+            c.fillStyle = maderaOsc; c.fillRect(tx + 16, y - 164, 14, 164);
+            for (let yy = y - 150; yy < y - 10; yy += 24) { c.fillStyle = 'rgba(40, 24, 16, 0.45)'; c.fillRect(tx - 29, yy, 58, 2); }
+            // tejado
+            c.fillStyle = techo; c.beginPath(); c.moveTo(tx - 38, y - 162); c.lineTo(tx, y - 222); c.lineTo(tx + 38, y - 162); c.closePath(); c.fill();
+            c.strokeStyle = '#47201e'; c.lineWidth = 3; c.stroke();
+            // ventana con luz
+            c.fillStyle = '#ffd98a'; c.fillRect(tx - 7, y - 140, 14, 20);
+            c.fillStyle = 'rgba(255, 216, 140, 0.22)'; c.beginPath(); c.arc(tx, y - 130, 22, 0, Math.PI * 2); c.fill();
+            // bandera pirata
+            const bx = tx, by = y - 222, wv = Math.sin(ahora / 240 + lado) * 3;
+            c.fillStyle = '#3a2a22'; c.fillRect(bx - 1.5, by - 42, 3, 44);
+            c.fillStyle = '#23212e'; c.beginPath(); c.moveTo(bx + 2, by - 42); c.lineTo(bx + 34 + wv, by - 36); c.lineTo(bx + 28 + wv, by - 22); c.lineTo(bx + 2, by - 20); c.closePath(); c.fill();
+            c.fillStyle = '#e8e2d2'; c.beginPath(); c.arc(bx + 17, by - 31, 5, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#23212e'; c.beginPath(); c.arc(bx + 15, by - 32, 1.5, 0, Math.PI * 2); c.arc(bx + 19, by - 32, 1.5, 0, Math.PI * 2); c.fill();
+            c.fillRect(bx + 15, by - 28, 4, 1.6);
+        }
+        // arco de entrada de madera
+        c.fillStyle = maderaOsc; c.beginPath(); c.moveTo(x - 46, y); c.lineTo(x - 46, y - 96); c.quadraticCurveTo(x, y - 160, x + 46, y - 96); c.lineTo(x + 46, y); c.closePath(); c.fill();
+        c.fillStyle = '#2a1912'; c.beginPath(); c.moveTo(x - 34, y); c.lineTo(x - 34, y - 90); c.quadraticCurveTo(x, y - 140, x + 34, y - 90); c.lineTo(x + 34, y); c.closePath(); c.fill();
+        c.strokeStyle = madera; c.lineWidth = 4;
+        for (const gx of [-18, 0, 18]) { c.beginPath(); c.moveTo(x + gx, y - 120 + Math.abs(gx) * 0.5); c.lineTo(x + gx, y); c.stroke(); }
+        c.beginPath(); c.moveTo(x - 34, y - 48); c.lineTo(x + 34, y - 48); c.stroke();
+        // calavera en el arco
+        c.fillStyle = '#ece6d6'; c.beginPath(); c.arc(x, y - 132, 10, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#2a1912'; c.beginPath(); c.arc(x - 3.6, y - 133, 2.4, 0, Math.PI * 2); c.arc(x + 3.6, y - 133, 2.4, 0, Math.PI * 2); c.fill();
+        c.fillRect(x - 3, y - 127, 6, 2.2);
+        // antorcha
+        c.fillStyle = '#4a3220'; c.fillRect(x - 58, y - 70, 5, 26);
+        c.fillStyle = '#ff9a3c'; c.beginPath(); c.ellipse(x - 55.5, y - 76 + Math.sin(ahora / 120) * 2, 5, 8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffe08a'; c.beginPath(); c.ellipse(x - 55.5, y - 75 + Math.sin(ahora / 120) * 2, 2.6, 4.4, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+    }
+
+    function dibujarRedesMundo(ahora) {
+        for (const red of redes) {
+            const x = Math.round(red.x), y = Math.round(red.y);
+            // rama de la que cuelga
+            ctx.fillStyle = '#3d2a1a'; ctx.fillRect(x - 44, y - 86, 88, 7);
+            ctx.fillStyle = '#5a3f28'; ctx.fillRect(x - 40, y - 86, 76, 2.5);
+            // hojas de camuflaje
+            for (const [ox, oy, col] of [[-34, -82, '#3f6b3a'], [30, -80, '#4f7f44'], [-24, -88, '#568a48'], [36, -88, '#3a6338']]) {
+                ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x + ox, y + oy, 12, 5, ox * 0.02, 0, Math.PI * 2); ctx.fill();
+            }
+            const colgando = red.estado === 'atrapa';
+            const enfriando = red.estado === 'enfriar';
+            // cuerdas
+            ctx.strokeStyle = '#4a3424'; ctx.lineWidth = 2.4;
+            for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + s * 30, y - 80); ctx.lineTo(x + s * (colgando ? 24 : 20), y - 34); ctx.stroke(); }
+            // bolsa de la red (malla)
+            const cy = y - 28 + (colgando ? Math.sin(ahora / 90) * 2 : Math.sin(ahora / 420 + red.x * 0.01) * 2);
+            const rx = colgando ? 26 : 22, ry = colgando ? 30 : 24;
+            ctx.save();
+            ctx.globalAlpha = enfriando ? 0.55 : 1;
+            ctx.fillStyle = colgando ? 'rgba(232, 220, 190, 0.32)' : 'rgba(232, 220, 190, 0.16)';
+            ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = colgando ? '#d8ccb0' : '#a89a80'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.save(); ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+            ctx.strokeStyle = colgando ? 'rgba(244, 236, 214, 0.75)' : 'rgba(214, 202, 176, 0.6)'; ctx.lineWidth = 1.4;
+            for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * 10, cy - ry); ctx.lineTo(x + k * 10, cy + ry); ctx.stroke(); }
+            for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x - rx, cy + k * 10); ctx.lineTo(x + rx, cy + k * 10); ctx.stroke(); }
+            ctx.restore();
+            ctx.restore();
+            if (!colgando && !enfriando) {
+                const tw = (Math.sin(ahora / 260 + red.x) + 1) / 2;
+                ctx.fillStyle = `rgba(190, 240, 160, ${(0.35 + 0.4 * tw).toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(x - 18, y - 70, 2.2, 0, Math.PI * 2); ctx.arc(x + 20, y - 74, 1.8, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+    }
+
+    function dibujarTulaRescate(ahora) {
+        if (!tulaRescate) return;
+        const t = tulaRescate;
+        const x = Math.round(t.x), y = Math.round(t.y);
+        const libre = t.estado === 'libre';
+        ctx.save();
+        // punto marcado por estrellitas (cuando aún está atrapada)
+        if (!libre) {
+            for (let k = 0; k < 3; k++) {
+                const sx = t.puntoX + (k - 1) * 15, sy = y - 52 + Math.sin(ahora / 240 + k * 1.4) * 3;
+                const al = 0.55 + 0.4 * Math.abs(Math.sin(ahora / 300 + k));
+                ctx.fillStyle = `rgba(255, 232, 130, ${al.toFixed(3)})`;
+                ctx.beginPath();
+                for (let j = 0; j < 10; j++) { const r = j % 2 === 0 ? 6 : 2.6, a = -Math.PI / 2 + j * Math.PI / 5; ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+                ctx.closePath(); ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(255, 232, 130, 0.22)';
+            ctx.beginPath(); ctx.ellipse(t.puntoX, y - 2, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        // sombra
+        ctx.fillStyle = 'rgba(30, 18, 24, 0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
+        // Tula (tortuga café tranquila)
+        const salto = libre ? Math.abs(Math.sin(ahora / 170)) * 9 : 0;
+        const balanceo = libre ? Math.sin(ahora / 90) * 0.05 : 0;
+        ctx.save(); ctx.translate(x, y - salto); ctx.rotate(balanceo);
+        // patas
+        ctx.fillStyle = '#6d5a3c';
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 22, -5, 10, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 14, -3, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+        // cabeza
+        ctx.fillStyle = '#8f9a5c'; ctx.beginPath(); ctx.ellipse(-30, -24, 15, 13, -0.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a9b574'; ctx.beginPath(); ctx.ellipse(-34, -28, 8, 6, -0.2, 0, Math.PI * 2); ctx.fill();
+        if (libre) {
+            ctx.fillStyle = '#f8f6ea'; ctx.beginPath(); ctx.arc(-35, -26, 4.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#2c2a1e'; ctx.beginPath(); ctx.arc(-35, -26, 2.1, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#31402e'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-28, -20, 4, 0.2, Math.PI - 0.2); ctx.stroke();
+        } else {
+            ctx.strokeStyle = '#31402e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-35, -27, 4.4, 0.2, Math.PI - 0.2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(-28, -20, 3.4, 0.2, Math.PI - 0.2); ctx.stroke();
+        }
+        // caparazón (con hexágonos)
+        ctx.fillStyle = '#7a5c3a'; ctx.beginPath(); ctx.ellipse(0, -27, 32, 23, 0, Math.PI, Math.PI * 2); ctx.lineTo(32, -22); ctx.ellipse(0, -22, 32, 8, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#956f45'; ctx.beginPath(); ctx.ellipse(-4, -32, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 2;
+        for (const [hx, hy, hr] of [[-12, -34, 7], [4, -38, 8], [16, -30, 6], [-2, -26, 6], [12, -20, 5]]) {
+            ctx.beginPath();
+            for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3; ctx.lineTo(hx + Math.cos(a) * hr, hy + Math.sin(a) * hr * 0.8); }
+            ctx.closePath(); ctx.stroke();
+        }
+        ctx.fillStyle = '#8a6a42'; ctx.beginPath(); ctx.ellipse(0, -6, 32, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // red grande: cuerdas y cúpula con 3 nudos (uno por rebote que falta)
+        if (!libre) {
+            const restantes = Math.max(0, t.cuerdas - t.rebotes);
+            ctx.fillStyle = '#4a3424';
+            ctx.fillRect(x - 58, y - 64, 6, 64); ctx.fillRect(x + 52, y - 64, 6, 64);
+            ctx.save();
+            ctx.strokeStyle = '#4a3424'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(x - 56, y - 58); ctx.quadraticCurveTo(x, y - 118, x + 56, y - 58); ctx.stroke();
+            ctx.strokeStyle = 'rgba(244, 236, 214, 0.85)'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(x - 52, y - 58); ctx.quadraticCurveTo(x, y - 110, x + 52, y - 58); ctx.stroke();
+            for (let k = -3; k <= 3; k++) {
+                ctx.beginPath(); ctx.moveTo(x + k * 2, y - 98 + Math.abs(k) * 5); ctx.quadraticCurveTo(x + k * 16, y - 78, x + k * 18, y - 44 + Math.abs(k) * 4); ctx.stroke();
+            }
+            for (const yy of [y - 82, y - 66, y - 50]) {
+                ctx.beginPath(); ctx.moveTo(x - 54 + (y - 58 - yy) * 0.5, yy); ctx.quadraticCurveTo(x, yy + 8, x + 54 - (y - 58 - yy) * 0.5, yy); ctx.stroke();
+            }
+            ctx.restore();
+            // nudos/cuerdas que quedan por cortar
+            for (let k = 0; k < restantes; k++) {
+                const nx = x - 34 + k * 34, ny = y - 72 + (k % 2) * 4;
+                ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3.4;
+                ctx.beginPath(); ctx.moveTo(nx - 6, ny); ctx.lineTo(nx + 6, ny + 6); ctx.moveTo(nx + 6, ny); ctx.lineTo(nx - 6, ny + 6); ctx.stroke();
+            }
+        } else {
+            // red abierta: estacas con cuerdas rotas y jirones caídos
+            ctx.fillStyle = '#4a3424'; ctx.fillRect(x - 58, y - 34, 6, 34); ctx.fillRect(x + 52, y - 34, 6, 34);
+            ctx.strokeStyle = 'rgba(214, 202, 176, 0.7)'; ctx.lineWidth = 1.8;
+            if (t.t < 1.2) {
+                const k = Math.min(1, t.t / 1.2);
+                ctx.save(); ctx.globalAlpha = 1 - k * 0.5;
+                ctx.beginPath(); ctx.moveTo(x - 55, y - 34); ctx.quadraticCurveTo(x - 70 - k * 20, y - 60, x - 56, y - 70 - k * 10); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x + 49, y - 34); ctx.quadraticCurveTo(x + 66 + k * 20, y - 56, x + 50, y - 68 - k * 10); ctx.stroke();
+                ctx.restore();
+            }
+            if (t.t < 1.6) {
+                for (let k = 0; k < 4; k++) {
+                    const a = k * 1.6 + t.t * 3, r = 26 + t.t * 18;
+                    ctx.fillStyle = `rgba(255, 230, 120, ${(Math.max(0, 1 - t.t / 1.6)).toFixed(3)})`;
+                    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y - 44 + Math.sin(a) * r * 0.6, 3, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+        }
+        ctx.restore();
+    }
+
     function dibujarTablas(ahora) {
         for (const t of tablas) {
             if (t.estado === 'fuera') continue;
@@ -2525,6 +2890,59 @@
                 }
             }
             Sonido.ambiente(1);
+        } else if (tema === 'amanecer') {
+            // El Camino a la Fortaleza: amanecer dorado con la fortaleza de madera al fondo que crece tramo a tramo.
+            const ahoraBg = performance.now();
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, '#2c3a6e'); g.addColorStop(0.38, '#b0567a'); g.addColorStop(0.68, '#f29a58'); g.addColorStop(1, '#ffd684');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            const avance = Math.max(0, Math.min(1, p.x / META.x));
+            // sol saliendo
+            const solY = 330 - 40 * avance;
+            ctx.fillStyle = 'rgba(255, 232, 160, 0.28)'; ctx.beginPath(); ctx.arc(650, solY, 110, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 232, 160, 0.35)'; ctx.beginPath(); ctx.arc(650, solY, 72, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(650, solY, 48, 0, Math.PI * 2); ctx.fill();
+            // rayos suaves
+            ctx.save(); ctx.translate(650, solY);
+            ctx.strokeStyle = 'rgba(255, 236, 170, 0.22)'; ctx.lineWidth = 5;
+            for (let k = 0; k < 9; k++) {
+                const a = Math.PI + (k - 4) * 0.24 + Math.sin(ahoraBg / 2600) * 0.03;
+                ctx.beginPath(); ctx.moveTo(Math.cos(a) * 60, Math.sin(a) * 60); ctx.lineTo(Math.cos(a) * (190 + (k % 2) * 40), Math.sin(a) * (190 + (k % 2) * 40)); ctx.stroke();
+            }
+            ctx.restore();
+            // nubes cálidas
+            for (const [nx, ny, ns, par] of [[120, 84, 1.0, 1], [430, 62, 0.8, 1.3], [640, 120, 0.55, 0.9], [300, 132, 0.5, 1.7]]) {
+                const nxp = ((nx - cam.x * 0.05 * par) % (W + 180) + (W + 180)) % (W + 180) - 90;
+                ctx.fillStyle = 'rgba(255, 226, 206, 0.62)';
+                ctx.beginPath();
+                ctx.ellipse(nxp, ny, 36 * ns, 12 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp - 22 * ns, ny + 4 * ns, 20 * ns, 9 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp + 22 * ns, ny + 3 * ns, 22 * ns, 10 * ns, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // montañas lejanas
+            capa(0.14, [[220, 420, 380, 190, '#8a6a92'], [620, 430, 330, 150, '#7a5a86']]);
+            // fortaleza de madera al fondo: crece con el avance
+            if (avance > 0.08) {
+                const fs = 0.26 + 0.85 * Math.min(1, (avance - 0.08) / 0.82);
+                dibujarFortalezaFondo(ctx, 660, 336, fs, ahoraBg);
+            }
+            capa(0.34, [[80, 440, 300, 130, '#5c4a70'], [520, 450, 360, 120, '#544468'], [300, 460, 420, 100, '#463a5c']]);
+            // árboles cercanos en silueta cálida
+            const arbolAmanecer = (x, y, s) => {
+                ctx.fillStyle = '#3d2c44'; ctx.fillRect(x - 2.5 * s, y - 12 * s, 5 * s, 14 * s);
+                ctx.fillStyle = '#4c3a52'; ctx.beginPath(); ctx.arc(x, y - 18 * s, 11 * s, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#5c4a60'; ctx.beginPath(); ctx.arc(x - 7 * s, y - 12 * s, 7 * s, 0, Math.PI * 2); ctx.arc(x + 7 * s, y - 12 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
+            };
+            const offA = -((cam.x * 0.35) % W);
+            for (const sft of [offA, offA + W]) for (const [ax, ay, as] of [[36, 362, 1], [96, 356, 0.8], [170, 364, 0.9], [500, 356, 0.85], [570, 360, 0.75], [742, 356, 0.95], [786, 364, 0.8]]) arbolAmanecer(ax + sft, ay, as);
+            // pájaros lejanos
+            ctx.strokeStyle = 'rgba(60, 38, 60, 0.5)'; ctx.lineWidth = 2;
+            for (let k = 0; k < 5; k++) {
+                const bx = ((k * 171 + ahoraBg / 90) % (W + 80)) - 40, by = 96 + (k % 3) * 22 + Math.sin(ahoraBg / 700 + k) * 6;
+                ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.quadraticCurveTo(bx - 3, by - 5, bx, by); ctx.quadraticCurveTo(bx + 3, by - 5, bx + 7, by); ctx.stroke();
+            }
+            Sonido.ambiente(0);
         } else {
             const g = ctx.createLinearGradient(0, 0, 0, H);
             g.addColorStop(0, '#7cc4ef'); g.addColorStop(0.65, '#bfe3f4'); g.addColorStop(1, '#eaf6e9');
@@ -2689,7 +3107,7 @@
         if (lago) dibujarLagoAcido(ahora);
         if (corrientes.length) dibujarCorrientes(ahora);
         // peñasco decorativo de la cascada secreta
-        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && nivel.tema !== 'colinas') ? nivel.estrellasGrandes[0][0] : null;
+        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
         if (cascadaX !== null) dibujarCascada(ctx, cascadaX, ahora, false);
         // puerta del castillo al final del nivel del castillo
         if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
@@ -2699,6 +3117,7 @@
         if (nivel.bocaAcido) dibujarBocaAcido(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         if (nivel.bocaCompuerta) dibujarCompuertaAcido(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         if (nivel.bocaGuardian) dibujarIslaGuardian(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
+        if (nivel.bocaFortaleza) dibujarPuertaFortaleza(ctx, META.x, META.y + 13, ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
@@ -2798,6 +3217,8 @@
         if (hongos.length) dibujarHongos(ahora);
         if (lianas.length) dibujarLianasMundo(ahora);
         if (jaula) dibujarJaulaBrisa(ahora);
+        if (redes.length) dibujarRedesMundo(ahora);
+        if (tulaRescate) dibujarTulaRescate(ahora);
         if (valvulas.length) dibujarValvulas(ahora);
         if (lago && nivel.ruperto) dibujarRuperto(ahora);
         // enemigos: frame según su estado
@@ -2943,7 +3364,7 @@
         }
         // meta: estrella dorada al final del mapa (con resplandor en la puerta del castillo)
         const bob = Math.sin(performance.now() / 260) * 3;
-        if (nivel.castillo || nivel.bocaTorre || nivel.bocaAcido || nivel.bocaCompuerta || nivel.bocaGuardian) {
+        if (nivel.castillo || nivel.bocaTorre || nivel.bocaAcido || nivel.bocaCompuerta || nivel.bocaGuardian || nivel.bocaFortaleza) {
             const rg = ctx.createRadialGradient(META.x, META.y, 2, META.x, META.y, 48);
             if (nivel.bocaAcido || nivel.bocaCompuerta || nivel.bocaGuardian) { rg.addColorStop(0, 'rgba(200, 140, 255, 0.62)'); rg.addColorStop(1, 'rgba(200, 140, 255, 0)'); }
             else { rg.addColorStop(0, 'rgba(255,224,102,0.55)'); rg.addColorStop(1, 'rgba(255,224,102,0)'); }
@@ -2982,6 +3403,9 @@
             }
             if (nivel.rescate && brisaRescatada) {
                 lineas.push('¡Brisa rescatada! Su planeo te acompañará en la Cueva de la Marea Ácida.');
+            }
+            if (nivel.tula && tulaRescatada) {
+                lineas.push('¡Tula rescatada! Su caparazón rebotará los dardos en la fortaleza.');
             }
             if (esUltimo) {
                 lineas.push('Has vencido a Rey Lancero, Madre Lanzarrocas, Saltarín Mayor y Guardián del Ácido.');
