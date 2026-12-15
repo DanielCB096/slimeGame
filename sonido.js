@@ -562,6 +562,58 @@
             ruido({ dur: 0.4, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.36, ataque: 0.05 });
         }
 
+        // --- Mundo 2 · La Cueva de la Marea Ácida: marea, plataformas que se hunden y planeo de Brisa ---
+        function mareaSube() {
+            // gorgoteo que sube de tono mientras el ácido crece
+            osc({ f0: 110, f1: 190, dur: 1.1, tipo: 'sine', vol: 0.09, ataque: 0.25, curva: 'lin' });
+            osc({ f0: 220, f1: 360, dur: 1.0, tipo: 'triangle', vol: 0.04, cuando: 0.1, ataque: 0.25, curva: 'lin' });
+            ruido({ dur: 1.1, vol: 0.055, tipo: 'bandpass', f0: 380, f1: 900, q: 1.6, ataque: 0.3 });
+            for (let i = 0; i < 3; i++) {
+                osc({ f0: 420 + i * 110, f1: 620 + i * 90, dur: 0.12, tipo: 'sine', vol: 0.035, cuando: 0.35 + i * 0.25, ataque: 0.02 });
+            }
+        }
+
+        function mareaBaja() {
+            // el ácido se retira: gorgoteo descendente + chapoteo
+            osc({ f0: 180, f1: 95, dur: 1.1, tipo: 'sine', vol: 0.085, ataque: 0.1, curva: 'lin' });
+            osc({ f0: 340, f1: 180, dur: 0.9, tipo: 'triangle', vol: 0.036, cuando: 0.08, ataque: 0.15, curva: 'lin' });
+            ruido({ dur: 1.0, vol: 0.055, tipo: 'bandpass', f0: 820, f1: 340, q: 1.5, ataque: 0.08 });
+            for (let i = 0; i < 3; i++) {
+                ruido({ dur: 0.09, vol: 0.035, tipo: 'highpass', f0: 2200, cuando: 0.2 + i * 0.22, ataque: 0.01 });
+            }
+        }
+
+        function plataformaAviso() {
+            // crujido de la roca flotante al notar el peso
+            ruido({ dur: 0.12, vol: 0.07, tipo: 'bandpass', f0: 480, f1: 900, q: 2.6, ataque: 0.004 });
+            osc({ f0: 150, f1: 110, dur: 0.1, tipo: 'triangle', vol: 0.06, ataque: 0.004 });
+            osc({ f0: 300, f1: 240, dur: 0.08, tipo: 'sine', vol: 0.03, cuando: 0.05, ataque: 0.004 });
+        }
+
+        function plataformaHunde() {
+            // glugluteo y caída al ácido
+            osc({ f0: 260, f1: 70, dur: 0.34, tipo: 'sine', vol: 0.14, ataque: 0.004 });
+            osc({ f0: 130, f1: 60, dur: 0.3, tipo: 'triangle', vol: 0.07, cuando: 0.03, ataque: 0.008 });
+            ruido({ dur: 0.32, vol: 0.11, tipo: 'lowpass', f0: 900, f1: 220, q: 1 });
+            for (let i = 0; i < 3; i++) {
+                ruido({ dur: 0.08, vol: 0.05 - i * 0.01, tipo: 'bandpass', f0: 500 + i * 180, f1: 1100, q: 2.2, cuando: 0.16 + i * 0.07 });
+            }
+        }
+
+        function plataformaReaparece() {
+            // burbujeo que emerge
+            osc({ f0: 140, f1: 260, dur: 0.2, tipo: 'sine', vol: 0.08, ataque: 0.02 });
+            osc({ f0: 380, f1: 560, dur: 0.14, tipo: 'triangle', vol: 0.04, cuando: 0.06, ataque: 0.01 });
+            ruido({ dur: 0.14, vol: 0.045, tipo: 'bandpass', f0: 600, f1: 1300, q: 1.8, cuando: 0.03, ataque: 0.02 });
+        }
+
+        function brisaPlaneo() {
+            // aleteo suave y corriente de aire al planear
+            ruido({ dur: 0.28, vol: 0.045, tipo: 'bandpass', f0: 700, f1: 1200, q: 1.2, ataque: 0.06 });
+            osc({ f0: 420, f1: 520, dur: 0.2, tipo: 'sine', vol: 0.035, ataque: 0.04, curva: 'lin' });
+            ruido({ dur: 0.1, vol: 0.035, tipo: 'highpass', f0: 1800, cuando: 0.16, ataque: 0.02 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -804,6 +856,7 @@
             lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
             mayorSalta, mayorCae, mayorAterriza, mayorBonk, mayorPinchado, mayorAturdido, mayorDerrota,
             hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
+            mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -849,6 +902,7 @@
         'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
         'mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota',
         'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
+        'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

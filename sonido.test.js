@@ -12,6 +12,7 @@ const MADRE = ['madreApunta', 'madreLanza', 'rocaCae', 'rocaRueda', 'pilarGolpe'
 const PUENTE = ['tablaCruje', 'tablaCae'];
 const MAYOR = ['mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota'];
 const BOSQUE = ['hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate'];
+const MAREA = ['mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };
@@ -157,6 +158,20 @@ test('Mundo 2: el API expone los sonidos del Bosque Sombrío (hongos, lianas y B
     const o0 = ctx.stats.osc;
     Sonido.brisaRescate();
     assert.ok(ctx.stats.osc - o0 >= 14, 'brisaRescate incluye chirridos y notas de victoria: ' + (ctx.stats.osc - o0));
+});
+
+test('Mundo 2: el API expone los sonidos de La Cueva de la Marea Ácida (marea, plataformas y planeo)', () => {
+    const { Sonido, ctx } = cargarSonido();
+    for (const n of MAREA) {
+        assert.equal(typeof Sonido[n], 'function', 'falta ' + n);
+        assert.doesNotThrow(() => Sonido[n]());
+    }
+    Sonido.iniciar(ctx);
+    for (const n of MAREA) {
+        const o0 = ctx.stats.osc, r0 = ctx.stats.ruido;
+        Sonido[n]();
+        assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
+    }
 });
 
 test('T1-08: alternarSilencio sigue funcionando con el motor nuevo', () => {

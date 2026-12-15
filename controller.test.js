@@ -93,3 +93,37 @@ test('el dash quita el aplastado', () => {
     step(p, { ...idle, down: true, dash: true, right: true }, solid);
     assert.equal(p.squashed, false);
 });
+
+test('Brisa (murciélaga): al mantener salto en el aire planea a 55 px/s y cruza más distancia', () => {
+    // mismo salto con slime y con Brisa: mantener salto tras el vértice
+    const correrYCaer = (personaje, mantener) => {
+        const p = createPlayer(0, 100, personaje);
+        run(p, { ...idle, right: true }, 20);
+        const x0 = p.x;
+        for (let i = 0; i < 90; i++) step(p, { right: true, jump: mantener }, () => false);
+        return p;
+    };
+    const brisa = correrYCaer('brisa', true);
+    const slime = correrYCaer('slime', true);
+    assert.equal(brisa.personaje, 'brisa');
+    assert.equal(slime.personaje, 'slime');
+    // Brisa cae despacio: tras 3 s sigue mucho más alta que el slime (que ya habría caído 170 px/s)
+    assert.ok(brisa.y < slime.y - 150, `Brisa y=${brisa.y.toFixed(0)} vs slime y=${slime.y.toFixed(0)}`);
+    // su velocidad de caída planeando es GLIDE_FALL
+    const q = createPlayer(0, 40, 'brisa'); q.onGround = false; q.coyote = 0; q.vy = 120; q.prevJump = true;
+    step(q, { jump: true }, () => false);
+    assert.ok(Math.abs(q.vy - C.GLIDE_FALL) < 1e-6, 'planea a 55 px/s: ' + q.vy);
+    for (let i = 0; i < 20; i++) step(q, { jump: true }, () => false);
+    assert.equal(Math.round(q.vy), C.GLIDE_FALL);
+    // si suelta el salto, cae normal (hasta MAX_FALL)
+    for (let i = 0; i < 20; i++) step(q, { jump: false }, () => false);
+    assert.ok(q.vy > 150, 'sin mantener salto cae rápido: ' + q.vy);
+    // el slime no planea: con salto mantenido tras el vértice cae a MAX_FALL
+    const s = createPlayer(0, 40, 'slime'); s.onGround = false; s.coyote = 0; s.vy = 120; s.prevJump = true;
+    for (let i = 0; i < 20; i++) step(s, { jump: true }, () => false);
+    assert.ok(Math.abs(s.vy - C.MAX_FALL) < 1e-6, 'el slime cae a 170: ' + s.vy);
+    // Brisa también puede aplastarse (para válvulas) y tiene el mismo dash y salto
+    const v = run(createPlayer(0, 100, 'brisa'), { ...idle, down: true, right: true }, 30);
+    assert.equal(v.squashed, true);
+    assert.equal(Math.round(v.vx), C.SQUASH_RUN);
+});

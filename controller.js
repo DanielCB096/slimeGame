@@ -9,12 +9,13 @@ const C = Object.freeze({
     COYOTE: 0.25, BUFFER: 0.15,
     DASH_SPEED: 240, DASH_TIME: 0.15, DASH_END_SPEED: 150, MAX_DASHES: 1,
     WALL_SLIDE: 40, WALL_JUMP_X: 140, WALL_JUMP_Y: 215,
-    HIT_H: 38, SQUASH_H: 16          // alto del slime de pie y aplastado (esquiva dardos)
+    HIT_H: 38, SQUASH_H: 16,         // alto del slime de pie y aplastado (esquiva dardos)
+    GLIDE_FALL: 55, GLIDE_DECEL: 3000 // Brisa: velocidad de caída al planear (manteniendo salto en el aire)
 });
 
-function createPlayer(x, y) {
+function createPlayer(x, y, personaje = 'slime') {
     return {
-        x, y, vx: 0, vy: 0, onGround: true, facing: 1, squashed: false,
+        x, y, vx: 0, vy: 0, onGround: true, facing: 1, squashed: false, personaje,
         coyote: 0, buffer: 0, dashes: C.MAX_DASHES, dashTime: 0, dashX: 0, dashY: 0,
         prevJump: false, prevDash: false
     };
@@ -72,6 +73,10 @@ function step(p, input, solidAt) {
             p.buffer = 0; p.coyote = 0;
         } else if (p.buffer > 0 && p.coyote > 0) {
             p.vy = -C.JUMP_SPEED; p.buffer = 0; p.coyote = 0; p.onGround = false;
+        }
+        // Brisa (la murciélaga): si mantiene salto mientras cae, planea a 55 px/s en vez de caer a 170
+        if (p.personaje === 'brisa' && !p.onGround && jumpHeld && p.vy > C.GLIDE_FALL) {
+            p.vy = Math.max(C.GLIDE_FALL, p.vy - C.GLIDE_DECEL * dt);
         }
     }
 
