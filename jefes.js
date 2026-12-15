@@ -39,19 +39,25 @@ const ARENA_LANCERO = Object.freeze({
     salida: { x: 400, y: 40 }
 });
 
-// Ajustes del Rey Lancero (T1-03/T1-04/T1-05/T1-12).
+// Ajustes del Rey Lancero (T1-03/T1-04/T1-05 y pulido T1-12).
+// T1-12: durante el aviso se coloca a AVISO_DIST del jugador (paso atrás si está
+// demasiado cerca) para que el salto justo al empezar la embestida siempre funcione;
+// la carga sube a 280 px/s (308 en fase 2) y la vuelta al centro a 130 px/s.
 const CFG_LANCERO = Object.freeze({
     PATRULLA_VEL: 30,
     DISPARO_DIST: 520,
     AVISO: 0.6,
+    AVISO_DIST: 125,         // distancia centro-a-centro al terminar el aviso
+    AVISO_VEL: 260,          // velocidad a la que se coloca durante el aviso
+    AVISO_MIN: 80,           // límites de la arena para colocarse (x)
     FINTA: 0.45,
     FINTA_PROB: 0.35,
-    EMBESTIDA_VEL: 240,
+    EMBESTIDA_VEL: 280,
     EMBESTIDA_FASE2: 1.10,   // +10 % desde la fase 2
     ESTRELLADO: 1.2,         // aturdido con estrellas sobre la corona
     REBOTE: 30, REBOTE_T: 0.25,
     ENOJO: 0.8,              // rugido de transición a la fase 2
-    VUELVE_VEL: 55,
+    VUELVE_VEL: 130,
     VIDA: 5,
     FASE2_GOLPES: 3,         // al perder 3 de 5 puntos pasa a la fase 2
     HIT_W: 44, HIT_H: 42,    // hitbox de contacto anclada a los pies
@@ -69,7 +75,7 @@ function crearJefe(tipo, arena) {
         fase: 1, vida: 3, vidaMax: 3, golpes: 0, activo: true, victoria: false, t: 0,
         aviso: 0, cooldown: 0, estado: 'patrulla', estadoT: 0,
         fintaSeguida: false, enojoHecho: false, velEmbestida: CFG_LANCERO.EMBESTIDA_VEL,
-        paso: 0, xChoque: 400, eventos: []
+        objetivoX: 400, paso: 0, xChoque: 400, eventos: []
     };
     if (tipo === 'lancero') {
         j.vida = CFG_LANCERO.VIDA;
@@ -77,6 +83,7 @@ function crearJefe(tipo, arena) {
         j.x = (a.patrulla && a.patrulla.centro) || 400;
         j.y = a.suelo.y;
         j.dir = -1;
+        j.objetivoX = j.x;
     }
     return j;
 }
@@ -112,12 +119,19 @@ function actualizarLancero(j, player, dt, op) {
         j.x = clamp(j.x + j.vx * dt, pat.min, pat.max);
         if (enSuelo && j.cooldown <= 0 && Math.abs(px - j.x) <= CFG.DISPARO_DIST) {
             j.vx = 0;
+            // T1-12: se coloca a AVISO_DIST del jugador (con paso atrás si está muy cerca)
+            const topeDer = ((A && A.ancho) || 800) - CFG.AVISO_MIN;
+            j.objetivoX = clamp(px - j.dir * CFG.AVISO_DIST, CFG.AVISO_MIN, topeDer);
             entrar(j, 'aviso', 'aviso');
         }
         break;
     }
     case 'aviso': {
-        j.vx = 0;
+        // se acerca/retrocede rascando el suelo hasta la distancia de carga justa
+        const dxo = j.objetivoX - j.x;
+        const paso = CFG.AVISO_VEL * dt;
+        if (Math.abs(dxo) <= paso) { j.x = j.objetivoX; j.vx = 0; }
+        else { j.vx = (dxo < 0 ? -1 : 1) * CFG.AVISO_VEL; j.x += j.vx * dt; }
         if (cerca(j.estadoT, CFG.AVISO)) {
             const puedeFinta = j.fase >= 2 && !j.fintaSeguida;
             if (puedeFinta && rng() < CFG.FINTA_PROB) {

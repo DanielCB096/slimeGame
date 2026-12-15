@@ -96,7 +96,7 @@
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
         mensaje = ''; msgT = 0;
-        if (tipo === 'lancero') ponerMensaje('Salta su embestida para que se estrelle contra los pinchos.', 4.5);
+        if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
     }
     function repetirArena() {
@@ -152,7 +152,7 @@
             switch (e.tipo) {
             case 'aviso':
                 if (Sonido.reyAviso) Sonido.reyAviso();
-                if (intentos === 1 && tiempo < 9) ponerMensaje('¡Aviso! Cuando embista, salta por encima.', 1.5);
+                if (intentos === 1 && tiempo < 9) ponerMensaje('¡Aviso! Espera a que se acerque y salta por encima.', 1.6);
                 break;
             case 'embestida':
                 if (Sonido.reyCarga) Sonido.reyCarga();
@@ -172,6 +172,7 @@
             case 'finta':
                 if (Sonido.reyFinta) Sonido.reyFinta();
                 Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 2, escala: 0.7 });
+                Particulas.polvo(fx, jefe.x + jefe.dir * 20, jefe.y - 100, { n: 2, vy: -26, vx: jefe.dir * 18, escala: 0.7 });
                 ponerMensaje('¡Finta! Era un amago: no saltes.', 1.7);
                 break;
             case 'estrellada':
@@ -568,6 +569,24 @@
         }
     }
 
+    // T1-12: bocadillo "¡JA!" para que la finta se entienda a la primera
+    function dibujarFinta() {
+        if (jefe.tipo !== 'lancero' || jefe.estado !== 'finta') return;
+        const bob = Math.abs(Math.sin(jefe.estadoT * 18)) * 5;
+        const x = jefe.x + jefe.dir * 16;
+        const y = jefe.y - 128 - bob;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(jefe.dir * 0.1);
+        ctx.font = 'italic bold 22px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 5; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#3a1220'; ctx.strokeText('¡JA!', 0, 0);
+        ctx.fillStyle = '#ffe066'; ctx.fillText('¡JA!', 0, 0);
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
     function draw() {
         ctx.clearRect(0, 0, W, H);
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -585,6 +604,7 @@
         }
         dibujarJugador();
         dibujarParticulas();
+        dibujarFinta();
         ctx.restore();
         if (flash > 0) {
             ctx.fillStyle = `rgba(255, 244, 214, ${(flash * 0.28).toFixed(3)})`;

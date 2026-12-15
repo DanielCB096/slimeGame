@@ -149,7 +149,7 @@ test('aviso dura 0.6 s: a 0.58 s sigue avisando y al llegar a 0.6 s embiste', ()
     assert.ok(ev.some((e) => e.tipo === 'embestida' && e.dir === 1));
 });
 
-test('embestida: corre a 240 px/s, choca con la pared de pinchos, suma un golpe y rebota 30 px', () => {
+test('embestida: corre a la velocidad configurada, choca con la pared de pinchos, suma un golpe y rebota 30 px', () => {
     const j = crearJefe('lancero', ARENA_LANCERO);
     const pj = jugador(700);
     actualizarJefe(j, pj, DT, null, RNG_SIN_FINTA);
@@ -158,7 +158,7 @@ test('embestida: corre a 240 px/s, choca con la pared de pinchos, suma un golpe 
     assert.equal(j.dir, 1);
     const x0 = j.x;
     const evEmb = avanzarEventos(j, pj, 10 * DT, RNG_SIN_FINTA);
-    assert.ok(Math.abs((j.x - x0) - 240 * 10 * DT) < 0.01, 'velocidad de embestida');
+    assert.ok(Math.abs((j.x - x0) - CFG_LANCERO.EMBESTIDA_VEL * 10 * DT) < 0.01, 'velocidad de embestida');
     assert.ok(evEmb.some((e) => e.tipo === 'paso'), 'pasos pesados cada 0.15 s');
     let pasos = 0;
     while (j.estado === 'embestida' && pasos < 300) { actualizarJefe(j, pj, DT, null, RNG_SIN_FINTA); pasos++; }
@@ -179,7 +179,7 @@ test('embestida: corre a 240 px/s, choca con la pared de pinchos, suma un golpe 
     const xv = j.x;
     avanzar(j, pj, 0.5, RNG_SIN_FINTA);
     assert.ok(j.x < xv, 'camina hacia el centro');
-    assert.ok(Math.abs((xv - j.x) - 55 * 0.5) < 2.0, 'a 55 px/s aprox.');
+    assert.ok(Math.abs((xv - j.x) - CFG_LANCERO.VUELVE_VEL * 0.5) < 2.0, 'a la velocidad de vuelta configurada');
     let vueltas = 0;
     while (j.estado === 'vuelve' && vueltas < 2000) { actualizarJefe(j, pj, DT, null, RNG_SIN_FINTA); vueltas++; }
     assert.equal(j.estado, 'patrulla');
@@ -248,13 +248,13 @@ test('fase 2: la embestida es un 10 % más rápida que en fase 1', () => {
     actualizarJefe(j1, pj, DT, null, RNG_SIN_FINTA);
     avanzar(j1, pj, CFG_LANCERO.AVISO, RNG_SIN_FINTA);
     assert.equal(j1.estado, 'embestida');
-    assert.ok(Math.abs(j1.velEmbestida - 240) < 1e-9);
+    assert.ok(Math.abs(j1.velEmbestida - CFG_LANCERO.EMBESTIDA_VEL) < 1e-9);
     const j2 = crearJefe('lancero', ARENA_LANCERO);
     j2.fase = 2; j2.golpes = 3; j2.vida = 2; j2.enojoHecho = true;
     actualizarJefe(j2, pj, DT, null, RNG_SIN_FINTA);
     avanzar(j2, pj, CFG_LANCERO.AVISO, RNG_SIN_FINTA);
     assert.equal(j2.estado, 'embestida');
-    assert.ok(Math.abs(j2.velEmbestida - 240 * 1.10) < 1e-9);
+    assert.ok(Math.abs(j2.velEmbestida - CFG_LANCERO.EMBESTIDA_VEL * CFG_LANCERO.EMBESTIDA_FASE2) < 1e-9);
 });
 
 test('finta: dura 0.45 s, no mueve ni suma golpe, nunca sale en fase 1 ni dos seguidas', () => {
@@ -270,16 +270,16 @@ test('finta: dura 0.45 s, no mueve ni suma golpe, nunca sale en fase 1 ni dos se
     j.x = 400; j.estado = 'patrulla'; j.estadoT = 0; j.cooldown = 0;
     actualizarJefe(j, pj, DT, null, RNG_CON_FINTA);
     assert.equal(j.estado, 'aviso');
-    const xAviso = j.x;
     const ev = avanzarEventos(j, pj, CFG_LANCERO.AVISO, RNG_CON_FINTA);
     assert.ok(ev.some((e) => e.tipo === 'finta'));
     assert.equal(j.estado, 'finta');
     assert.equal(j.golpes, 3, 'la finta no suma golpes');
+    const xFinta = j.x;
     // durante la finta no se mueve
     for (let k = 0; k < 26; k++) {
         actualizarJefe(j, pj, DT, null, RNG_CON_FINTA);
         assert.equal(j.estado, 'finta');
-        assert.equal(j.x, xAviso);
+        assert.equal(j.x, xFinta);
     }
     actualizarJefe(j, pj, DT, null, RNG_CON_FINTA); // 27 cuadros = 0.45 s
     assert.equal(j.estado, 'patrulla');
@@ -350,6 +350,84 @@ test('T1-05: el hitbox (44x42 en los pies) daña en patrulla/aviso/embestida y n
     j.estado = 'patrulla';
     j.activo = false;
     assert.equal(tocaJefe(j, { x: 400, y: 380 }), false, 'inactivo no daña');
+});
+
+// ---------------------------------------------------------------------------
+// T1-12 - Pulido: colocación del aviso, salto justo al empezar la embestida y
+// que quedarse quieto no sirva para ganar.
+// ---------------------------------------------------------------------------
+test('T1-12: durante el aviso el rey se coloca a AVISO_DIST del jugador (avanza si está lejos y retrocede si está pegado)', () => {
+    // jugador cerca: el rey retrocede para coger carrerilla y queda a 125 px
+    const j = crearJefe('lancero', ARENA_LANCERO);
+    const pj = jugador(550);
+    actualizarJefe(j, pj, DT, null, RNG_SIN_FINTA); // entra en aviso desde x=400
+    assert.equal(j.estado, 'aviso');
+    assert.equal(j.dir, 1);
+    assert.equal(j.objetivoX, 550 - CFG_LANCERO.AVISO_DIST);
+    assert.ok(j.objetivoX < 550, 'retrocede respecto al jugador');
+    avanzar(j, pj, CFG_LANCERO.AVISO - DT, RNG_SIN_FINTA);
+    assert.equal(j.estado, 'aviso');
+    assert.ok(Math.abs(j.x - j.objetivoX) < 0.01, 'se coloca en el objetivo: ' + j.x);
+    assert.ok(Math.abs((pj.x - j.x) - CFG_LANCERO.AVISO_DIST) < 0.01, 'queda a 125 px del jugador');
+    // jugador pegado por la izquierda: da un paso atrás hacia la derecha
+    const j2 = crearJefe('lancero', ARENA_LANCERO);
+    j2.x = 400;
+    const pj2 = jugador(410);
+    actualizarJefe(j2, pj2, DT, null, RNG_SIN_FINTA);
+    assert.equal(j2.objetivoX, 410 - CFG_LANCERO.AVISO_DIST);
+    avanzar(j2, pj2, CFG_LANCERO.AVISO - DT, RNG_SIN_FINTA);
+    assert.ok(Math.abs(j2.x - j2.objetivoX) < 0.01);
+    // jugador a la izquierda: se coloca a su derecha para cargar hacia la izquierda
+    const j3 = crearJefe('lancero', ARENA_LANCERO);
+    const pj3 = jugador(300);
+    j3.x = 400;
+    actualizarJefe(j3, pj3, DT, null, RNG_SIN_FINTA);
+    assert.equal(j3.dir, -1);
+    assert.equal(j3.objetivoX, 300 + CFG_LANCERO.AVISO_DIST);
+    avanzar(j3, pj3, CFG_LANCERO.AVISO - DT, RNG_SIN_FINTA);
+    assert.ok(Math.abs(j3.x - j3.objetivoX) < 0.01);
+    assert.ok(Math.abs((j3.x - pj3.x) - CFG_LANCERO.AVISO_DIST) < 0.01);
+});
+
+test('T1-12: saltar justo al empezar la embestida libra el golpe y el rey se estrella; quedarse quieto recibe el daño', () => {
+    const DT2 = 1 / 30; // mismo paso que el controlador
+    const op = RNG_SIN_FINTA;
+    const pj = jugador(600);
+    const solido = solidAtArena(ARENA_LANCERO);
+
+    function prepararEmbestida() {
+        const j = crearJefe('lancero', ARENA_LANCERO);
+        actualizarJefe(j, pj, DT2, null, op); // aviso
+        for (let k = 0; k < 18; k++) actualizarJefe(j, pj, DT2, null, op); // 0.6 s
+        assert.equal(j.estado, 'embestida');
+        return j;
+    }
+    const jSaltando = prepararEmbestida();
+    assert.ok(Math.abs((pj.x - jSaltando.x) - CFG_LANCERO.AVISO_DIST) < 1.5, 'colocado a ~125 px: ' + (pj.x - jSaltando.x));
+
+    // A) el slime salta (mantiene el salto 12 cuadros = 0.4 s) en cuanto arranca la embestida
+    const pc = createPlayer(600, 390);
+    let contactos = 0;
+    for (let k = 0; k < 60; k++) {
+        step(pc, { jump: k < 12 }, solido);
+        actualizarJefe(jSaltando, pc, DT2, null, op);
+        if (tocaJefe(jSaltando, pc)) contactos++;
+    }
+    assert.equal(contactos, 0, 'saltando a tiempo no hay contacto');
+    assert.equal(jSaltando.golpes, 1, 'el rey se estrella y suma un golpe');
+    assert.equal(jSaltando.vida, 4);
+
+    // B) el slime se queda quieto: la embestida lo atropella
+    const jQuieto = prepararEmbestida();
+    const pq = createPlayer(600, 390);
+    let contactosQuieto = 0;
+    for (let k = 0; k < 30; k++) {
+        step(pq, {}, solido);
+        actualizarJefe(jQuieto, pq, DT2, null, op);
+        if (tocaJefe(jQuieto, pq)) contactosQuieto++;
+    }
+    assert.ok(contactosQuieto >= 1, 'quedarse quieto recibe el contacto de la embestida');
+    assert.equal(jQuieto.golpes, 1, 'el rey igualmente se estrella contra los pinchos');
 });
 
 test('T1-11: el salto del slime (65 px) supera el alto del hitbox (42 px) en el punto justo', () => {
