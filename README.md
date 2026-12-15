@@ -4,7 +4,7 @@ Juego de plataformas 2D en Canvas 2D con un slime de protagonista. El controlado
 
 ## Estado actual
 
-Jugable de principio a fin con **tres mapas** de scroll horizontal, cámara con parallax, checkpoints, récords locales y sonido procedural: **correr, saltar, dash, paredes, cinco enemigos con reacciones propias, trampas del techo, vidas y meta**.
+Jugable de principio a fin con **tres mapas** de scroll horizontal, cámara con parallax, checkpoints, récords locales y sonido procedural: **correr, saltar, dash, paredes, cinco enemigos con reacciones propias, trampas, vidas, estrellas coleccionables y meta**. El nivel 1 es un tutorial de 6 tramos con 30 estrellas, 2 banderitas, río, castillo que crece al fondo y puerta de meta.
 
 ## Jugar
 
@@ -26,17 +26,19 @@ Abre <http://127.0.0.1:8000/>.
 
 ## Mapas
 
-1. **Pradera** (2400 px): el nivel original; colinas con parallax y la cueva luminosa aparece como fondo del tramo final. Enemigos: lancero, casco con punta, lanzadardos (plataforma de 1540), lanzarrocas y saltarín.
-2. **Cueva luminosa** (2200 px): todo el nivel dentro de la cueva procedural repetida como pared lejana, bloques de piedra y ambiente de cascada/gotas. Dos lanceros, dos cascos con punta, un lanzadardos, un lanzarrocas y un saltarín.
+1. **Pradera** (4900 px, 6 tramos): rediseño tutorial con nubes, sol dorado, árboles y castillo al horizonte que crece con el avance. **30 estrellas** (5+5+4+11+5) que dibujan la ruta buena, **2 banderitas** de punto de control (x=1330 y x=3330), **2 lanceros** (tramo 3 y 5), **1 casco de punta** (plataforma del tramo 4), **río con puente de madera** (caer al agua = −1 vida y vuelves a la banderita), **2 hoyos de pinchos**, un hueco ancho opcional con 3 estrellas que solo se recogen con dash, una plataforma alta opcional con 3 estrellas y una **cascada secreta** con una estrella grande escondida. Letreros de madera enseñan a moverse, saltar, «¡cuidado!», «CASTILLO →», «¡no le caigas encima!» y «dash →». Al final, puerta del castillo con atrio; resultados con tiempo, intentos, estrellitas y vidas: con **20 o más estrellitas** se obtiene la **estrella grande del nivel** (desbloquea protagonistas).
+2. **Cueva luminosa** (2200 px): todo el nivel dentro de la cueva procedural repetida como pared lejana, bloques de piedra y ambiente de cascada/gotas. Dos lanceros, dos cascos con punta, un lanzadardos, un lanzarrocas y un saltarín, más trampas del techo y de suelo.
 3. **Ruinas del atardecer** (2600 px): cielo de atardecer con sol bajo y colinas violetas; la ruta más larga y con más enemigos (dos lanceros, dos cascos con punta, dos lanzadardos, dos lanzarrocas y un saltarín).
 
 ## Objetivo
 
-Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y a los 2 s se pasa automáticamente al siguiente (`Enter` lo salta al instante). Tras el tercer mapa se muestra «¡Juego completado!» y `Enter` vuelve al inicio. `R` repite el nivel actual desde el principio.
+Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y se pasa automáticamente al siguiente (`Enter` lo salta al instante; en el nivel 1 la pantalla de resultados dura 4.5 s para leer estrellitas y récord). Tras el tercer mapa se muestra «¡Juego completado!» y `Enter` vuelve al inicio. `R` repite el nivel actual desde el principio (en el nivel 1 también reinicia estrellas y banderitas).
 
-El HUD (en coordenadas de pantalla) muestra nivel y nombre del mapa, dashes, velocidad vertical, coyote, intentos, tiempo, corazones y una barra de progreso con la marca del último checkpoint. Al caer o quedarse sin vidas se reaparece en el último sitio pisado, con los enemigos reiniciados.
+En el nivel 1 las estrellas se recogen tocándolas con el centro del slime; las banderitas activan el punto de control y al caer en un hoyo o al río se pierde 1 vida y se reaparece en la última banderita. Si pierdes todas las vidas también vuelves a la banderita con 3 corazones. En los otros mapas se reaparece en el último sitio pisado.
 
-Para probar un mapa directo desde la consola del navegador: `__njNivel(1)`, `__njNivel(2)` o `__njNivel(3)`.
+El HUD (en coordenadas de pantalla) muestra nivel y nombre del mapa, contador `★ X/30` (y `✦` si se encontró el secreto) en el nivel 1, dashes, velocidad vertical, coyote, intentos, tiempo, corazones y una barra de progreso con la marca del último checkpoint. El slime hace una animación de festejo al ganar.
+
+Para probar un mapa directo desde la consola del navegador: `__njNivel(1)`, `__njNivel(2)` o `__njNivel(3)`. Estado del nivel 1: `__njEstado()`.
 
 ## Enemigos
 
@@ -56,7 +58,7 @@ Tienes 3 corazones. Al recibir daño: retroceso (salvo rocas), 1 s de invulnerab
 
 ### Del techo: estalactitas y piedras caedoras
 
-Cuelgan del borde superior del mapa: **estalactitas** de piedra (3 en Pradera, 5 en Cueva luminosa y 5 en Ruinas del atardecer) y **piedras caedoras**, bolas de piedra con púas y cara enojada sujetas por una cadena (2 por mapa). Comparten el mismo ciclo:
+Cuelgan del borde superior del mapa: **estalactitas** de piedra (5 en Cueva luminosa y 5 en Ruinas del atardecer) y **piedras caedoras**, bolas de piedra con púas y cara enojada sujetas por una cadena (2 en cada uno de esos mapas). El nivel 1 Pradera no usa trampas del techo: sus peligros son el río, los hoyos de pinchos y los enemigos. Comparten el mismo ciclo:
 
 1. **Aviso (0.45 s)**: tiembla, se agrieta o tensa la cadena con chispas, suelta piedritas y suena su propio aviso (crujido de piedra o cascabeleo de cadena); aparece una sombra en el punto de impacto.
 2. **Caída**: se suelta y acelera con líneas de velocidad y un silbo descendente.
@@ -67,17 +69,17 @@ Se esquivan siguiendo en movimiento: si cruzas la zona sin detenerte, caen detr�
 
 ### Pinchos del suelo
 
-Trampa de tablón de madera con tres pinchos dorados (3 por mapa). Ciclo repetido con fases desfasadas entre trampas: **recogidos 1.6 s** → **aviso 0.35 s** (asoman las puntas, saltan chispas y suena un clic) → **activos 1.1 s** (salen con un “shink” metálico; dañan de pie o al caer encima) → **recogiéndose 0.15 s**. Se saltan por encima; al golpear empujan hacia atrás y hacia arriba.
+Trampa de tablón de madera con tres pinchos dorados (3 en Cueva y 3 en Ruinas; Pradera no tiene). Ciclo repetido con fases desfasadas entre trampas: **recogidos 1.6 s** → **aviso 0.35 s** (asoman las puntas, saltan chispas y suena un clic) → **activos 1.1 s** (salen con un “shink” metálico; dañan de pie o al caer encima) → **recogiéndose 0.15 s**. Se saltan por encima; al golpear empujan hacia atrás y hacia arriba.
 
 ### Rodillo serrado
 
-Tronco con púas de metal que rueda de un lado a otro por su plataforma (2 por mapa: en Pradera sobre las plataformas de 510 y 720; en Cueva y Ruinas por el suelo). Gira con animación de 8 frames, da la vuelta en sus límites o antes de caerse del borde y suena un traqueteo cuando está cerca. Se salta por encima; al golpear empuja en la dirección en que rueda.
+Tronco con púas de metal que rueda de un lado a otro por su plataforma (2 en Cueva y 2 en Ruinas, por el suelo; Pradera no tiene). Gira con animación de 8 frames, da la vuelta en sus límites o antes de caerse del borde y suena un traqueteo cuando está cerca. Se salta por encima; al golpear empuja en la dirección en que rueda.
 
 ### Charco ácido
 
-Charco morado burbujeante (3 por mapa) con 4 frames de animación, vapor, burbujas que suben y un gorgoteo suave cuando estás cerca. Daña al pisarlo o al caer dentro con un siseo y empuje hacia arriba; se salta por encima.
+Charco morado burbujeante (3 en Cueva y 3 en Ruinas; Pradera no tiene) con 4 frames de animación, vapor, burbujas que suben y un gorgoteo suave cuando estás cerca. Daña al pisarlo o al caer dentro con un siseo y empuje hacia arriba; se salta por encima.
 
-Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicial.
+Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicial. En el nivel 1 Pradera los **hoyos de pinchos** (2) son fosos con pinchos en el fondo: caer en ellos o en el río cuesta 1 vida y devuelve a la última banderita.
 
 ## Archivos
 
@@ -86,7 +88,9 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 - `trampas.js` — lógica de las trampas del techo: estalactitas y piedras caedoras (aviso, caída, impacto, rotura y reaparición). `trampas.test.js` — 7 pruebas.
 - `peligros.js` — lógica de las trampas de suelo: pinchos con ciclo, rodillo serrado que patrulla y charco ácido con burbujas. `peligros.test.js` — 6 pruebas.
 - `camara.js` — cámara horizontal con clamp al mapa. `camara.test.js` — 1 prueba.
-- `escena.js` — motor de niveles: datos de los tres mapas (plataformas, enemigos, meta, tema), fondos por tema, progresión, récords, slime con squash & stretch, estela por estado, checkpoints, HUD y disparo de sonidos.
+- `escena.js` — motor de niveles: datos de los tres mapas (plataformas, enemigos, meta, tema), nivel 1 con estrellas, banderitas, letreros, río/puente, hoyos, castillo creciente, puerta de meta y resultados; fondos por tema (nubes, sol, árboles, castillo procedural), progresión, récords, slime con squash & stretch y festejo, estela por estado, HUD y disparo de sonidos.
+- `nivel1.test.js` — 4 pruebas de regresión del nivel 1: conteos, saltos obligatorios alcanzables, arcos de estrellas y estrellas solo con dash.
+- `generar_estrellas.py` → `estrella.png` (32×32, 6 frames de destellos) y `estrella_grande.png` (48×48, 4 frames). Vistas: `_preview_estrella.png`, `_preview_estrella_grande.png`.
 - `sonido.js` — sonidos procedurales con Web Audio API (sin archivos): voz propia para el slime, cada enemigo y el nivel (viento exterior que se cruza con la cascada y las gotas de la cueva, checkpoint y meta). El audio arranca con la primera tecla o clic; `M` silencia y recuerda la preferencia.
 - `index.html` — página con el canvas.
 - `generar_slime.py` → `slime.png` (10 paletas × 9 frames de 48×48: verde, azul, rosa, naranja, morado, rojo, amarillo, turquesa, blanco y negro; contorno grueso, ojos grandes con brillos, boca con lengua y destellos). El color elegido se guarda en `localStorage` (`slime-color`) y tiñe también la estela en el suelo. Vista: `_preview_slime.png`.
@@ -99,7 +103,7 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 ## Pruebas
 
 ```powershell
-node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js
+node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js nivel1.test.js
 ```
 
 ## Pendiente

@@ -406,6 +406,32 @@
             ruido({ dur: 0.45, vol: 0.03, tipo: 'highpass', f0: 5000, cuando: 0.36 });
         }
 
+        // --- Estrellas, banderas y caídas al agua/hueco ---
+        const ESCALA_ESTRELLA = [0, 2, 4, 5, 7, 9, 11, 12];
+        function estrellaRecoger(n = 0) {
+            const semitonos = ESCALA_ESTRELLA[Math.abs(Math.floor(n)) % ESCALA_ESTRELLA.length];
+            const f = 880 * Math.pow(2, semitonos / 12);
+            osc({ f0: f, f1: f * 1.5, dur: 0.10, tipo: 'triangle', vol: 0.10, ataque: 0.004 });
+            osc({ f0: f * 2, f1: f * 2, dur: 0.16, tipo: 'sine', vol: 0.045, cuando: 0.04, ataque: 0.005 });
+            ruido({ dur: 0.07, vol: 0.022, tipo: 'highpass', f0: 5000 });
+        }
+
+        function estrellaGrande() {
+            const notas = [659.25, 783.99, 987.77, 1318.5];
+            notas.forEach((f, i) => {
+                osc({ f0: f, f1: f, dur: 0.26, tipo: 'triangle', vol: 0.12, cuando: 0.08 + i * 0.085, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.16, tipo: 'sine', vol: 0.04, cuando: 0.08 + i * 0.085, ataque: 0.006 });
+            });
+            osc({ f0: 1568, f1: 1568, dur: 0.4, tipo: 'sine', vol: 0.05, cuando: 0.48, ataque: 0.01 });
+            ruido({ dur: 0.5, vol: 0.028, tipo: 'highpass', f0: 5200, cuando: 0.35 });
+        }
+
+        function caidaAgua() {
+            ruido({ dur: 0.35, vol: 0.13, tipo: 'bandpass', f0: 1600, f1: 350, q: 1.0, ataque: 0.01 });
+            osc({ f0: 240, f1: 70, dur: 0.3, tipo: 'sine', vol: 0.12, ataque: 0.005 });
+            ruido({ dur: 0.28, vol: 0.055, tipo: 'highpass', f0: 2200, f1: 900, cuando: 0.05 });
+        }
+
         // --- Ambiente: viento exterior que se cruza con la cueva (cascada + zumbido + gotas) ---
         const t0 = ctx.currentTime;
         const vientoSrc = ctx.createBufferSource(); vientoSrc.buffer = noiseBuf; vientoSrc.loop = true;
@@ -462,7 +488,8 @@
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
-            piedraAviso, piedraCae, piedraImpacto, piedraGolpe, checkpoint, metaGanada
+            piedraAviso, piedraCae, piedraImpacto, piedraGolpe, checkpoint, metaGanada,
+            estrellaRecoger, estrellaGrande, caidaAgua
         };
     }
 
@@ -502,7 +529,8 @@
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',
-        'piedraAviso', 'piedraCae', 'piedraImpacto', 'piedraGolpe', 'checkpoint', 'metaGanada'];
+        'piedraAviso', 'piedraCae', 'piedraImpacto', 'piedraGolpe', 'checkpoint', 'metaGanada',
+        'estrellaRecoger', 'estrellaGrande', 'caidaAgua'];
     for (const n of nombres) api[n] = (...args) => { if (motor) motor[n](...args); };
 
     window.Sonido = api;
