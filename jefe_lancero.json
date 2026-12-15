@@ -1,0 +1,51 @@
+{
+  "archivo": "jefe_lancero.png",
+  "cuadro": {
+    "ancho": 320,
+    "alto": 240
+  },
+  "columnas": 4,
+  "filas": 6,
+  "ancla": {
+    "x": 150,
+    "y": 214
+  },
+  "animaciones": {
+    "patrulla": {
+      "fila": 0,
+      "cuadros": 4,
+      "fps": 8,
+      "bucle": true
+    },
+    "aviso": {
+      "fila": 1,
+      "cuadros": 4,
+      "fps": 6.6,
+      "bucle": true
+    },
+    "embestida": {
+      "fila": 2,
+      "cuadros": 4,
+      "fps": 12,
+      "bucle": true
+    },
+    "estrellado": {
+      "fila": 3,
+      "cuadros": 4,
+      "fps": 3.3,
+      "bucle": true
+    },
+    "enojo": {
+      "fila": 4,
+      "cuadros": 4,
+      "fps": 5,
+      "bucle": false
+    },
+    "derrota": {
+      "fila": 5,
+      "cuadros": 4,
+      "fps": 3,
+      "bucle": true
+    }
+  }
+}
