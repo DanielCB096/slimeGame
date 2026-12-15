@@ -172,6 +172,109 @@
             ruido({ dur: 0.12, vol: 0.11, tipo: 'bandpass', f0: 1800, f1: 600, q: 1.5 });
         }
 
+        // --- Jefe 1: Rey Lancero (T1-08) — convención rey* con la misma mezcla maestra ---
+        // reyAviso: corneta grave corta + tintineo de corona
+        function reyAviso() {
+            osc({ f0: 146.8, f1: 164.8, dur: 0.34, tipo: 'sawtooth', vol: 0.10, ataque: 0.03, curva: 'lin' });
+            osc({ f0: 220, f1: 247, dur: 0.30, tipo: 'square', vol: 0.032, ataque: 0.03, curva: 'lin' });
+            osc({ f0: 73.4, f1: 61.7, dur: 0.36, tipo: 'triangle', vol: 0.10, ataque: 0.025 });
+            ruido({ dur: 0.28, vol: 0.04, tipo: 'bandpass', f0: 480, f1: 720, q: 1.4, ataque: 0.04 });
+            const tint = [[2093, 0.05, 0.032], [2637, 0.12, 0.028], [3136, 0.19, 0.022]];
+            for (const [f, c, v] of tint) {
+                osc({ f0: f, f1: f * 0.995, dur: 0.09, tipo: 'triangle', vol: v, cuando: c, ataque: 0.003 });
+                osc({ f0: f * 1.5, f1: f * 1.5, dur: 0.05, tipo: 'sine', vol: v * 0.5, cuando: c + 0.005, ataque: 0.003 });
+            }
+        }
+
+        // reyCarga: pisada fuerte + ráfaga grave al arrancar la embestida
+        function reyCarga() {
+            osc({ f0: 125, f1: 44, dur: 0.24, tipo: 'sine', vol: 0.28, ataque: 0.002 });
+            osc({ f0: 210, f1: 86, dur: 0.09, tipo: 'triangle', vol: 0.09, ataque: 0.002 });
+            ruido({ dur: 0.14, vol: 0.14, tipo: 'lowpass', f0: 700, f1: 150, q: 0.8 });
+            osc({ f0: 84, f1: 150, dur: 0.42, tipo: 'sawtooth', vol: 0.07, cuando: 0.03, ataque: 0.05, curva: 'lin' });
+            ruido({ dur: 0.46, vol: 0.16, tipo: 'bandpass', f0: 260, f1: 1050, q: 0.9, cuando: 0.03, ataque: 0.05 });
+            ruido({ dur: 0.35, vol: 0.055, tipo: 'highpass', f0: 900, f1: 2200, cuando: 0.08, ataque: 0.04 });
+        }
+
+        // reyPaso: pisada pesada de la carga; alt alterna el tono
+        function reyPaso(alt) {
+            const p = alt ? 1.09 : 1;
+            osc({ f0: 112 * p, f1: 48 * p, dur: 0.16, tipo: 'sine', vol: 0.20, ataque: 0.002 });
+            osc({ f0: 190 * p, f1: 80 * p, dur: 0.06, tipo: 'triangle', vol: 0.07, ataque: 0.002 });
+            ruido({ dur: 0.10, vol: 0.11, tipo: 'lowpass', f0: 560 * p, f1: 140, q: 0.8 });
+            osc({ f0: 640 * p, f1: 500 * p, dur: 0.035, tipo: 'triangle', vol: 0.022, cuando: 0.01, ataque: 0.002 });
+        }
+
+        // reyFinta: resoplido burlón ascendente ("je")
+        function reyFinta() {
+            ruido({ dur: 0.30, vol: 0.12, tipo: 'bandpass', f0: 380, f1: 1280, q: 2.0, ataque: 0.03 });
+            osc({ f0: 240, f1: 520, dur: 0.32, tipo: 'triangle', vol: 0.085, ataque: 0.03, curva: 'lin' });
+            osc({ f0: 480, f1: 760, dur: 0.13, tipo: 'square', vol: 0.028, cuando: 0.24, ataque: 0.012, curva: 'lin' });
+            osc({ f0: 160, f1: 110, dur: 0.16, tipo: 'sine', vol: 0.065, cuando: 0.02, ataque: 0.02 });
+        }
+
+        // reyEstrella: choque metálico contra los pinchos + cascabeleo de estrellas
+        function reyEstrella() {
+            osc({ f0: 392, f1: 372, dur: 0.36, tipo: 'square', vol: 0.085, ataque: 0.002 });
+            osc({ f0: 587, f1: 548, dur: 0.30, tipo: 'triangle', vol: 0.075, cuando: 0.004, ataque: 0.002 });
+            osc({ f0: 831, f1: 760, dur: 0.24, tipo: 'square', vol: 0.045, cuando: 0.008, ataque: 0.002 });
+            osc({ f0: 142, f1: 54, dur: 0.20, tipo: 'sine', vol: 0.20, ataque: 0.002 });
+            ruido({ dur: 0.20, vol: 0.17, tipo: 'bandpass', f0: 2500, f1: 900, q: 2.2, ataque: 0.002 });
+            ruido({ dur: 0.07, vol: 0.08, tipo: 'highpass', f0: 3200 });
+            // cascabeleo de estrellas
+            const casc = [2093, 2637, 3136, 2349, 3520, 2794];
+            for (let i = 0; i < casc.length; i++) {
+                const f = casc[i], c = 0.10 + i * 0.055;
+                osc({ f0: f, f1: f * 0.97, dur: 0.11, tipo: 'triangle', vol: 0.032 - i * 0.002, cuando: c, ataque: 0.004 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.05, tipo: 'sine', vol: 0.012, cuando: c + 0.01, ataque: 0.003 });
+            }
+        }
+
+        // reyAturdido: pío descendente de mareo (empieza tras el golpe seco)
+        function reyAturdido() {
+            const pios = [1320, 1100, 930, 760, 620];
+            for (let i = 0; i < pios.length; i++) {
+                const f = pios[i], c = 0.30 + i * 0.15;
+                osc({ f0: f, f1: f * 0.80, dur: 0.13, tipo: 'sine', vol: 0.055 - i * 0.004, cuando: c, ataque: 0.012, curva: 'lin' });
+                osc({ f0: f * 0.5, f1: f * 0.42, dur: 0.12, tipo: 'triangle', vol: 0.03, cuando: c + 0.01, ataque: 0.012, curva: 'lin' });
+            }
+            ruido({ dur: 0.32, vol: 0.045, tipo: 'bandpass', f0: 700, f1: 340, q: 1.2, cuando: 0.30, ataque: 0.05 });
+        }
+
+        // reyEnojo: gruñido grave con vapor (transición a la fase 2)
+        function reyEnojo() {
+            osc({ f0: 70, f1: 132, dur: 0.56, tipo: 'sawtooth', vol: 0.13, ataque: 0.06, curva: 'lin' });
+            osc({ f0: 105, f1: 176, dur: 0.50, tipo: 'square', vol: 0.045, ataque: 0.05, curva: 'lin' });
+            osc({ f0: 52, f1: 64, dur: 0.58, tipo: 'triangle', vol: 0.11, ataque: 0.05 });
+            ruido({ dur: 0.56, vol: 0.12, tipo: 'bandpass', f0: 320, f1: 950, q: 1.3, ataque: 0.08 });
+            ruido({ dur: 0.42, vol: 0.04, tipo: 'highpass', f0: 2800, f1: 3800, cuando: 0.14, ataque: 0.06 });
+        }
+
+        // reyDerrota: golpe al caer + redoble de corona + jingle de victoria
+        function reyDerrota() {
+            // golpe al caer (y pequeño rebote)
+            osc({ f0: 150, f1: 46, dur: 0.30, tipo: 'sine', vol: 0.28, ataque: 0.002 });
+            ruido({ dur: 0.18, vol: 0.16, tipo: 'lowpass', f0: 800, f1: 180, q: 0.8 });
+            osc({ f0: 96, f1: 52, dur: 0.16, tipo: 'sine', vol: 0.12, cuando: 0.19, ataque: 0.002 });
+            // redoble de la corona rodando
+            const red = [[1880, 0.14], [2350, 0.21], [2090, 0.28], [2637, 0.345], [1975, 0.41], [2489, 0.47], [2217, 0.525]];
+            for (let i = 0; i < red.length; i++) {
+                osc({ f0: red[i][0], f1: red[i][0] * 0.98, dur: 0.075, tipo: 'triangle', vol: 0.038 - i * 0.003, cuando: red[i][1], ataque: 0.003 });
+                osc({ f0: red[i][0] * 1.5, f1: red[i][0] * 1.5, dur: 0.04, tipo: 'sine', vol: 0.013, cuando: red[i][1] + 0.006, ataque: 0.003 });
+            }
+            // jingle de victoria
+            const notas = [[523.25, 0.60], [659.25, 0.72], [783.99, 0.84], [1046.5, 0.96], [1310.0, 1.10]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.075, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.10, tipo: 'sine', vol: 0.028, cuando: c + 0.01, ataque: 0.006 });
+            }
+            // acorde final
+            for (const [f, v] of [[1046.5, 0.065], [1318.5, 0.052], [1568.0, 0.05]]) {
+                osc({ f0: f, f1: f, dur: 0.52, tipo: 'triangle', vol: v, cuando: 1.24, ataque: 0.012 });
+            }
+            ruido({ dur: 0.5, vol: 0.035, tipo: 'highpass', f0: 4200, cuando: 1.26, ataque: 0.05 });
+        }
+
         // --- Slime con casco de punta: pasos gomosos con tintineo de casco ---
         function picosPaso(alt) {
             const p = alt ? 1.07 : 1;
@@ -483,6 +586,7 @@
             ctx, master, fijarAmbiente, timerDrip,
             slimePaso, slimeSalto, slimeSaltoPared, slimeAterriza, slimeDash, slimeDano, slimeMuerte, slimeReaparece,
             reiniciar, nivelNuevo, lanceroPaso, lanceroAviso, lanceroCarga, lanceroChoque, lanceroCansado, lanceroDerrota,
+            reyAviso, reyCarga, reyPaso, reyFinta, reyEstrella, reyAturdido, reyEnojo, reyDerrota,
             picosPaso, picosPincho, picosDerrota, rocaApuntar, rocaLanzar, rocaVuelo, rocaImpacto, rocaGolpe,
             lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
@@ -524,6 +628,7 @@
     // exponer los sonidos como métodos del API (no hacen nada si el audio aún no arrancó)
     const nombres = ['slimePaso', 'slimeSalto', 'slimeSaltoPared', 'slimeAterriza', 'slimeDash', 'slimeDano', 'slimeMuerte', 'slimeReaparece',
         'reiniciar', 'nivelNuevo', 'lanceroPaso', 'lanceroAviso', 'lanceroCarga', 'lanceroChoque', 'lanceroCansado', 'lanceroDerrota',
+        'reyAviso', 'reyCarga', 'reyPaso', 'reyFinta', 'reyEstrella', 'reyAturdido', 'reyEnojo', 'reyDerrota',
         'picosPaso', 'picosPincho', 'picosDerrota', 'rocaApuntar', 'rocaLanzar', 'rocaVuelo', 'rocaImpacto', 'rocaGolpe',
         'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',

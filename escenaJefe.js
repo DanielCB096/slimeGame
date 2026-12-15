@@ -48,7 +48,7 @@
     let enPiso = false;
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
-    let flash = 0, polvoT = 0, lineaT = 0;
+    let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
 
     // --- Piso de los jefes (T0-04) ----------------------------------------
     const leerPiso = () => { try { const d = JSON.parse(localStorage.getItem(CLAVE_PISO) || '{}'); return Array.isArray(d.derrotados) ? d.derrotados.filter((t) => CADENA.includes(t)) : []; } catch (e) { return []; } };
@@ -94,7 +94,7 @@
         jefe = crearJefe(tipo, arena);
         if (tipo !== 'lancero') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
-        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0;
+        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
         mensaje = ''; msgT = 0;
         if (tipo === 'lancero') ponerMensaje('Salta su embestida para que se estrelle contra los pinchos.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
@@ -151,11 +151,11 @@
         for (const e of eventos) {
             switch (e.tipo) {
             case 'aviso':
-                if (Sonido.lanceroAviso) Sonido.lanceroAviso();
+                if (Sonido.reyAviso) Sonido.reyAviso();
                 if (intentos === 1 && tiempo < 9) ponerMensaje('¡Aviso! Cuando embista, salta por encima.', 1.5);
                 break;
             case 'embestida':
-                if (Sonido.lanceroCarga) Sonido.lanceroCarga();
+                if (Sonido.reyCarga) Sonido.reyCarga();
                 // arranque de la carga: polvo en los pies y primeras líneas de velocidad
                 Particulas.polvo(fx, jefe.x - jefe.dir * 20, jefe.y - 2, { n: 4, vx: -jefe.dir * 65, escala: 1.1 });
                 for (let k = 0; k < 3; k++) {
@@ -163,19 +163,20 @@
                 }
                 break;
             case 'paso':
-                if (Sonido.lanceroPaso) Sonido.lanceroPaso();
+                pasoAlt = !pasoAlt;
+                if (Sonido.reyPaso) Sonido.reyPaso(pasoAlt);
                 // pisada pesada: polvo hacia atrás y una línea de velocidad
                 Particulas.polvo(fx, jefe.x - jefe.dir * 20, jefe.y - 2, { n: 2, vx: -jefe.dir * 55, escala: 1.0 });
                 Particulas.lineaVelocidad(fx, jefe.x + jefe.dir * azar(-20, 60), jefe.y - azar(14, 104), -jefe.dir);
                 break;
             case 'finta':
-                if (Sonido.lanceroAviso) Sonido.lanceroAviso();
+                if (Sonido.reyFinta) Sonido.reyFinta();
                 Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 2, escala: 0.7 });
                 ponerMensaje('¡Finta! Era un amago: no saltes.', 1.7);
                 break;
             case 'estrellada':
                 shake = Math.max(shake, 11); freeze = Math.max(freeze, 2); flash = Math.max(flash, 1);
-                if (Sonido.lanceroChoque) Sonido.lanceroChoque();
+                if (Sonido.reyEstrella) Sonido.reyEstrella();
                 // impacto contra los pinchos: polvo, chispas, astillas y estrellas orbitando la corona
                 Particulas.polvo(fx, jefe.x + jefe.dir * 16, jefe.y - 2, { n: 6, vx: -jefe.dir * 40, escala: 1.25 });
                 Particulas.chispasImpacto(fx, jefe.x + jefe.dir * 26, jefe.y - 54, -jefe.dir, { n: 9 });
@@ -185,11 +186,12 @@
                 });
                 break;
             case 'golpe':
+                if (Sonido.reyAturdido) Sonido.reyAturdido();
                 ponerMensaje(`¡Estrellado! Vida del rey: ${e.vida}/5`, 1.9);
                 break;
             case 'enojo':
                 shake = Math.max(shake, 8); flash = Math.max(flash, 0.6);
-                if (Sonido.lanceroCansado) Sonido.lanceroCansado();
+                if (Sonido.reyEnojo) Sonido.reyEnojo();
                 Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 8, escala: 1.5 });
                 Particulas.chispasImpacto(fx, jefe.x, jefe.y - 50, 1, { n: 6 });
                 Particulas.chispasImpacto(fx, jefe.x, jefe.y - 50, -1, { n: 6 });
@@ -199,8 +201,7 @@
                 flash = Math.max(flash, 0.45);
                 Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 7, escala: 1.35 });
                 Particulas.astillas(fx, jefe.x, jefe.y - 26, 4, { dir: 1 });
-                if (Sonido.lanceroDerrota) Sonido.lanceroDerrota();
-                if (Sonido.metaGanada) Sonido.metaGanada();
+                if (Sonido.reyDerrota) Sonido.reyDerrota();
                 break;
             default:
                 break;
