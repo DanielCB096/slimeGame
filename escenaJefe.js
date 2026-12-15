@@ -14,17 +14,49 @@
     const bloquesImg = new Image(); bloquesImg.src = 'bloques.png';
     const NOMBRES = { dummy: 'Jefe de prueba', lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
 
-    let p, jefe, lives, invuln, shake, freeze, tiempo, mensaje;
+    let p, jefe, lives, invuln, shake, freeze, tiempo, mensaje, esperaPiso = 0;
+    // T0-04: Piso de los jefes (cadena 1→5) con progreso persistente
+    const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
+    const CLAVE_PISO = 'slime-jefes';
+    let enPiso = false;
+    const leerPiso = () => { try { const d = JSON.parse(localStorage.getItem(CLAVE_PISO) || '{}'); return Array.isArray(d.derrotados) ? d.derrotados.filter((t) => CADENA.includes(t)) : []; } catch (e) { return []; } };
+    const guardarPiso = (derrotados) => { try { localStorage.setItem(CLAVE_PISO, JSON.stringify({ derrotados })); } catch (e) { /* sin almacenamiento */ } };
+    const jefePendiente = () => { const hechos = leerPiso(); return CADENA.find((t) => !hechos.includes(t)) || null; };
+    function iniciarPiso(jefeForzado) {
+        enPiso = true;
+        const tipo = jefeForzado || jefePendiente();
+        if (!tipo) { reiniciar(CADENA[CADENA.length - 1]); mensaje = '¡Piso de los jefes completado! Pulsa R para repetir el último.'; return; }
+        reiniciar(tipo);
+        const hechos = leerPiso();
+        mensaje = `Piso de los jefes · ${CADENA.indexOf(tipo) + 1}/5 · ${NOMBRES[tipo] || tipo}${hechos.length ? ` · ${hechos.length} superado(s)` : ''}`;
+    }
+    function siguienteDelPiso() {
+        const tipo = jefe.tipo;
+        const hechos = leerPiso();
+        if (!hechos.includes(tipo)) { hechos.push(tipo); guardarPiso(hechos); }
+        const siguiente = jefePendiente();
+        if (siguiente) { iniciarPiso(siguiente); mensaje = `¡${NOMBRES[tipo] || tipo} derrotado! Siguiente: ${NOMBRES[siguiente] || siguiente}.`; }
+        else { enPiso = false; reiniciar(tipo); mensaje = '¡Piso de los jefes completado!'; }
+    }
 
     function reiniciar(tipo = 'dummy') {
         p = createPlayer(arena.spawn.x, arena.spawn.y);
         jefe = crearJefe(tipo, arena);
         jefe.x = 420; jefe.y = arena.suelo.y;
-        lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0;
+        lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
         mensaje = 'Jefe de prueba: aún no ataca. Acércate para ver su contacto.';
     }
     reiniciar('dummy');
-    window.__njJefe = (tipo) => { reiniciar(tipo || 'dummy'); return estadoJefe(jefe); };
+    // Arranque: ?piso=1 entra al Piso de los jefes; sin parámetro, jefe dummy libre.
+    if (/[?&]piso=1/.test(location.search)) iniciarPiso(); else reiniciar('dummy');
+    // Hook de consola: número 1..5 = jefe del piso; texto = tipo suelto (dummy, lancero...)
+    window.__njJefe = (tipo) => {
+        if (typeof tipo === 'number' || /^[1-5]$/.test(String(tipo))) { enPiso = true; reiniciar(CADENA[Number(tipo) - 1]); }
+        else if (CADENA.includes(tipo)) { iniciarPiso(tipo); }
+        else { enPiso = false; reiniciar(tipo || 'dummy'); }
+        return { ...estadoJefe(jefe), piso: enPiso };
+    };
+    window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vy = 0; };
     window.__njEstado = () => ({ jugador: { x: p.x, y: p.y, vidas: lives }, jefe: estadoJefe(jefe) });
 
@@ -60,7 +92,12 @@
         shake = Math.max(0, shake - 0.25);
         // caer fuera de la arena: reinicio limpio
         if (p.y > H + 80) { reiniciar(jefe.tipo); mensaje = 'Caíste fuera de la arena. Reiniciada.'; }
-        if (jefe.victoria) mensaje = '¡Jefe derrotado! Pulsa R para repetir.';
+        if (jefe.victoria) {
+            if (enPiso) {
+                esperaPiso += C.DT; mensaje = `¡${NOMBRES[jefe.tipo] || jefe.tipo} derrotado!`;
+                if (esperaPiso >= 1.2) { esperaPiso = 0; siguienteDelPiso(); }
+            } else { mensaje = '¡Jefe derrotado! Pulsa R para repetir.'; }
+        }
     }
 
     function bloqueRect(r) {
