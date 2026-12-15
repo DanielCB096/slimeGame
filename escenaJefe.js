@@ -4,8 +4,10 @@
 (() => {
     'use strict';
     const { C, createPlayer, step } = window.Controlador;
-    const { ARENA_PRUEBA, ARENA_LANCERO, crearJefe, actualizarJefe, tocaJefe, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
+    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, crearJefe, actualizarJefe, tocaJefe, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
     const Sonido = window.Sonido || {};
+    const Particulas = window.Particulas;
+    const azar = (a, b) => a + Math.random() * (b - a);
 
     const cv = document.getElementById('lienzo');
     const ctx = cv.getContext('2d');
@@ -44,6 +46,9 @@
     let p, jefe, arena, solido, lives, invuln, shake, freeze, tiempo, mensaje, msgT, esperaPiso;
     let intentos = 1;
     let enPiso = false;
+    // T1-07: partículas, destello y temporizadores de efectos
+    const fx = Particulas.crearSistema();
+    let flash = 0, polvoT = 0, lineaT = 0;
 
     // --- Piso de los jefes (T0-04) ----------------------------------------
     const leerPiso = () => { try { const d = JSON.parse(localStorage.getItem(CLAVE_PISO) || '{}'); return Array.isArray(d.derrotados) ? d.derrotados.filter((t) => CADENA.includes(t)) : []; } catch (e) { return []; } };
@@ -89,6 +94,7 @@
         jefe = crearJefe(tipo, arena);
         if (tipo !== 'lancero') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
+        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0;
         mensaje = ''; msgT = 0;
         if (tipo === 'lancero') ponerMensaje('Salta su embestida para que se estrelle contra los pinchos.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
@@ -150,27 +156,49 @@
                 break;
             case 'embestida':
                 if (Sonido.lanceroCarga) Sonido.lanceroCarga();
+                // arranque de la carga: polvo en los pies y primeras líneas de velocidad
+                Particulas.polvo(fx, jefe.x - jefe.dir * 20, jefe.y - 2, { n: 4, vx: -jefe.dir * 65, escala: 1.1 });
+                for (let k = 0; k < 3; k++) {
+                    Particulas.lineaVelocidad(fx, jefe.x + jefe.dir * azar(-30, 50), jefe.y - azar(16, 100), -jefe.dir);
+                }
                 break;
             case 'paso':
                 if (Sonido.lanceroPaso) Sonido.lanceroPaso();
+                // pisada pesada: polvo hacia atrás y una línea de velocidad
+                Particulas.polvo(fx, jefe.x - jefe.dir * 20, jefe.y - 2, { n: 2, vx: -jefe.dir * 55, escala: 1.0 });
+                Particulas.lineaVelocidad(fx, jefe.x + jefe.dir * azar(-20, 60), jefe.y - azar(14, 104), -jefe.dir);
                 break;
             case 'finta':
                 if (Sonido.lanceroAviso) Sonido.lanceroAviso();
+                Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 2, escala: 0.7 });
                 ponerMensaje('¡Finta! Era un amago: no saltes.', 1.7);
                 break;
             case 'estrellada':
-                shake = Math.max(shake, 11); freeze = Math.max(freeze, 2);
+                shake = Math.max(shake, 11); freeze = Math.max(freeze, 2); flash = Math.max(flash, 1);
                 if (Sonido.lanceroChoque) Sonido.lanceroChoque();
+                // impacto contra los pinchos: polvo, chispas, astillas y estrellas orbitando la corona
+                Particulas.polvo(fx, jefe.x + jefe.dir * 16, jefe.y - 2, { n: 6, vx: -jefe.dir * 40, escala: 1.25 });
+                Particulas.chispasImpacto(fx, jefe.x + jefe.dir * 26, jefe.y - 54, -jefe.dir, { n: 9 });
+                Particulas.astillas(fx, jefe.x + jefe.dir * 20, jefe.y - 40, 5, { dir: -jefe.dir });
+                Particulas.estrellasOrbitales(fx, jefe.x, jefe.y - 96, {
+                    n: 4, rx: 50, ry: 15, dur: CFG_LANCERO.ESTRELLADO - 0.05, sigue: true, dy: -96
+                });
                 break;
             case 'golpe':
                 ponerMensaje(`¡Estrellado! Vida del rey: ${e.vida}/5`, 1.9);
                 break;
             case 'enojo':
-                shake = Math.max(shake, 8);
+                shake = Math.max(shake, 8); flash = Math.max(flash, 0.6);
                 if (Sonido.lanceroCansado) Sonido.lanceroCansado();
+                Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 8, escala: 1.5 });
+                Particulas.chispasImpacto(fx, jefe.x, jefe.y - 50, 1, { n: 6 });
+                Particulas.chispasImpacto(fx, jefe.x, jefe.y - 50, -1, { n: 6 });
                 ponerMensaje('¡Se enojó! Corona chueca, embiste más rápido y a veces finta.', 2.6);
                 break;
             case 'derrota':
+                flash = Math.max(flash, 0.45);
+                Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 7, escala: 1.35 });
+                Particulas.astillas(fx, jefe.x, jefe.y - 26, 4, { dir: 1 });
                 if (Sonido.lanceroDerrota) Sonido.lanceroDerrota();
                 if (Sonido.metaGanada) Sonido.metaGanada();
                 break;
@@ -224,6 +252,33 @@
             p.x = izq ? 38 + 16 : 762 - 16;
             danar(izq ? 1 : -1, true);
         }
+        // T1-07: efectos continuos del Rey Lancero (polvo de pisadas, líneas de velocidad)
+        if (jefe.tipo === 'lancero') {
+            polvoT -= C.DT; lineaT -= C.DT;
+            if (jefe.estado === 'embestida') {
+                if (lineaT <= 0) {
+                    lineaT = 0.05;
+                    Particulas.lineaVelocidad(fx, jefe.x + jefe.dir * azar(-50, 70), jefe.y - azar(14, 104), -jefe.dir);
+                    if (Math.random() < 0.5) Particulas.lineaVelocidad(fx, jefe.x + jefe.dir * azar(-70, 40), jefe.y - azar(14, 104), -jefe.dir);
+                }
+                if (polvoT <= 0) {
+                    polvoT = 0.11;
+                    Particulas.polvo(fx, jefe.x - jefe.dir * 22, jefe.y - 2, { n: 1, vx: -jefe.dir * 45, escala: 0.9 });
+                }
+            } else if (jefe.estado === 'aviso') {
+                if (polvoT <= 0) {
+                    polvoT = 0.13;
+                    Particulas.polvo(fx, jefe.x + jefe.dir * (32 + azar(-4, 8)), jefe.y - 3, { n: 1, vx: jefe.dir * 24, escala: 0.72 });
+                }
+            } else if (jefe.estado === 'patrulla' || jefe.estado === 'vuelve') {
+                if (polvoT <= 0) {
+                    polvoT = jefe.estado === 'vuelve' ? 0.24 : 0.36;
+                    Particulas.polvo(fx, jefe.x - jefe.dir * (14 + azar(0, 6)), jefe.y - 1, { n: 1, vx: -jefe.dir * 10, escala: 0.62 });
+                }
+            }
+        }
+        Particulas.actualizarParticulas(fx, C.DT, { x: jefe.x, y: jefe.y });
+        flash = Math.max(0, flash - C.DT * 3.4);
         shake = Math.max(0, shake - 0.4);
         // Caer fuera de la arena: reinicio limpio
         if (p.y > H + 80) {
@@ -466,6 +521,52 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
 
+    // T1-07: dibujo de las partículas (polvo, líneas de velocidad, chispas, astillas y estrellas)
+    function dibujarParticulas() {
+        for (const p of fx.items) {
+            const t = Math.min(1, p.vida / p.dur);
+            if (p.tipo === 'polvo') {
+                const a = (1 - t) * 0.5;
+                ctx.fillStyle = `rgba(226, 220, 208, ${a.toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(255, 252, 244, ${(a * 0.55).toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(p.x - p.r * 0.22, p.y - p.r * 0.26, p.r * 0.55, 0, Math.PI * 2); ctx.fill();
+            } else if (p.tipo === 'linea') {
+                const a = (1 - t) * 0.62;
+                ctx.strokeStyle = `rgba(238, 244, 252, ${a.toFixed(3)})`;
+                ctx.lineWidth = p.grosor; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(p.x - p.largo / 2, p.y); ctx.lineTo(p.x + p.largo / 2, p.y); ctx.stroke();
+                ctx.lineCap = 'butt';
+            } else if (p.tipo === 'chispa') {
+                const a = 1 - t;
+                const long = Math.hypot(p.vx, p.vy) || 1;
+                ctx.strokeStyle = `rgba(255, 224, 120, ${(a * 0.95).toFixed(3)})`;
+                ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx / long * p.largo, p.y - p.vy / long * p.largo); ctx.stroke();
+                ctx.lineCap = 'butt';
+            } else if (p.tipo === 'astilla') {
+                ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+                ctx.fillStyle = p.color === 'madera' ? '#a0683a' : '#8f95a8';
+                ctx.fillRect(-p.tam / 2, -p.tam / 3, p.tam, p.tam * 0.66);
+                ctx.strokeStyle = 'rgba(30, 32, 46, 0.85)'; ctx.lineWidth = 1.2;
+                ctx.strokeRect(-p.tam / 2, -p.tam / 3, p.tam, p.tam * 0.66);
+                ctx.restore();
+            } else if (p.tipo === 'estrella') {
+                const pos = Particulas.posicionEstrella(p);
+                const alpha = t > 0.8 ? (1 - t) / 0.2 : 1;
+                ctx.save(); ctx.globalAlpha = Math.max(0, alpha);
+                const pts = Particulas.puntosEstrella(pos.x, pos.y, pos.r, pos.giro);
+                ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+                ctx.closePath();
+                ctx.fillStyle = '#ffd64e'; ctx.fill();
+                ctx.strokeStyle = '#844c14'; ctx.lineWidth = 1.6; ctx.stroke();
+                ctx.fillStyle = '#fff4b4'; ctx.beginPath(); ctx.arc(pos.x, pos.y, pos.r * 0.22, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
+    }
+
     function draw() {
         ctx.clearRect(0, 0, W, H);
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -482,7 +583,12 @@
             dibujarJefeDummy();
         }
         dibujarJugador();
+        dibujarParticulas();
         ctx.restore();
+        if (flash > 0) {
+            ctx.fillStyle = `rgba(255, 244, 214, ${(flash * 0.28).toFixed(3)})`;
+            ctx.fillRect(0, 0, W, H);
+        }
         dibujarHUD();
     }
 
