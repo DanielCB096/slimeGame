@@ -1,6 +1,8 @@
 // Fase 0 de jefes (T0-01 y T0-02) + Jefe 1: Rey Lancero (T1-01, T1-03, T1-04, T1-05).
-// Lógica pura sin DOM, probada con node --test.
+// Lógica pura sin DOM, probada con node --test. Envuelta en IIFE para no chocar con
+// declaraciones globales de controller.js / sonido.js cuando se carga como <script>.
 'use strict';
+(() => {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cerca = (a, b, eps = 1e-9) => a >= b - eps;
@@ -265,3 +267,5 @@ const api = {
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') window.Jefes = api;
+
+})();
