@@ -267,18 +267,18 @@ Cada jefe se termina (arte + lógica + escena + sonido + pruebas + pulido) antes
 
 ### Tareas
 
-- [ ] **T3-01** Arena: suelo, tramos de techo con pinchos y huecos; definir zonas de daño.
-- [ ] **T3-02** Lógica en `jefes.js`: seguimiento horizontal, detección de salto del jugador, contador `n` y tabla de alturas.
-- [ ] **T3-03** Física del salto/aterrizaje y detección de cabeza en pinchos vs hueco (bonk).
-- [ ] **T3-04** `pinchado`: 3 golpes → derrota; reinicio del contador; aturdimiento sin daño al jugador.
-- [ ] **T3-05** Colisión jefe–jugador con daño y empuje (salvo aturdido/derrota).
-- [ ] **T3-06** Arte: `jefe_saltarin.png` con 7 animaciones + preview; techo con pinchos y huecos.
-- [ ] **T3-07** Efectos: polvo al aterrizar, estrellas de pinchazo/bonk, resortes volando en la derrota, squash & stretch del jefe.
-- [ ] **T3-08** Sonidos `mayor*` con tono escalado por número de salto.
-- [ ] **T3-09** Escena y HUD: 3 resortes/estrellas de salud, contador de altura opcional y mensaje de victoria.
-- [ ] **T3-10** Pruebas `jefes.test.js`: cada salto del jugador dispara un salto del jefe; altura crece según tabla; pinchar en zona de pinchos suma golpe; en hueco no; 3 pinchazos → derrota; el contador se reinicia.
-- [ ] **T3-11** Prueba de trayectoria: con `n=5` (300 px) la cabeza alcanza el techo con pinchos; con `n≤3` no llega.
-- [ ] **T3-12** Pulido: que el jugador pueda llevar al jefe bajo los pinchos sin que sea frustrante (velocidad de seguimiento, aviso visual de altura).
+- [x] **T3-01** Arena: suelo, tramos de techo con pinchos y huecos; definir zonas de daño.
+- [x] **T3-02** Lógica en `jefes.js`: seguimiento horizontal, detección de salto del jugador, contador `n` y tabla de alturas.
+- [x] **T3-03** Física del salto/aterrizaje y detección de cabeza en pinchos vs hueco (bonk).
+- [x] **T3-04** `pinchado`: 3 golpes → derrota; reinicio del contador; aturdimiento sin daño al jugador.
+- [x] **T3-05** Colisión jefe–jugador con daño y empuje (salvo aturdido/derrota).
+- [x] **T3-06** Arte: `jefe_saltarin.png` con 7 animaciones + preview; techo con pinchos y huecos.
+- [x] **T3-07** Efectos: polvo al aterrizar, estrellas de pinchazo/bonk, resortes volando en la derrota, squash & stretch del jefe.
+- [x] **T3-08** Sonidos `mayor*` con tono escalado por número de salto.
+- [x] **T3-09** Escena y HUD: 3 resortes/estrellas de salud, contador de altura opcional y mensaje de victoria.
+- [x] **T3-10** Pruebas `jefes.test.js`: cada salto del jugador dispara un salto del jefe; altura crece según tabla; pinchar en zona de pinchos suma golpe; en hueco no; 3 pinchazos → derrota; el contador se reinicia.
+- [x] **T3-11** Prueba de trayectoria: con `n=5` (300 px) la cabeza alcanza el techo con pinchos; con `n≤3` no llega.
+- [x] **T3-12** Pulido: que el jugador pueda llevar al jefe bajo los pinchos sin que sea frustrante (velocidad de seguimiento, aviso visual de altura).
 
 **Listo cuando:** el jugador puede engañar al jefe para que salte bajo los pinchos 3 veces y el jefe se vea gracioso y legible en cada salto.
 

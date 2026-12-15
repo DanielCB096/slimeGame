@@ -182,6 +182,81 @@
             estrellasGrandes: [[3620, 356]] // secreto tras los cristales al fondo de la cuevita
         },
         {
+            // Nivel 3 (Mundo 1 del diseño): El Acantilado al Atardecer.
+            // Salida de la cueva con saltarines · cornisa con casco y lancero al vacío ·
+            // lanzadardos frente a frente · bajada con rodillo y bandera 2 · subida a la torre ·
+            // puerta de la torre del Saltarín Mayor (meta).
+            nombre: 'El Acantilado al Atardecer', tema: 'acantilado', ancho: 4680,
+            spawn: { x: 60, y: 390 }, meta: { x: 4520, y: 237 },
+            acantilado: true, sinCueva: true, bocaTorre: true, caidaY: 500,
+            jefe: 'saltarin', jefeAviso: 'De la torre sale un boing gigante: te espera el Saltarín Mayor.',
+            solidos: [
+                // tramo 1: salida de la cueva (0..560) y paso sobre el hoyo de pinchos
+                [0, 390, 560, 60],
+                [600, 345, 90, 16],
+                [720, 315, 90, 16],
+                // tramo 2: orilla con bandera 1 y cornisa sobre el vacío
+                [760, 390, 260, 60],
+                [1060, 360, 80, 16],
+                [1180, 335, 130, 16],
+                [1350, 360, 80, 16],
+                // tramo 2/3: roca del lancero (que cae al vacío si lo lías)
+                [1430, 390, 400, 60],
+                // tramo 3: plataforma larga del lanzadardos y paso a la arena de los saltarines
+                [1870, 365, 300, 16],
+                [2210, 340, 90, 16],
+                [2310, 390, 500, 60],
+                // tramo 4: paso del hoyo de pinchos y meseta del rodillo
+                [2845, 350, 80, 16],
+                [2940, 390, 560, 60],
+                // tramo 5: subida a la torre (plataformas escalonadas sobre el acantilado)
+                [3540, 348, 110, 16],
+                [3700, 310, 110, 16],
+                [3850, 270, 120, 16],
+                [4010, 250, 90, 16],
+                // tramo 6: atrio y puerta de la torre del Saltarín Mayor (meta)
+                [4120, 250, 520, 200]
+            ],
+            enemigos: [
+                ['jumper', 230, 390],
+                ['jumper', 490, 390],
+                ['spikes', 1245, 335, { dir: -1 }],
+                ['spear', 1700, 390, { dir: -1 }],
+                ['dart', 2120, 365, { dir: -1 }],
+                ['jumper', 2550, 390],
+                ['dart', 2720, 390, { dir: -1 }],
+                ['thrower', 3755, 310],
+                ['jumper', 4230, 250],
+                ['dart', 4390, 250, { dir: -1 }]
+            ],
+            trampas: [], pinchos: [],
+            rodillos: [[3000, 390, 3000, 3460, 1]],
+            charcos: [], agua: [],
+            banderas: [{ x: 990, y: 390 }, { x: 2975, y: 390 }],
+            huecos: [[560, 190, true], [1020, 410, false], [1830, 480, false], [2810, 130, true], [3500, 620, false]],
+            letreros: [
+                [320, 390, ['¡no saltes', 'cerca de él!']],
+                [1930, 365, ['¿dardos?', 'aplástate ↓']],
+                [3070, 390, ['¡corre!']],
+                [4160, 250, ['torre del', 'Saltarín →']]
+            ],
+            estrellas: [
+                // tramo 1: 5 en la salida y el primer hoyo
+                [150, 364], [230, 364], [630, 310], [765, 280], [860, 364],
+                // tramo 2: 5 en la cornisa y sobre el lancero
+                [1100, 325], [1245, 300], [1390, 325], [1710, 330], [1790, 330],
+                // tramo 3: 5 en la plataforma del lanzadardos y la arena
+                [1950, 330], [2255, 305], [2430, 364], [2520, 364], [2620, 364],
+                // tramo 4: 5 en el paso de pinchos y la meseta del rodillo
+                [2870, 310], [3020, 364], [3120, 364], [3220, 364], [3320, 364],
+                // tramo 5: 5 en la subida a la torre
+                [3595, 310], [3755, 275], [3910, 235], [4055, 215], [4180, 222],
+                // tramo 6: 5 en el atrio de la torre
+                [4260, 222], [4330, 222], [4410, 222], [4520, 222], [4580, 222]
+            ],
+            estrellasGrandes: [[1605, 352]] // secreto en la roca del lancero
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -1016,6 +1091,96 @@
         }
     }
 
+    // ---- El Acantilado al Atardecer: torre del Saltarín Mayor al fondo y su puerta ----
+    function dibujarTorreFondo(c, cx, cy, s, ahora) {
+        c.save();
+        c.translate(cx, cy);
+        c.scale(s, s);
+        const piedra = '#6d6484', piedraCl = '#8f87a8', piedraOsc = '#473f60', techo = '#7a3b4c';
+        // base de roca
+        c.fillStyle = '#3a3054';
+        c.beginPath(); c.moveTo(-70, 0); c.lineTo(-52, -26); c.lineTo(-30, -34); c.lineTo(34, -38); c.lineTo(60, -24); c.lineTo(74, 0); c.closePath(); c.fill();
+        // cuerpo de la torre
+        c.fillStyle = piedra; c.fillRect(-30, -112, 60, 86);
+        c.fillStyle = piedraCl; c.fillRect(-30, -112, 12, 86);
+        c.fillStyle = piedraOsc; c.fillRect(20, -112, 10, 86);
+        for (let yy = -100; yy < -30; yy += 20) { c.fillStyle = 'rgba(40,32,60,0.45)'; c.fillRect(-28, yy, 56, 2); }
+        // almenas
+        for (let x = -34; x < 34; x += 12) { c.fillStyle = piedra; c.fillRect(x, -122, 8, 12); }
+        // tejado puntiagudo
+        c.fillStyle = techo; c.beginPath(); c.moveTo(-36, -120); c.lineTo(0, -164); c.lineTo(36, -120); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.moveTo(-36, -120); c.lineTo(0, -164); c.lineTo(0, -120); c.closePath(); c.fill();
+        // ventana iluminada
+        c.fillStyle = '#ffd98a'; c.beginPath(); c.moveTo(-6, -84); c.lineTo(-6, -98); c.quadraticCurveTo(0, -106, 6, -98); c.lineTo(6, -84); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255, 220, 140, 0.25)'; c.beginPath(); c.arc(0, -92, 20, 0, Math.PI * 2); c.fill();
+        // puerta
+        c.fillStyle = '#2a1f3a'; c.beginPath(); c.moveTo(-10, -26); c.lineTo(-10, -44); c.quadraticCurveTo(0, -56, 10, -44); c.lineTo(10, -26); c.closePath(); c.fill();
+        // mástil y banderín
+        c.fillStyle = '#4a3a2a'; c.fillRect(-1, -188, 3, 26);
+        c.fillStyle = '#e8b93e'; c.beginPath(); c.moveTo(2, -188); c.lineTo(22 + Math.sin(ahora / 260) * 3, -180); c.lineTo(2, -172); c.closePath(); c.fill();
+        // brillo de resortes en los laterales
+        c.strokeStyle = 'rgba(255, 224, 140, 0.85)'; c.lineWidth = 2;
+        for (const lado of [-1, 1]) {
+            const bx = lado * 44;
+            c.beginPath();
+            for (let k = 0; k < 4; k++) c.lineTo(bx + lado * (k % 2 ? 6 : 0), -58 + k * 6);
+            c.stroke();
+        }
+        c.restore();
+    }
+
+    function dibujarPuertaTorre(c, x, y, ahora) {
+        // torre del Saltarín Mayor en primer plano (y = suelo)
+        const piedra = '#7a7094', piedraCl = '#a199bc', piedraOsc = '#463d60', techo = '#8a4256', madera = '#5a3a24', maderaOsc = '#35200f';
+        // cuerpo de la torre
+        c.fillStyle = piedra; c.fillRect(x - 64, y - 200, 128, 200);
+        c.fillStyle = piedraCl; c.fillRect(x - 64, y - 200, 16, 200);
+        c.fillStyle = piedraOsc; c.fillRect(x + 48, y - 200, 16, 200);
+        for (let yy = y - 186; yy < y - 20; yy += 22) {
+            c.fillStyle = 'rgba(40, 30, 62, 0.4)'; c.fillRect(x - 62, yy, 124, 2);
+        }
+        // almenas
+        for (let bx = x - 70; bx < x + 70; bx += 16) {
+            c.fillStyle = piedra; c.fillRect(bx, y - 216, 11, 18);
+            c.strokeStyle = piedraOsc; c.lineWidth = 2; c.strokeRect(bx, y - 216, 11, 18);
+        }
+        c.fillStyle = piedraOsc; c.fillRect(x - 70, y - 204, 140, 6);
+        // tejado
+        c.fillStyle = techo; c.beginPath(); c.moveTo(x - 78, y - 214); c.lineTo(x, y - 286); c.lineTo(x + 78, y - 214); c.closePath(); c.fill();
+        c.strokeStyle = '#3f1c2a'; c.lineWidth = 3; c.stroke();
+        c.fillStyle = 'rgba(255, 220, 190, 0.14)'; c.beginPath(); c.moveTo(x - 78, y - 214); c.lineTo(x, y - 286); c.lineTo(x, y - 214); c.closePath(); c.fill();
+        // puerta arqueada de madera
+        c.fillStyle = piedraOsc; c.beginPath(); c.moveTo(x - 44, y); c.lineTo(x - 44, y - 84); c.quadraticCurveTo(x, y - 140, x + 44, y - 84); c.lineTo(x + 44, y); c.closePath(); c.fill();
+        c.fillStyle = madera; c.beginPath(); c.moveTo(x - 36, y); c.lineTo(x - 36, y - 80); c.quadraticCurveTo(x, y - 128, x + 36, y - 80); c.lineTo(x + 36, y); c.closePath(); c.fill();
+        c.strokeStyle = maderaOsc; c.lineWidth = 3;
+        for (const gx of [-20, 0, 20]) { c.beginPath(); c.moveTo(x + gx, y - 96 + Math.abs(gx) * 0.6); c.lineTo(x + gx, y); c.stroke(); }
+        c.beginPath(); c.moveTo(x - 34, y - 50); c.lineTo(x + 34, y - 50); c.stroke();
+        c.fillStyle = '#f0c85e'; c.beginPath(); c.arc(x, y - 58, 5, 0, Math.PI * 2); c.fill();
+        // ventanas con luz
+        for (const wx of [x - 46, x + 46]) {
+            c.fillStyle = '#ffd88a'; c.beginPath(); c.moveTo(wx - 7, y - 120); c.lineTo(wx - 7, y - 138); c.quadraticCurveTo(wx, y - 148, wx + 7, y - 138); c.lineTo(wx + 7, y - 120); c.closePath(); c.fill();
+            c.fillStyle = 'rgba(255, 216, 140, 0.22)'; c.beginPath(); c.arc(wx, y - 130, 20, 0, Math.PI * 2); c.fill();
+        }
+        // banderines a los lados
+        for (const lado of [-1, 1]) {
+            const bx = x + lado * 86;
+            c.fillStyle = '#4a3220'; c.fillRect(bx - 2, y - 150, 4, 150);
+            for (let k = 0; k < 4; k++) {
+                c.fillStyle = k % 2 === 0 ? '#e9b93d' : '#d8524c';
+                const ty = y - 142 + k * 20;
+                c.beginPath(); c.moveTo(bx + 2, ty); c.lineTo(bx + 24, ty + 5 + Math.sin(ahora / 220 + k) * 2); c.lineTo(bx + 2, ty + 14); c.closePath(); c.fill();
+            }
+        }
+        // resorte gigante decorativo sobre la puerta (icono del Saltarín Mayor)
+        c.strokeStyle = '#d8d2e6'; c.lineWidth = 3;
+        c.beginPath();
+        for (let k = 0; k < 5; k++) c.lineTo(x - 10 + (k % 2 ? 20 : 0), y - 158 - k * 5);
+        c.stroke();
+        c.fillStyle = '#f08a2c'; c.beginPath(); c.ellipse(x, y - 186, 12, 8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 4, y - 188, 2.4, 0, Math.PI * 2); c.arc(x + 4, y - 188, 2.4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#2a1a12'; c.beginPath(); c.arc(x - 4, y - 188, 1.1, 0, Math.PI * 2); c.arc(x + 4, y - 188, 1.1, 0, Math.PI * 2); c.fill();
+    }
+
     function dibujarTablas(ahora) {
         for (const t of tablas) {
             if (t.estado === 'fuera') continue;
@@ -1071,6 +1236,54 @@
             ctx.beginPath(); ctx.arc(640, 250, 58, 0, Math.PI * 2); ctx.fill();
             capa(0.15, [[220, 420, 380, 190, '#8a4f6e'], [620, 430, 330, 150, '#7b4566']]);
             capa(0.35, [[80, 440, 300, 130, '#5f3557'], [520, 450, 360, 120, '#5a3152'], [300, 460, 420, 100, '#472646']]);
+            Sonido.ambiente(0);
+        } else if (tema === 'acantilado') {
+            // El Acantilado al Atardecer: el cielo pasa de azul a naranja y morado conforme avanzas.
+            const avance = Math.max(0, Math.min(1, p.x / META.x));
+            const mezcla = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+            const c0 = mezcla([88, 154, 214], [34, 24, 70], avance);
+            const c1 = mezcla([170, 208, 234], [206, 96, 96], avance);
+            const c2 = mezcla([244, 230, 190], [246, 156, 78], avance);
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, `rgb(${c0.join(',')})`);
+            g.addColorStop(0.55, `rgb(${c1.join(',')})`);
+            g.addColorStop(1, `rgb(${c2.join(',')})`);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            const ahoraBg = performance.now();
+            // sol que se va poniendo poco a poco
+            const solX = 670, solY = 230 + 100 * avance;
+            ctx.fillStyle = 'rgba(255, 222, 150, 0.26)'; ctx.beginPath(); ctx.arc(solX, solY, 90, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = avance < 0.5 ? '#ffe2a2' : '#ffb45e'; ctx.beginPath(); ctx.arc(solX, solY, 58, 0, Math.PI * 2); ctx.fill();
+            // nubes cálidas
+            for (const [nx, ny, ns] of [[120, 78, 1.0], [430, 52, 0.8], [300, 122, 0.55], [600, 150, 0.45]]) {
+                const nxp = ((nx - cam.x * 0.05 * 1.2) % (W + 180) + (W + 180)) % (W + 180) - 90;
+                ctx.fillStyle = 'rgba(255, 238, 222, 0.72)';
+                ctx.beginPath();
+                ctx.ellipse(nxp, ny, 34 * ns, 12 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp - 20 * ns, ny + 4 * ns, 20 * ns, 9 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp + 20 * ns, ny + 3 * ns, 22 * ns, 10 * ns, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // montañas lejanas
+            capa(0.15, [[220, 420, 380, 190, avance < 0.5 ? '#8f93bd' : '#6c5c92'], [620, 430, 330, 150, '#63567f']]);
+            // torre del Saltarín Mayor al fondo, crece con el avance
+            if (avance > 0.12) {
+                const ts = 0.3 + 0.95 * Math.min(1, (avance - 0.12) / 0.78);
+                dibujarTorreFondo(ctx, 640, 322, ts, ahoraBg);
+            }
+            capa(0.35, [[80, 440, 300, 130, '#51416f'], [520, 450, 360, 120, '#493a63'], [300, 460, 420, 100, '#3a2d55']]);
+            // riscos oscuros con hierba
+            for (const [rx, rw, rh, par] of [[0, 180, 120, 0.5], [270, 150, 150, 0.62], [520, 220, 112, 0.46], [710, 150, 162, 0.55]]) {
+                const off = -((cam.x * par) % (W + 320));
+                for (const sft of [off, off + W + 320]) {
+                    const x0 = rx + sft;
+                    if (x0 > W + 20 || x0 + rw < -20) continue;
+                    ctx.fillStyle = '#2a2040';
+                    ctx.beginPath(); ctx.moveTo(x0, 390); ctx.lineTo(x0 + rw * 0.22, 390 - rh); ctx.lineTo(x0 + rw * 0.72, 390 - rh * 0.82); ctx.lineTo(x0 + rw, 390); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = 'rgba(104, 142, 96, 0.55)';
+                    ctx.fillRect(x0 + rw * 0.22, 390 - rh, rw * 0.5, 4);
+                }
+            }
             Sonido.ambiente(0);
         } else {
             const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -1234,6 +1447,7 @@
         if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
         // boca de la cueva grande (meta de Colinas de la Pradera)
         if (nivel.bocaCueva) dibujarBocaCueva(ctx, META.x, META.y + 13, ahora);
+        if (nivel.bocaTorre) dibujarPuertaTorre(ctx, META.x, META.y + 13, ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
@@ -1445,7 +1659,7 @@
         ctx.restore();
         // meta: estrella dorada al final del mapa (con resplandor en la puerta del castillo)
         const bob = Math.sin(performance.now() / 260) * 3;
-        if (nivel.castillo) {
+        if (nivel.castillo || nivel.bocaTorre) {
             const rg = ctx.createRadialGradient(META.x, META.y, 2, META.x, META.y, 48);
             rg.addColorStop(0, 'rgba(255,224,102,0.55)'); rg.addColorStop(1, 'rgba(255,224,102,0)');
             ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(META.x, META.y, 48, 0, Math.PI * 2); ctx.fill();
@@ -1482,8 +1696,8 @@
                     : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
             }
             if (esUltimo) {
-                lineas.push('Has vencido a Rey Lancero y Madre Lanzarrocas en esta aventura.');
-                lineas.push('Próximamente: Saltarín Mayor, Guardián del Ácido y Capitán Cerbatana.');
+                lineas.push('Has vencido a Rey Lancero, Madre Lanzarrocas y Saltarín Mayor.');
+                lineas.push('Próximamente: Guardián del Ácido y Capitán Cerbatana.');
                 lineas.push('Enter: volver al inicio · R: repetir nivel');
             } else if (nivel.jefe) {
                 lineas.push(nivel.jefeAviso || `Te espera ${JEFES_NIVEL[nivel.jefe]}.`);

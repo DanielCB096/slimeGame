@@ -417,6 +417,78 @@
             ruido({ dur: 0.08, vol: 0.07, tipo: 'bandpass', f0: 1200, f1: 500, q: 1.5 });
         }
 
+        // --- Jefe 3: Saltarín Mayor (T3-08): boing que sube con n, silbido, bonk, pinchazo y derrota ---
+        function mayorSalta(n) {
+            const k = Math.max(1, Math.min(5, Number(n) || 1));
+            const p = 1 + 0.14 * (k - 1);
+            osc({ f0: 140 * p, f1: 470 * p, dur: 0.18, tipo: 'sine', vol: 0.17, ataque: 0.004 });
+            osc({ f0: 280 * p, f1: 940 * p, dur: 0.14, tipo: 'triangle', vol: 0.06, cuando: 0.01, ataque: 0.004 });
+            osc({ f0: 470 * p, f1: 330 * p, dur: 0.10, tipo: 'sine', vol: 0.08, cuando: 0.17, ataque: 0.004 });
+            ruido({ dur: 0.05, vol: 0.035, tipo: 'bandpass', f0: 900 * p, f1: 1400 * p, q: 2 });
+        }
+
+        function mayorCae() {
+            osc({ f0: 900, f1: 320, dur: 0.24, tipo: 'sine', vol: 0.07, ataque: 0.02, curva: 'lin' });
+            osc({ f0: 450, f1: 170, dur: 0.22, tipo: 'triangle', vol: 0.035, cuando: 0.02, ataque: 0.02 });
+            ruido({ dur: 0.16, vol: 0.028, tipo: 'bandpass', f0: 1100, f1: 500, q: 1.6, ataque: 0.03 });
+        }
+
+        function mayorAterriza() {
+            osc({ f0: 170, f1: 62, dur: 0.16, tipo: 'sine', vol: 0.19, ataque: 0.003 });
+            osc({ f0: 95, f1: 55, dur: 0.14, tipo: 'triangle', vol: 0.08, cuando: 0.01, ataque: 0.005 });
+            ruido({ dur: 0.1, vol: 0.09, tipo: 'lowpass', f0: 640, f1: 190, q: 0.9 });
+            // traqueteo de resortes
+            for (let i = 0; i < 3; i++) {
+                osc({ f0: 420 - i * 30, f1: 620 + i * 40, dur: 0.05, tipo: 'triangle', vol: 0.045 - i * 0.008, cuando: 0.07 + i * 0.045, ataque: 0.003 });
+            }
+        }
+
+        function mayorBonk() {
+            osc({ f0: 230, f1: 105, dur: 0.11, tipo: 'triangle', vol: 0.15, ataque: 0.002 });
+            ruido({ dur: 0.09, vol: 0.1, tipo: 'lowpass', f0: 560, f1: 170, q: 1.2 });
+            // estrellitas del bonk
+            osc({ f0: 1600, f1: 2100, dur: 0.11, tipo: 'triangle', vol: 0.055, cuando: 0.04, ataque: 0.004 });
+            osc({ f0: 2100, f1: 2500, dur: 0.1, tipo: 'sine', vol: 0.04, cuando: 0.09, ataque: 0.004 });
+        }
+
+        function mayorPinchado() {
+            // sproing metálico + desinflado cómico + cascabeleo
+            osc({ f0: 880, f1: 220, dur: 0.28, tipo: 'sawtooth', vol: 0.07, ataque: 0.004 });
+            osc({ f0: 520, f1: 130, dur: 0.34, tipo: 'sine', vol: 0.14, cuando: 0.04, ataque: 0.004 });
+            ruido({ dur: 0.12, vol: 0.11, tipo: 'bandpass', f0: 2200, f1: 900, q: 1.8 });
+            osc({ f0: 1300, f1: 1700, dur: 0.08, tipo: 'triangle', vol: 0.055, cuando: 0.12, ataque: 0.003 });
+            osc({ f0: 1700, f1: 1300, dur: 0.08, tipo: 'triangle', vol: 0.05, cuando: 0.21, ataque: 0.003 });
+            osc({ f0: 1450, f1: 1900, dur: 0.09, tipo: 'sine', vol: 0.04, cuando: 0.3, ataque: 0.003 });
+            ruido({ dur: 0.22, vol: 0.04, tipo: 'highpass', f0: 3600, f1: 4200, cuando: 0.12, ataque: 0.02 });
+        }
+
+        function mayorAturdido() {
+            // pío de mareo: dos notas que oscilan
+            osc({ f0: 330, f1: 250, dur: 0.16, tipo: 'sine', vol: 0.1, ataque: 0.01 });
+            osc({ f0: 250, f1: 340, dur: 0.18, tipo: 'sine', vol: 0.085, cuando: 0.17, ataque: 0.01 });
+            osc({ f0: 170, f1: 130, dur: 0.24, tipo: 'triangle', vol: 0.05, cuando: 0.04, ataque: 0.02 });
+            ruido({ dur: 0.14, vol: 0.03, tipo: 'bandpass', f0: 700, f1: 460, q: 1.5, cuando: 0.1 });
+        }
+
+        function mayorDerrota() {
+            // resorte gigante soltándose + jingle de victoria
+            osc({ f0: 700, f1: 110, dur: 0.38, tipo: 'sine', vol: 0.2, ataque: 0.004 });
+            osc({ f0: 360, f1: 80, dur: 0.36, tipo: 'triangle', vol: 0.09, cuando: 0.02, ataque: 0.004 });
+            ruido({ dur: 0.3, vol: 0.14, tipo: 'bandpass', f0: 1400, f1: 400, q: 1.4 });
+            for (let i = 0; i < 4; i++) {
+                osc({ f0: 520 - i * 60, f1: 880 + i * 80, dur: 0.09, tipo: 'triangle', vol: 0.055 - i * 0.008, cuando: 0.12 + i * 0.07, ataque: 0.003 });
+            }
+            const notas = [[523.25, 0.46], [659.25, 0.58], [783.99, 0.70], [1046.5, 0.82], [1318.5, 0.96]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.075, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.026, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.065], [1318.5, 0.052], [1568.0, 0.05]]) {
+                osc({ f0: f, f1: f, dur: 0.46, tipo: 'triangle', vol: v, cuando: 1.12, ataque: 0.012 });
+            }
+            ruido({ dur: 0.4, vol: 0.03, tipo: 'highpass', f0: 4200, cuando: 1.14, ataque: 0.05 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -657,6 +729,7 @@
             madreApunta, madreLanza, rocaCae, rocaRueda, pilarGolpe, pilarCae, madreEnojo, puenteCae, tablaCruje, tablaCae,
             picosPaso, picosPincho, picosDerrota, rocaApuntar, rocaLanzar, rocaVuelo, rocaImpacto, rocaGolpe,
             lanzarrocasDerrota, saltarinSalto, saltarinAterriza, saltarinDerrota, dardoAviso, dardoDisparo, dardoImpacto, dardoGolpe,
+            mayorSalta, mayorCae, mayorAterriza, mayorBonk, mayorPinchado, mayorAturdido, mayorDerrota,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -700,6 +773,7 @@
         'madreApunta', 'madreLanza', 'rocaCae', 'rocaRueda', 'pilarGolpe', 'pilarCae', 'madreEnojo', 'puenteCae', 'tablaCruje', 'tablaCae',
         'picosPaso', 'picosPincho', 'picosDerrota', 'rocaApuntar', 'rocaLanzar', 'rocaVuelo', 'rocaImpacto', 'rocaGolpe',
         'lanzarrocasDerrota', 'saltarinSalto', 'saltarinAterriza', 'saltarinDerrota', 'dardoAviso', 'dardoDisparo', 'dardoImpacto', 'dardoGolpe',
+        'mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

@@ -4,7 +4,7 @@
 (() => {
     'use strict';
     const { C, createPlayer, step } = window.Controlador;
-    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
+    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, ARENA_SALTARIN, CFG_SALTARIN, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena } = window.Jefes;
     const Sonido = window.Sonido || {};
     const Particulas = window.Particulas;
     const azar = (a, b) => a + Math.random() * (b - a);
@@ -25,6 +25,8 @@
     const madreImg = new Image(); madreImg.src = 'jefe_lanzarrocas.png'; // Jefe 2: 4 col x 6 filas de 112x112
     const rocaImg = new Image(); rocaImg.src = 'roca_gigante.png';      // 8 frames de 64x64
     const pilarImg = new Image(); pilarImg.src = 'pilar.png';           // 5 frames de 32x252
+    const saltarinImg = new Image(); saltarinImg.src = 'jefe_saltarin.png'; // Jefe 3: 6 col x 7 filas de 96x96
+    const techoImg = new Image(); techoImg.src = 'techo_pinchos.png';       // 2 frames de 48x48 (techo con pinchos)
 
     // Hoja jefe_lancero.png: espejo de jefe_lancero.json (4 columnas x 6 filas, cuadros 320x240).
     const REY = {
@@ -43,6 +45,19 @@
     const ANIM_ESTADO = { patrulla: 'patrulla', aviso: 'aviso', embestida: 'embestida', estrellado: 'estrellado', enojo: 'enojo', derrota: 'derrota', vuelve: 'patrulla', finta: 'patrulla' };
     // Jefe 2: la Madre se dibuja a 0.78x para que la roca en alto quede por debajo del HUD.
     const ESCALA_MADRE = 0.78;
+    // Jefe 3: hoja jefe_saltarin.png (6 columnas x 7 filas, cuadros 96x96, ancla pies (48, 90)).
+    const SALTARIN = {
+        cuadro: 96, ancla: { x: 48, y: 90 }, escala: 1.0,
+        anim: {
+            sigue: { fila: 0, n: 4, fps: 8, bucle: true },
+            salta: { fila: 1, n: 2, fps: 12, bucle: true },
+            cae: { fila: 2, n: 2, fps: 10, bucle: true },
+            aterriza: { fila: 3, n: 3, fps: 12, bucle: false },
+            pinchado: { fila: 4, n: 4, fps: 8, bucle: false },
+            aturdido: { fila: 5, n: 2, fps: 6, bucle: true },
+            derrota: { fila: 6, n: 6, fps: 3.4, bucle: false }
+        }
+    };
 
     const NOMBRES = { dummy: 'Jefe de prueba', lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
@@ -62,6 +77,7 @@
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
+    let saltAturdido = 0; // T3-07: segundos que el Saltarín Mayor se ve mareado tras soltarse de los pinchos
 
     // --- Piso de los jefes (T0-04) ----------------------------------------
     const leerPiso = () => { try { const d = JSON.parse(localStorage.getItem(CLAVE_PISO) || '{}'); return Array.isArray(d.derrotados) ? d.derrotados.filter((t) => CADENA.includes(t)) : []; } catch (e) { return []; } };
@@ -109,18 +125,19 @@
 
     // --- Reinicio de arena ---------------------------------------------------
     function reiniciar(tipo = 'lancero') {
-        arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : ARENA_PRUEBA);
+        arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : (tipo === 'saltarin' ? ARENA_SALTARIN : ARENA_PRUEBA));
         solido = solidAtArena(arena);
         p = createPlayer(arena.spawn.x, arena.spawn.y);
         jefe = crearJefe(tipo, arena);
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
-        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
+        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false; saltAturdido = 0;
         mensaje = ''; msgT = 0;
         if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
         else if (tipo === 'lanzarrocas') ponerMensaje('Ponte junto a un pilar para que las rocas lo golpeen.', 4.8);
+        else if (tipo === 'saltarin') ponerMensaje('Copia tus saltos: llévalo bajo los pinchos del techo y salta allí.', 4.8);
     }
     function repetirArena() {
         const tipo = jefe.tipo;
@@ -156,7 +173,7 @@
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
     window.__njEstado = () => ({
         jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround },
-        jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y },
+        jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y, n: jefe.n || 0 },
         pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
         intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver
@@ -289,6 +306,54 @@
                 Particulas.polvo(fx, 520, 384, { n: 14, escala: 1.9 });
                 Particulas.astillas(fx, 520, 360, 8, { dir: 1 });
                 break;
+            // --- Jefe 3: El Saltarín Mayor ---
+            case 'mayorSalta':
+                if (Sonido.mayorSalta) Sonido.mayorSalta(e.n);
+                Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 4, escala: 1.0, vy: -18 });
+                if (e.n >= 5 && intentos === 1 && tiempo < 14) ponerMensaje('¡Ya salta hasta el techo! Llévalo bajo los pinchos.', 2.2);
+                break;
+            case 'mayorCae':
+                if (Sonido.mayorCae) Sonido.mayorCae();
+                break;
+            case 'mayorAterriza':
+                if (Sonido.mayorAterriza) Sonido.mayorAterriza();
+                shake = Math.max(shake, 5.5);
+                Particulas.polvo(fx, jefe.x - 20, 389, { n: 5, vx: -46, escala: 1.25 });
+                Particulas.polvo(fx, jefe.x + 20, 389, { n: 5, vx: 46, escala: 1.25 });
+                Particulas.polvo(fx, jefe.x, 387, { n: 4, escala: 1.0, vy: -22 });
+                break;
+            case 'mayorBonk':
+                if (Sonido.mayorBonk) Sonido.mayorBonk();
+                shake = Math.max(shake, 4);
+                Particulas.estrellasOrbitales(fx, e.x || jefe.x, 52, { n: 3, rx: 26, ry: 8, dur: 0.5 });
+                Particulas.polvo(fx, e.x || jefe.x, 40, { n: 3, escala: 0.8, vy: 16 });
+                if (intentos === 1 && tiempo < 12) ponerMensaje('¡Bonk! El techo liso no le hace daño: buscad los pinchos.', 2.0);
+                break;
+            case 'mayorPinchado': {
+                if (Sonido.mayorPinchado) Sonido.mayorPinchado();
+                shake = Math.max(shake, 9); freeze = Math.max(freeze, 2); flash = Math.max(flash, 0.55);
+                const px = e.x || jefe.x;
+                Particulas.chispasImpacto(fx, px, 44, -1, { n: 6 });
+                Particulas.chispasImpacto(fx, px, 44, 1, { n: 6 });
+                Particulas.astillas(fx, px, 40, 4, { dir: 1 });
+                Particulas.estrellasOrbitales(fx, px, 96, { n: 4, rx: 34, ry: 10, dur: 1.0, sigue: true, dy: -70 });
+                const quedan = Math.max(0, CFG_SALTARIN.VIDAS - e.golpes);
+                ponerMensaje(quedan > 0
+                    ? `¡Pinchado! Le ${quedan === 1 ? 'queda 1 resorte' : 'quedan ' + quedan + ' resortes'}.`
+                    : '¡Último pinchazo! El Saltarín Mayor se desinfla...', 2.0);
+                break;
+            }
+            case 'mayorAturdido':
+                if (Sonido.mayorAturdido) Sonido.mayorAturdido();
+                saltAturdido = 0.9;
+                Particulas.polvo(fx, jefe.x, 388, { n: 4, escala: 0.9 });
+                break;
+            case 'mayorDerrota':
+                if (Sonido.mayorDerrota) Sonido.mayorDerrota();
+                shake = Math.max(shake, 10); flash = Math.max(flash, 0.5);
+                Particulas.polvo(fx, jefe.x, 388, { n: 10, escala: 1.6 });
+                Particulas.estrellasOrbitales(fx, jefe.x, jefe.y - 40, { n: 5, rx: 42, ry: 12, dur: 1.2 });
+                break;
             default:
                 break;
             }
@@ -314,6 +379,7 @@
     function update() {
         if (saliendo) return;
         if (invuln > 0) invuln -= C.DT;
+        if (saltAturdido > 0) saltAturdido -= C.DT;
         tiempo += C.DT;
         if (msgT > 0) msgT -= C.DT;
         const input = {
@@ -684,6 +750,118 @@
         }
     }
 
+    // ---- Jefe 3: El Saltarín Mayor (techo de pinchos en una arena al atardecer) ----
+    function dibujarArenaSaltarin(t) {
+        // cielo de atardecer
+        const g = ctx.createLinearGradient(0, 0, 0, 390);
+        g.addColorStop(0, '#2f2454'); g.addColorStop(0.42, '#8c3f6a'); g.addColorStop(0.72, '#e8784a'); g.addColorStop(1, '#ffc56e');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // sol bajo
+        ctx.fillStyle = 'rgba(255, 226, 150, 0.26)'; ctx.beginPath(); ctx.arc(628, 306, 92, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(628, 306, 56, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 250, 220, 0.55)'; ctx.beginPath(); ctx.arc(612, 290, 16, 0, Math.PI * 2); ctx.fill();
+        // nubes cálidas
+        for (const [nx, ny, ns] of [[110, 128, 1.0], [350, 104, 0.7], [520, 150, 0.55], [710, 116, 0.8]]) {
+            ctx.fillStyle = 'rgba(255, 232, 214, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(nx, ny, 36 * ns, 12 * ns, 0, 0, Math.PI * 2);
+            ctx.ellipse(nx - 22 * ns, ny + 4 * ns, 20 * ns, 9 * ns, 0, 0, Math.PI * 2);
+            ctx.ellipse(nx + 22 * ns, ny + 3 * ns, 22 * ns, 10 * ns, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // torre lejana (del Saltarín Mayor) en silueta
+        ctx.fillStyle = '#432e5c';
+        ctx.fillRect(74, 236, 52, 154);
+        ctx.beginPath(); ctx.moveTo(62, 238); ctx.lineTo(100, 186); ctx.lineTo(138, 238); ctx.closePath(); ctx.fill();
+        for (let bx = 68; bx < 130; bx += 14) ctx.fillRect(bx, 224, 9, 14);
+        ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.moveTo(94, 276); ctx.lineTo(94, 262); ctx.quadraticCurveTo(100, 254, 106, 262); ctx.lineTo(106, 276); ctx.closePath(); ctx.fill();
+        // colinas
+        ctx.fillStyle = '#4c3160';
+        ctx.beginPath(); ctx.ellipse(140, 400, 260, 96, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(690, 400, 280, 110, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#36264c';
+        ctx.beginPath(); ctx.ellipse(410, 410, 340, 84, 0, Math.PI, Math.PI * 2); ctx.fill();
+        // suelo de piedra del atardecer
+        if (tilesImg.complete && tilesImg.naturalWidth) {
+            for (let y = 390; y < 450; y += 32) for (let x = 0; x < 800; x += 32) ctx.drawImage(tilesImg, 5 * 32, 0, 32, 32, x, y, 32, 32);
+            ctx.fillStyle = 'rgba(46, 26, 54, 0.46)'; ctx.fillRect(0, 390, 800, 60);
+        } else { ctx.fillStyle = '#3d3048'; ctx.fillRect(0, 390, 800, 60); }
+        ctx.fillStyle = 'rgba(255, 206, 150, 0.22)'; ctx.fillRect(0, 390, 800, 3);
+        ctx.fillStyle = 'rgba(16, 10, 26, 0.32)'; ctx.fillRect(0, 393, 800, 4);
+        // banda del techo (y = 0..34) de piedra, continua
+        ctx.fillStyle = '#6f668c'; ctx.fillRect(0, 0, 800, 34);
+        ctx.fillStyle = '#9c92b8'; ctx.fillRect(0, 0, 800, 6);
+        ctx.fillStyle = '#3b3256'; ctx.fillRect(0, 28, 800, 6);
+        ctx.strokeStyle = 'rgba(40, 32, 62, 0.55)'; ctx.lineWidth = 2;
+        for (let x = 24; x < 800; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 34); ctx.stroke(); }
+        for (let x = 0; x < 800; x += 96) { ctx.fillStyle = 'rgba(210, 202, 232, 0.22)'; ctx.fillRect(x + 12, 16, 18, 4); }
+        // tramos de pinchos colgando (x dentro de arena.techoPinchos)
+        for (const z of (arena.techoPinchos || [])) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(z.x0, 0, z.x1 - z.x0, 48); ctx.clip();
+            const cuadro = (t % 1.6) < 0.2 ? 1 : 0;
+            if (techoImg.complete && techoImg.naturalWidth) {
+                for (let x = Math.floor(z.x0 / 48) * 48; x < z.x1; x += 48) ctx.drawImage(techoImg, cuadro * 48, 0, 48, 48, x, 0, 48, 48);
+            } else {
+                ctx.fillStyle = '#262036'; ctx.fillRect(z.x0, 0, z.x1 - z.x0, 34);
+                ctx.fillStyle = '#c4ccde';
+                for (let x = z.x0 + 6; x < z.x1; x += 12) {
+                    ctx.beginPath(); ctx.moveTo(x - 5, 34); ctx.lineTo(x, 47); ctx.lineTo(x + 5, 34); ctx.closePath(); ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+    }
+
+    function frameSaltarin() {
+        let est = jefe.estado;
+        if (est === 'sigue' && saltAturdido > 0) est = 'aturdido';
+        if (est === 'pinchado') {
+            // 4 cuadros en los primeros 0.4 s y luego se queda colgado con el último
+            return { fila: SALTARIN.anim.pinchado.fila, col: Math.min(3, Math.floor(jefe.estadoT / 0.1)) };
+        }
+        const a = SALTARIN.anim[est] || SALTARIN.anim.sigue;
+        let f = Math.floor(Math.max(0, jefe.estadoT) * a.fps);
+        f = a.bucle ? (f % a.n) : Math.min(a.n - 1, f);
+        return { fila: a.fila, col: f };
+    }
+
+    function dibujarSaltarin(t) {
+        if (!jefe || jefe.tipo !== 'saltarin') return;
+        const s = SALTARIN.escala;
+        const bx = Math.round(jefe.x), by = Math.round(jefe.y);
+        // sombra en el suelo: se encoge cuando el jefe está en lo alto
+        const altura = Math.max(0, 390 - jefe.y);
+        const sh = Math.max(0.4, 1 - altura / 420);
+        ctx.fillStyle = 'rgba(10, 8, 24, 0.28)';
+        ctx.beginPath(); ctx.ellipse(bx, 391, 30 * sh, 7 * sh, 0, 0, Math.PI * 2); ctx.fill();
+        const { fila, col } = frameSaltarin();
+        ctx.save();
+        ctx.translate(bx, by);
+        if (jefe.dir < 0) ctx.scale(-1, 1);
+        if (saltarinImg.complete && saltarinImg.naturalWidth) {
+            ctx.drawImage(saltarinImg, col * 96, fila * 96, 96, 96, -48 * s, -90 * s, 96 * s, 96 * s);
+        } else {
+            // respaldo vectorial sin imagen
+            ctx.fillStyle = '#f48428'; ctx.beginPath(); ctx.ellipse(0, -24, 26, 24, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-9, -32, 5, 0, Math.PI * 2); ctx.arc(9, -32, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#2c1a16'; ctx.beginPath(); ctx.arc(-9, -32, 2.2, 0, Math.PI * 2); ctx.arc(9, -32, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        // T3-09/T3-12: marcas de resorte sobre la cabeza según n (aviso de altura)
+        if (jefe.estado !== 'derrota' && jefe.estado !== 'pinchado') {
+            const n = jefe.n || 0;
+            const py = Math.max(58, by - 84);
+            const x0 = Math.round(bx - 22);
+            for (let k = 0; k < 5; k++) {
+                ctx.beginPath(); ctx.arc(x0 + k * 10, py, k < n ? 3.4 : 2.4, 0, Math.PI * 2);
+                ctx.fillStyle = k < n ? (n >= 5 ? '#ff6a52' : '#ffc247') : 'rgba(22, 14, 38, 0.42)';
+                ctx.fill();
+                if (k < n) { ctx.strokeStyle = 'rgba(70, 28, 16, 0.7)'; ctx.lineWidth = 1.4; ctx.stroke(); }
+            }
+        }
+    }
+
     function dibujarFondoPrueba() {
         const g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, '#7fb6de'); g.addColorStop(1, '#d9eef7');
@@ -696,6 +874,7 @@
         const info = infoJefe(jefe);
         const esRey = jefe.tipo === 'lancero';
         const esMadre = jefe.tipo === 'lanzarrocas';
+        const esSaltarin = jefe.tipo === 'saltarin';
         // barra superior estilo concepto: Jefe / nombre / vida / intentos / tiempo / vidas
         ctx.fillStyle = 'rgba(40, 48, 68, 0.90)'; ctx.fillRect(0, 0, W, 34);
         ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(0, 33, W, 1);
@@ -740,6 +919,15 @@
             }
             x += max * (bw + gap) + 8;
             texto(`${info.vida}/${max}`, '#dfe6f4', fBold13, 18);
+            if (esSaltarin) {
+                texto('saltos:', '#dfe6f4', fBold13, 6);
+                const n = jefe.n || 0;
+                for (let k = 0; k < 5; k++) {
+                    ctx.fillStyle = k < n ? (n >= 5 ? '#ff6a52' : '#ffc247') : 'rgba(255,255,255,0.16)';
+                    ctx.fillRect(x + k * 9, y - 4, 6, 9);
+                }
+                x += 5 * 9 + 12;
+            }
             texto(`intentos: ${intentos}`, '#c7d0e2', fBold13, 16);
             texto(`t: ${tiempo.toFixed(1)} s`, '#c7d0e2', fBold13, 16);
         }
@@ -839,6 +1027,9 @@
         } else if (jefe.tipo === 'lanzarrocas') {
             dibujarArenaMadre(tiempo);
             dibujarMadre(tiempo);
+        } else if (jefe.tipo === 'saltarin') {
+            dibujarArenaSaltarin(tiempo);
+            dibujarSaltarin(tiempo);
         } else {
             dibujarFondoPrueba();
             bloqueRect(arena.suelo);

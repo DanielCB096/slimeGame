@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
     ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
     ARENA_LANZARROCAS, CFG_LANZARROCAS,
+    ARENA_SALTARIN, CFG_SALTARIN,
     TIPOS, direccionPilar, crearJefe, actualizarJefe,
     tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 } = require('./jefes.js');
@@ -605,6 +606,170 @@ test('T2-11: una roca que sale de la pantalla no daña ni golpea pilares; solo r
     assert.equal(golpes[0].pilar, 'izq');
     assert.equal(j.pilares[0].vida, 3);
     assert.equal(j.rocas.length, 0, 'la roca se rompe en el choque');
+});
+
+// ---------------------------------------------------------------------------
+// Jefe 3 - El Saltarín Mayor (T3-01..T3-11)
+// ---------------------------------------------------------------------------
+const pjSalt = (x = 500) => ({ x, y: 390, onGround: true, vy: 0 });
+// Simula un salto del jugador: un tick en el suelo (fija prevSuelo) y otro en el aire subiendo.
+function copiarSalto(j, x = 500) {
+    actualizarJefe(j, pjSalt(x), DT, null);
+    const ev = [];
+    actualizarJefe(j, { x, y: 389, onGround: false, vy: -230 }, DT, null);
+    ev.push(...j.eventos);
+    return ev;
+}
+function hastaEstado(j, estados, max = 600, x = 500) {
+    const ev = [];
+    let k = 0;
+    while (!estados.includes(j.estado) && k < max) {
+        actualizarJefe(j, { x, y: 390, onGround: true, vy: 0 }, DT, null);
+        ev.push(...j.eventos);
+        k++;
+    }
+    return ev;
+}
+
+test('T3-01: la arena del Saltarín Mayor tiene suelo, techo de pinchos por tramos y huecos lisos', () => {
+    assert.equal(ARENA_SALTARIN.ancho, 800);
+    assert.equal(ARENA_SALTARIN.suelo.y, 390);
+    assert.equal(ARENA_SALTARIN.techoY, 34);
+    assert.deepEqual(ARENA_SALTARIN.techoPinchos.map((z) => [z.x0, z.x1]), [[100, 290], [370, 520], [600, 760]]);
+    // huecos lisos entre los tramos: 0..100, 290..370, 520..600, 760..800
+    const j = crearJefe('saltarin', ARENA_SALTARIN);
+    assert.equal(j.estado, 'sigue');
+    assert.equal(j.vida, 3);
+    assert.equal(j.vidaMax, 3);
+    assert.equal(j.n, 0);
+    assert.equal(j.pinchazos, 0);
+    assert.equal(j.y, 390);
+    assert.equal(crearJefe('saltarin').arena.id, 'saltarin');
+});
+
+test('T3-02: sigue al jugador a 55 px/s, se para a 40 px y cada salto del jugador dispara un salto del jefe', () => {
+    const j = crearJefe('saltarin', ARENA_SALTARIN);
+    j.x = 160;
+    const pj = pjSalt(300);
+    for (let k = 0; k < 30; k++) actualizarJefe(j, pj, DT, null); // 0.5 s
+    assert.ok(Math.abs(j.x - (160 + 55 * 0.5)) < 0.01, 'avanza a 55 px/s: ' + j.x);
+    assert.equal(j.dir, 1);
+    for (let k = 0; k < 240; k++) actualizarJefe(j, pj, DT, null);
+    assert.equal(j.x, 300 - CFG_SALTARIN.PARADA, 'se para a 40 px del jugador');
+    assert.equal(j.estado, 'sigue');
+    // el jugador cae (no salta): no dispara nada
+    actualizarJefe(j, { x: 300, y: 390, onGround: false, vy: 120 }, DT, null);
+    assert.equal(j.estado, 'sigue');
+    // el jugador salta: el jefe salta al instante con n=1 y altura 90
+    const ev = copiarSalto(j, 300);
+    assert.ok(ev.some((e) => e.tipo === 'mayorSalta' && e.n === 1 && e.altura === CFG_SALTARIN.ALTURAS[0]));
+    assert.equal(j.estado, 'salta');
+    assert.ok(Math.abs(j.vy + Math.sqrt(2 * CFG_SALTARIN.GRAVEDAD * 90)) < 1e-6);
+});
+
+test('T3-03/T3-11: las alturas crecen con n (90,140,190,240,300); con n=3 no llega al techo y con n=5 sí', () => {
+    const j = crearJefe('saltarin', ARENA_SALTARIN);
+    j.x = 330; // hueco liso seguro (290..370) para medir alturas sin pincharse
+    const pj = pjSalt(500);
+    const esperadas = [90, 140, 190, 240];
+    for (let n = 1; n <= 4; n++) {
+        const ev = copiarSalto(j, 500);
+        const e = ev.find((x) => x.tipo === 'mayorSalta');
+        assert.ok(e, 'salto ' + n);
+        assert.equal(e.n, n);
+        assert.equal(e.altura, esperadas[n - 1]);
+        let minY = j.y;
+        let ev2 = [];
+        let k = 0;
+        while (j.estado !== 'sigue' && k < 400) {
+            actualizarJefe(j, pj, DT, null);
+            minY = Math.min(minY, j.y);
+            ev2.push(...j.eventos);
+            k++;
+        }
+        const altura = 390 - minY;
+        assert.ok(Math.abs(altura - esperadas[n - 1]) < 6, 'salto n=' + n + ' sube ~' + esperadas[n - 1] + ' px (subió ' + altura.toFixed(1) + ')');
+        assert.equal(ev2.some((x) => x.tipo === 'mayorPinchado' || x.tipo === 'mayorBonk'), false, 'n=' + n + ' no llega al techo');
+        assert.ok(minY - CFG_SALTARIN.ALTO_CABEZA > ARENA_SALTARIN.techoY, 'la coronilla no toca el techo con n=' + n);
+        assert.equal(j.n, n, 'el contador se conserva entre saltos');
+    }
+    // 5.º salto: n=5 (300 px) llega al techo; en hueco liso solo hace bonk
+    const ev5 = copiarSalto(j, 500);
+    const e5 = ev5.find((x) => x.tipo === 'mayorSalta');
+    assert.equal(e5.n, 5);
+    assert.equal(e5.altura, 300);
+    const evBonk = hastaEstado(j, ['sigue'], 500, 500);
+    assert.equal(evBonk.some((x) => x.tipo === 'mayorBonk'), true, 'en hueco liso: bonk');
+    assert.equal(evBonk.some((x) => x.tipo === 'mayorPinchado'), false);
+    assert.equal(j.pinchazos, 0, 'el bonk no suma pinchazo');
+    assert.equal(j.n, 5, 'n no baja con el bonk');
+    // 6.º salto: el contador está al máximo (5) y sigue en 5
+    const ev6 = copiarSalto(j, 500);
+    assert.equal(ev6.find((x) => x.tipo === 'mayorSalta').n, 5);
+    hastaEstado(j, ['sigue'], 500, 500);
+    // con n=5 bajo pinchos: se pincha al tocar el techo
+    const j2 = crearJefe('saltarin', ARENA_SALTARIN);
+    j2.x = 200; j2.n = 4;
+    copiarSalto(j2, 500);
+    const evP = hastaEstado(j2, ['pinchado'], 400, 500);
+    assert.ok(evP.some((e) => e.tipo === 'mayorPinchado' && e.golpes === 1 && Math.abs(e.x - 200) < 2));
+    assert.equal(j2.y, ARENA_SALTARIN.techoY + CFG_SALTARIN.ALTO_CABEZA, 'clavado en el techo');
+    assert.equal(j2.pinchazos, 1);
+    assert.equal(j2.vida, 2);
+    assert.equal(j2.estado, 'pinchado');
+});
+
+test('T3-04: el pinchazo reinicia n; a los 1.2 s se suelta, cae y sigue; 3 pinchazos lo derrotan', () => {
+    const j = crearJefe('saltarin', ARENA_SALTARIN);
+    const pj = pjSalt(500);
+    for (let golpe = 1; golpe <= 3; golpe++) {
+        j.x = 200; j.y = 390; j.vy = 0; j.estado = 'sigue'; j.estadoT = 0; j.n = 4; j.prevSuelo = true;
+        copiarSalto(j, 500);
+        let ev = hastaEstado(j, ['pinchado'], 300, 500);
+        assert.equal(j.estado, 'pinchado');
+        assert.equal(j.pinchazos, golpe);
+        assert.equal(j.vida, 3 - golpe);
+        // colgado: inofensivo
+        assert.equal(tocaJefe(j, { x: 200, y: 390 }), false, 'pinchado no daña');
+        // se queda colgado 0.6 s y luego cae; a los 1.2 s sale del estado
+        const evFin = [];
+        let k = 0;
+        const objetivo = golpe < 3 ? ['sigue'] : ['derrota'];
+        while (!objetivo.includes(j.estado) && k < 200) {
+            actualizarJefe(j, pj, DT, null);
+            evFin.push(...j.eventos);
+            k++;
+        }
+        assert.equal(j.estado, golpe < 3 ? 'sigue' : 'derrota');
+        assert.equal(j.y, 390, 'vuelve al suelo');
+        assert.equal(j.n, 0, 'el contador se reinicia tras cada pinchazo');
+        if (golpe < 3) assert.ok(evFin.some((e) => e.tipo === 'mayorAturdido'));
+        else assert.ok(evFin.some((e) => e.tipo === 'mayorDerrota'));
+    }
+    assert.equal(j.vida, 0);
+    assert.equal(j.victoria, false, 'aún no es victoria hasta terminar la animación de derrota');
+    for (let k = 0; k < Math.round(CFG_SALTARIN.DERROTA / DT) + 2; k++) actualizarJefe(j, pj, DT, null);
+    assert.equal(j.estado, 'derrota');
+    assert.equal(j.victoria, true);
+    assert.equal(tocaJefe(j, { x: j.x, y: 390 }), false, 'derrotado no daña');
+});
+
+test('T3-05: el cuerpo del Saltarín Mayor daña al tocarlo (salvo pinchado/derrota) y se puede saltar por encima', () => {
+    const j = crearJefe('saltarin', ARENA_SALTARIN);
+    j.x = 300; j.y = 390; j.estado = 'sigue';
+    assert.equal(tocaJefe(j, { x: 320, y: 390 }), true, 'a 20 px del centro daña');
+    assert.equal(tocaJefe(j, { x: 300 + CFG_SALTARIN.CONTACTO_X, y: 390 }), true, 'justo en el borde');
+    assert.equal(tocaJefe(j, { x: 331, y: 390 }), false, 'a 31 px ya no toca');
+    assert.equal(tocaJefe(j, { x: 300, y: 328 }), true, 'a la altura de la coronilla toca');
+    assert.equal(tocaJefe(j, { x: 300, y: 325 }), false, 'saltando muy alto por encima lo libra');
+    j.y = 200; // en lo alto del salto: el jugador en el suelo está a salvo
+    assert.equal(tocaJefe(j, { x: 300, y: 390 }), false);
+    j.y = 388; // cayendo encima del jugador: daña
+    assert.equal(tocaJefe(j, { x: 300, y: 390 }), true);
+    j.estado = 'pinchado';
+    assert.equal(tocaJefe(j, { x: 300, y: 390 }), false);
+    j.estado = 'derrota';
+    assert.equal(tocaJefe(j, { x: 300, y: 390 }), false);
 });
 
 test('T1-11: el salto del slime (65 px) supera el alto del hitbox (42 px) en el punto justo', () => {

@@ -75,6 +75,36 @@ const CFG_LANZARROCAS = Object.freeze({
     CAIDA_X: 16          // semiancho de la roca en vuelo
 });
 
+// T3-01: arena de El Saltarín Mayor. Techo con tramos de pinchos y huecos lisos seguros.
+const ARENA_SALTARIN = Object.freeze({
+    id: 'saltarin',
+    ancho: 800,
+    alto: 450,
+    suelo: { x: 0, y: 390, w: 800, h: 60 },
+    techoY: 34,
+    techoPinchos: [
+        { x0: 100, x1: 290 },
+        { x0: 370, x1: 520 },
+        { x0: 600, x1: 760 }
+    ],
+    plataformas: [], paredes: [],
+    spawn: { x: 100, y: 390 },
+    salida: { x: 400, y: 40 }
+});
+
+// Ajustes de El Saltarín Mayor (Jefe 3): copia tus saltos; la altura crece con n (máx. 5).
+const CFG_SALTARIN = Object.freeze({
+    VEL: 55, PARADA: 40,            // sigue al jugador a 55 px/s y se para a 40 px (fuera del contacto)
+    ALTURAS: [90, 140, 190, 240, 300],
+    GRAVEDAD: 900,
+    ALTO_CABEZA: 62,                 // desde los pies a la coronilla (para tocar el techo en y=34)
+    ATERRIZA: 0.25,
+    PINCHADO: 1.2, COLGADO: 0.6,
+    DERROTA: 1.8,
+    VIDAS: 3,                        // 3 pinchazos y cae
+    CONTACTO_X: 30, CONTACTO_ALTO: 62
+});
+
 // Ajustes del Rey Lancero (T1-03/T1-04/T1-05 y pulido T1-12).
 // T1-12: durante el aviso se coloca a AVISO_DIST del jugador (paso atrás si está
 // demasiado cerca) para que el salto justo al empezar la embestida siempre funcione;
@@ -107,6 +137,7 @@ function crearJefe(tipo, arena) {
     let a = arena || ARENA_PRUEBA;
     if (tipo === 'lancero' && !(a.pinchos && a.pinchos.length && a.patrulla)) a = ARENA_LANCERO;
     if (tipo === 'lanzarrocas' && !(a.pilares && a.pilares.length && a.plataformaMadre)) a = ARENA_LANZARROCAS;
+    if (tipo === 'saltarin' && !(a.techoPinchos && a.suelo)) a = ARENA_SALTARIN;
     const j = {
         tipo, arena: a, x: 400, y: a.suelo ? a.suelo.y : 390, vx: 0, vy: 0, dir: -1,
         fase: 1, vida: 3, vidaMax: 3, golpes: 0, activo: true, victoria: false, t: 0,
@@ -135,6 +166,16 @@ function crearJefe(tipo, arena) {
         j.rocas = [];
         j.enojoAnunciado = false;
         j.fase = 1;
+    } else if (tipo === 'saltarin') {
+        j.vida = CFG_SALTARIN.VIDAS;
+        j.vidaMax = CFG_SALTARIN.VIDAS;
+        j.pinchazos = 0; j.golpes = 0;
+        j.n = 0;                       // saltos copiados seguidos (define la altura)
+        j.vy = 0;
+        j.x = 480; j.y = a.suelo.y;
+        j.estado = 'sigue'; j.estadoT = 0;
+        j.dir = -1;
+        j.prevSuelo = null;
     }
     return j;
 }
@@ -447,6 +488,114 @@ function tocaRoca(j, player) {
     return null;
 }
 
+// --- El Saltarín Mayor (lógica pura, Jefe 3) --------------------------------
+// Copia cada salto del jugador (suelo -> aire con vy < 0) mientras está en `sigue`.
+// La altura crece con n: 90, 140, 190, 240 y 300 px (máx. 5). Si la coronilla entra
+// en un tramo de pinchos del techo se queda pinchado; si llega a un hueco liso, solo bonk.
+function enTramoPinchos(A, x) {
+    return (A.techoPinchos || []).some((z) => x >= z.x0 && x <= z.x1);
+}
+
+function actualizarSaltarin(j, player, dt) {
+    const CFG = CFG_SALTARIN;
+    const A = (j.arena && j.arena.techoPinchos) ? j.arena : ARENA_SALTARIN;
+    const sueloY = A.suelo ? A.suelo.y : 390;
+    const techoY = A.techoY == null ? 34 : A.techoY;
+    const ancho = A.ancho || 800;
+    const px = player ? player.x : j.x;
+
+    if (j.prevSuelo === null || j.prevSuelo === undefined) j.prevSuelo = player ? Boolean(player.onGround) : true;
+    const saltoJugador = Boolean(j.prevSuelo && player && !player.onGround && player.vy < 0);
+    j.prevSuelo = player ? Boolean(player.onGround) : j.prevSuelo;
+
+    j.estadoT += dt;
+
+    const pinchar = (yContacto) => {
+        j.y = yContacto; j.vy = 0;
+        j.pinchazos += 1;
+        j.vida = Math.max(0, CFG.VIDAS - j.pinchazos);
+        j.golpes = j.pinchazos;
+        entrar(j, 'pinchado', 'mayorPinchado');
+        const ev = j.eventos[j.eventos.length - 1];
+        ev.golpes = j.pinchazos; ev.x = j.x; ev.y = techoY;
+    };
+    const bonk = () => {
+        j.y = techoY + CFG.ALTO_CABEZA; j.vy = 0;
+        entrar(j, 'cae', 'mayorBonk');
+        j.eventos[j.eventos.length - 1].x = j.x;
+    };
+
+    switch (j.estado) {
+    case 'sigue': {
+        j.dir = px >= j.x ? 1 : -1;
+        const dist = Math.abs(px - j.x);
+        if (dist > CFG.PARADA) j.x = clamp(j.x + j.dir * Math.min(CFG.VEL * dt, dist - CFG.PARADA), CFG.CONTACTO_X, ancho - CFG.CONTACTO_X);
+        if (saltoJugador) {
+            j.n = Math.min(CFG.ALTURAS.length, j.n + 1);
+            const h = CFG.ALTURAS[j.n - 1];
+            j.vy = -Math.sqrt(2 * CFG.GRAVEDAD * h);
+            entrar(j, 'salta', 'mayorSalta');
+            const ev = j.eventos[j.eventos.length - 1];
+            ev.n = j.n; ev.altura = h; ev.x = j.x;
+        }
+        break;
+    }
+    case 'salta': {
+        // integración exacta (y(t+dt) = y + vy*dt + g*dt²/2) para que la altura sea la pedida
+        j.y += j.vy * dt + 0.5 * CFG.GRAVEDAD * dt * dt;
+        j.vy += CFG.GRAVEDAD * dt;
+        if (j.y - CFG.ALTO_CABEZA <= techoY) {
+            if (enTramoPinchos(A, j.x)) pinchar(techoY + CFG.ALTO_CABEZA);
+            else bonk();
+            break;
+        }
+        if (j.vy >= 0) { entrar(j, 'cae', 'mayorCae'); j.eventos[j.eventos.length - 1].x = j.x; }
+        break;
+    }
+    case 'cae': {
+        j.y += j.vy * dt + 0.5 * CFG.GRAVEDAD * dt * dt;
+        j.vy += CFG.GRAVEDAD * dt;
+        if (j.y - CFG.ALTO_CABEZA <= techoY) {
+            if (enTramoPinchos(A, j.x)) { pinchar(techoY + CFG.ALTO_CABEZA); break; }
+            j.y = techoY + CFG.ALTO_CABEZA; j.vy = 0;
+        }
+        if (j.y >= sueloY) {
+            j.y = sueloY; j.vy = 0;
+            entrar(j, 'aterriza', 'mayorAterriza');
+            j.eventos[j.eventos.length - 1].x = j.x;
+        }
+        break;
+    }
+    case 'aterriza':
+        if (cerca(j.estadoT, CFG.ATERRIZA)) entrar(j, 'sigue', null);
+        break;
+    case 'pinchado': {
+        // colgado de los pinchos un instante; después se suelta y cae al suelo
+        if (j.estadoT > CFG.COLGADO) {
+            j.y = Math.min(sueloY, j.y + j.vy * dt + 0.5 * CFG.GRAVEDAD * dt * dt);
+            j.vy += CFG.GRAVEDAD * dt;
+        } else j.vy = 0;
+        if (cerca(j.estadoT, CFG.PINCHADO)) {
+            j.y = sueloY; j.vy = 0; j.n = 0;
+            if (j.pinchazos >= CFG.VIDAS) {
+                entrar(j, 'derrota', 'mayorDerrota');
+                j.eventos[j.eventos.length - 1].x = j.x;
+            } else {
+                entrar(j, 'sigue', 'mayorAturdido');
+            }
+        }
+        break;
+    }
+    case 'derrota':
+        j.y = sueloY; j.vy = 0;
+        if (cerca(j.estadoT, CFG.DERROTA)) j.victoria = true;
+        break;
+    default:
+        break;
+    }
+    return j;
+}
+
 // Lógica por tipo. El dummy no ataca: sirve para validar la integración.
 function actualizarJefe(j, player, dt, solidAt, opciones) {
     j.eventos = [];
@@ -455,6 +604,7 @@ function actualizarJefe(j, player, dt, solidAt, opciones) {
     if (j.tipo === 'dummy') return j;
     if (j.tipo === 'lancero') return actualizarLancero(j, player, dt, opciones || {});
     if (j.tipo === 'lanzarrocas') return actualizarLanzarrocas(j, player, dt);
+    if (j.tipo === 'saltarin') return actualizarSaltarin(j, player, dt);
     return j;
 }
 
@@ -464,6 +614,10 @@ const ESTADOS_INOFENSIVOS = ['estrellado', 'enojo', 'vuelve', 'derrota'];
 function tocaJefe(j, player) {
     if (!j.activo) return false;
     if (j.tipo === 'lanzarrocas') return tocaRoca(j, player) !== null;
+    if (j.tipo === 'saltarin') {
+        if (j.estado === 'pinchado' || j.estado === 'derrota') return false;
+        return Math.abs(player.x - j.x) <= CFG_SALTARIN.CONTACTO_X && player.y >= j.y - CFG_SALTARIN.CONTACTO_ALTO && player.y <= j.y + 6;
+    }
     if (j.tipo === 'lancero' && ESTADOS_INOFENSIVOS.includes(j.estado)) return false;
     const CFG = CFG_LANCERO;
     return Math.abs(player.x - j.x) <= CFG.HIT_W / 2
@@ -497,6 +651,7 @@ function solidAtArena(arena) {
 const api = {
     ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
     ARENA_LANZARROCAS, CFG_LANZARROCAS,
+    ARENA_SALTARIN, CFG_SALTARIN,
     TIPOS, ESTADOS_INOFENSIVOS, direccionPilar,
     crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 };
