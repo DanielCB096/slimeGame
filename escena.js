@@ -15,6 +15,9 @@
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const W = canvas.width, H = canvas.height;
+    // Acceso al Piso de los jefes tras superar el último mapa (T0-04).
+    const URL_PISO_JEFES = 'escenaJefe.html?piso=1';
+    const esNivelFinal = () => nivelIdx === NIVELES.length - 1;
 
     // Cada nivel: tema de fondo, ancho, spawn, meta, plataformas [x, y, ancho, alto] y enemigos [tipo, x, y]
     const NIVELES = [
@@ -374,7 +377,14 @@
     addEventListener('keydown', (e) => {
         if (e.code === 'KeyM') { if (!e.repeat) Sonido.alternarSilencio(); return; }
         if (e.code === 'KeyC') { if (!e.repeat) elegirPaleta(paletaIdx + 1); return; }
-        if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (!e.repeat && ganado) siguienteNivel(); return; }
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+            if (!e.repeat && ganado) {
+                // Tras el último mapa, Enter abre el Piso de los jefes (5 jefes encadenados).
+                if (esNivelFinal()) location.href = URL_PISO_JEFES;
+                else siguienteNivel();
+            }
+            return;
+        }
         if (jumpKeys.includes(e.code) || ['KeyX', 'KeyR'].includes(e.code)) e.preventDefault();
         if (e.repeat) return;
         if (e.code === 'KeyR') reaparecer(true);
@@ -1174,7 +1184,7 @@
             const esUltimo = nivelIdx === NIVELES.length - 1;
             const rec = records[nivelIdx];
             const conEstrellas = Array.isArray(nivel.estrellas);
-            const base = esUltimo ? '¡Juego completado!' : `¡Nivel ${nivelIdx + 1} superado!`;
+            const base = esUltimo ? '¡Nivel 3 superado!  ·  ¡Piso de los jefes desbloqueado!' : `¡Nivel ${nivelIdx + 1} superado!`;
             const lineas = [`${base}  ·  ${tiempo.toFixed(1)} s  ·  ${intentos} intentos${rec !== undefined ? `  ·  récord ${rec.toFixed(1)} s` : ''}`];
             if (conEstrellas) {
                 const total = nivel.estrellas.length;
@@ -1184,7 +1194,8 @@
                     ? '★ ¡Estrella grande del nivel! Desbloquea protagonistas'
                     : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
             }
-            lineas.push(esUltimo ? 'Enter: volver al inicio · R: repetir nivel' : `Siguiente: ${NIVELES[nivelIdx + 1].nombre} · Enter para saltar`);
+            if (esUltimo) lineas.push('Te esperan 5 jefes encadenados: empieza el Rey Lancero.');
+            lineas.push(esUltimo ? 'Enter: entrar al Piso de los jefes · R: repetir nivel' : `Siguiente: ${NIVELES[nivelIdx + 1].nombre} · Enter para saltar`);
             let maxW = 0;
             ctx.font = 'bold 18px system-ui';
             maxW = Math.max(maxW, ctx.measureText(lineas[0]).width);

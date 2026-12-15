@@ -20,7 +20,7 @@ Abre <http://127.0.0.1:8000/>.
 - `Espacio` o `Z` saltar (mantén para saltar más alto)
 - `X` dash; con flechas, en 8 direcciones
 - `R` reiniciar el nivel
-- `Enter` saltar la espera y pasar al siguiente nivel al llegar a la meta
+- `Enter` saltar la espera y pasar al siguiente nivel al llegar a la meta; tras el tercer mapa, entrar al Piso de los jefes
 - `C` cambiar el color del slime (o clic en las muestras de color bajo el canvas)
 - `M` silenciar / activar sonido
 
@@ -32,13 +32,19 @@ Abre <http://127.0.0.1:8000/>.
 
 ## Objetivo
 
-Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y se pasa automáticamente al siguiente (`Enter` lo salta al instante; en el nivel 1 la pantalla de resultados dura 4.5 s para leer estrellitas y récord). Tras el tercer mapa se muestra «¡Juego completado!» y `Enter` vuelve al inicio. `R` repite el nivel actual desde el principio (en el nivel 1 también reinicia estrellas y banderitas).
+Llegar a la **estrella dorada** al final de cada mapa. Al tocarla suena la melodía, se guarda el mejor tiempo del nivel (en `localStorage`) y se pasa automáticamente al siguiente (`Enter` lo salta al instante; en el nivel 1 la pantalla de resultados dura 4.5 s para leer estrellitas y récord). Tras el tercer mapa se muestra «¡Nivel 3 superado! · ¡Piso de los jefes desbloqueado!» y `Enter` entra al **Piso de los jefes** (`escenaJefe.html?piso=1`). `R` repite el nivel actual desde el principio (en el nivel 1 también reinicia estrellas y banderitas).
 
 En el nivel 1 las estrellas se recogen tocándolas con el centro del slime; las banderitas activan el punto de control y al caer en un hoyo o al río se pierde 1 vida y se reaparece en la última banderita. Si pierdes todas las vidas también vuelves a la banderita con 3 corazones. En los otros mapas se reaparece en el último sitio pisado.
 
 El HUD (en coordenadas de pantalla) muestra nivel y nombre del mapa, contador `★ X/30` (y `✦` si se encontró el secreto) en el nivel 1, dashes, velocidad vertical, coyote, intentos, tiempo, corazones y una barra de progreso con la marca del último checkpoint. El slime hace una animación de festejo al ganar.
 
 Para probar un mapa directo desde la consola del navegador: `__njNivel(1)`, `__njNivel(2)` o `__njNivel(3)`. Estado del nivel 1: `__njEstado()`.
+
+## Piso de los jefes
+
+Al superar el mapa 3 (Ruinas del atardecer) se desbloquea el **Piso de los jefes**: pulsa `Enter` en la pantalla de resultados y se abre `escenaJefe.html?piso=1`. Son cinco jefes encadenados: **Rey Lancero**, Madre Lanzarrocas, Saltarín Mayor, Guardián del Ácido y Capitán Cerbatana (de momento solo el Rey Lancero tiene pelea completa; los demás son marcadores hasta su implementación). El progreso se guarda en `localStorage` (`slime-jefes`): al volver a entrar se continúa por el primer jefe pendiente, y al completar los cinco se muestra «¡Piso de los jefes completado!» y `Enter` regresa a los niveles. Si ya están todos superados, entrar de nuevo reinicia la cadena desde el Rey Lancero.
+
+El **Rey Lancero** se juega con las mismas teclas (mover, saltar, dash; `R` reinicia el intento, `M` silencia). Patrulla el centro, avisa 0,6 s (se coloca a 125 px de ti), embiste a 280 px/s y si saltas por encima se estrella contra los pinchos: pierde 1 de sus 5 puntos de vida. Al perder el 3.º se enoja (fase 2): corona chueca, embestida un 10 % más rápida y a veces **finta** el aviso con un «¡JA!» (no saltes). Al 5.º golpe queda derrotado con la corona en el suelo. Los pinchos de las paredes también te hacen daño. Se abre también suelto con `escenaJefe.html` y el jefe de prueba con `?dummy=1`; hooks de consola: `__njJefe`, `__njGanar`, `__njEstado`, `__njAvanzar(seg)`.
 
 ## Enemigos
 
@@ -98,12 +104,17 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 - `generar_enemigos.py` → `enemigos.png` (20 frames de 48×48 con el diseño del arte conceptual: lancero rojo furioso, slime morado con casco de acero, gólem de piedra, saltarín naranja y lanzadardos turquesa con carcaj y cerbatana, más el dardo en vuelo; incluye guardia, aviso/embestida, cansancio, apuntado, disparo con fogonazo, recarga y salto). Vista: `_preview_enemigos.png`.
 - `generar_trampas.py` → `trampas.png` (12 frames de 48×48: estalactita 0-5 y piedra caedora 6-11), `pinchos.png` (5 frames), `rodillo.png` (8 frames de giro) y `acido.png` (4 frames de burbujeo). Vistas: `_preview_trampas.png`, `_preview_pinchos.png`, `_preview_rodillo.png`, `_preview_acido.png`.
 - `cueva.html` + `cueva.js` — arte de la cueva luminosa procedural; `cueva.js` expone `dibujarCueva(ctx, W, H)` y `cueva.html` es su vista previa. En el nivel se usa como fondo del tramo final.
-- `IDEAS.md` — ideas y conceptos pendientes (incluye los 5 jefes finales). `JEFES_TAREAS.md` — plan detallado de tareas, movimiento y animaciones para crear a los 5 jefes uno por uno (aún sin implementar).
+- `jefes.js` + `jefes.test.js` — lógica pura de las arenas de jefes: `ARENA_PRUEBA`, `ARENA_LANCERO`, Rey Lancero completo (patrulla, aviso que se coloca a 125 px, embestida, finta, estrellado con rebote, enojo/fase 2, vuelta y derrota; 5 puntos de vida) y 18 pruebas.
+- `particulas.js` + `particulas.test.js` — partículas de las arenas (polvo, líneas de velocidad, chispas, astillas, estrellas orbitales). 7 pruebas.
+- `escenaJefe.js` + `escenaJefe.html` — arena del castillo jugable con `ARENA_LANCERO`, hoja `jefe_lancero.png` + `jefe_lancero.json` (6 estados × 4 cuadros), HUD de jefe, eventos con sacudida/hit-stop/destello, Piso de los jefes con progreso en `localStorage` (`slime-jefes`) y regreso con `Enter` a los niveles; `?piso=1`, `?dummy=1` y hooks `__njJefe`, `__njGanar`, `__njIr`, `__njEstado`, `__njAvanzar`.
+- `generar_jefes.py` → `jefe_lancero.png` (hoja 1280×1440), `jefe_lancero.json`, `_preview_rey.png` y `arena_castillo.png` (tiles de 32×32 del castillo). `generar_pared_pinchos.py` → `pared_pinchos.png` (2 cuadros de 48×48) y `_preview_pared_pinchos.png`.
+- `sonido.js` incluye además los sonidos `rey*` del Rey Lancero (`reyAviso`, `reyCarga`, `reyPaso`, `reyFinta`, `reyEstrella`, `reyAturdido`, `reyEnojo`, `reyDerrota`) y `sonido.test.js` (4 pruebas).
+- `IDEAS.md` — ideas y conceptos pendientes (incluye los 5 jefes finales). `JEFES_TAREAS.md` — plan detallado de tareas, movimiento y animaciones para crear a los 5 jefes uno por uno (Jefe 1 Rey Lancero implementado; faltan los jefes 2 a 5).
 
 ## Pruebas
 
 ```powershell
-node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js nivel1.test.js
+node --test controller.test.js enemies.test.js camara.test.js trampas.test.js peligros.test.js nivel1.test.js jefes.test.js particulas.test.js sonido.test.js
 ```
 
 ## Pendiente

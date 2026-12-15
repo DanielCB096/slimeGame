@@ -46,6 +46,7 @@
     let p, jefe, arena, solido, lives, invuln, shake, freeze, tiempo, mensaje, msgT, esperaPiso;
     let intentos = 1;
     let enPiso = false;
+    let pisoCompletado = false;
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
@@ -59,12 +60,13 @@
 
     function iniciarPiso(jefeForzado) {
         enPiso = true;
-        const tipo = jefeForzado || jefePendiente();
+        pisoCompletado = false;
         intentos = 1;
+        let tipo = jefeForzado || jefePendiente();
         if (!tipo) {
-            reiniciar(CADENA[CADENA.length - 1]);
-            ponerMensaje('¡Piso de los jefes completado! Pulsa R para repetir el último.', 4);
-            return;
+            // Todos superados: al volver a entrar desde los niveles, el piso se reabre desde el principio.
+            guardarPiso([]);
+            tipo = CADENA[0];
         }
         reiniciar(tipo);
         const hechos = leerPiso();
@@ -80,9 +82,10 @@
             iniciarPiso(siguiente);
             ponerMensaje(`¡${NOMBRES[tipo] || tipo} derrotado! Siguiente: ${NOMBRES[siguiente] || siguiente}.`, 3.2);
         } else {
+            // Piso completado: se queda la pantalla de derrota del último jefe y Enter vuelve a los niveles.
             enPiso = false;
-            reiniciar(tipo);
-            ponerMensaje('¡Piso de los jefes completado!', 4);
+            pisoCompletado = true;
+            ponerMensaje('¡Piso de los jefes completado! Pulsa Enter para volver a los niveles.', 999);
         }
     }
 
@@ -94,6 +97,7 @@
         jefe = crearJefe(tipo, arena);
         if (tipo !== 'lancero') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0;
+        pisoCompletado = false;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false;
         mensaje = ''; msgT = 0;
         if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
@@ -123,11 +127,11 @@
             enPiso = false; intentos = 1;
             reiniciar(tipo || 'lancero');
         }
-        return { ...estadoJefe(jefe), piso: enPiso, intentos };
+        return { ...estadoJefe(jefe), piso: enPiso, completado: pisoCompletado, intentos };
     };
     window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
-    window.__njEstado = () => ({ jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround }, jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y }, intentos, tiempo, mensaje });
+    window.__njEstado = () => ({ jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround }, jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y }, intentos, tiempo, mensaje, enPiso, pisoCompletado });
     // Avance rápido de la simulación para depurar estados (T1-11)
     window.__njAvanzar = (seg) => {
         const n = Math.round(seg / C.DT);
@@ -139,6 +143,10 @@
     const keys = new Set();
     addEventListener('keydown', (e) => {
         if (e.repeat) return;
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+            if (pisoCompletado) location.href = 'index.html';
+            return;
+        }
         if (e.code === 'KeyR') { repetirArena(); return; }
         if (e.code === 'KeyM') { if (Sonido.alternarSilencio) Sonido.alternarSilencio(); return; }
         keys.add(e.code);
@@ -289,7 +297,9 @@
             return;
         }
         if (jefe.victoria) {
-            if (enPiso) {
+            if (pisoCompletado) {
+                // Pantalla de piso completado: se conserva el mensaje con Enter.
+            } else if (enPiso) {
                 esperaPiso += C.DT;
                 mensaje = `¡${NOMBRES[jefe.tipo] || jefe.tipo} derrotado!`;
                 if (esperaPiso >= 1.2) { esperaPiso = 0; siguienteDelPiso(); }
