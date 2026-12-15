@@ -13,6 +13,7 @@ const PUENTE = ['tablaCruje', 'tablaCae'];
 const MAYOR = ['mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota'];
 const BOSQUE = ['hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate'];
 const MAREA = ['mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo'];
+const LAGO_GUARDIAN = ['valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };
@@ -172,6 +173,24 @@ test('Mundo 2: el API expone los sonidos de La Cueva de la Marea Ácida (marea, 
         Sonido[n]();
         assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
     }
+});
+
+test('Mundo 2: el API expone los sonidos del Lago de Ácido y del Guardián del Ácido (Jefe 4)', () => {
+    const { Sonido, ctx } = cargarSonido();
+    for (const n of LAGO_GUARDIAN) {
+        assert.equal(typeof Sonido[n], 'function', 'falta ' + n);
+        assert.doesNotThrow(() => Sonido[n]());
+        assert.doesNotThrow(() => Sonido[n](2));
+    }
+    Sonido.iniciar(ctx);
+    for (const n of LAGO_GUARDIAN) {
+        const o0 = ctx.stats.osc, r0 = ctx.stats.ruido;
+        Sonido[n](2);
+        assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
+    }
+    const o0 = ctx.stats.osc;
+    Sonido.guardianDerrota();
+    assert.ok(ctx.stats.osc - o0 >= 14, 'guardianDerrota incluye notas de victoria: ' + (ctx.stats.osc - o0));
 });
 
 test('T1-08: alternarSilencio sigue funcionando con el motor nuevo', () => {

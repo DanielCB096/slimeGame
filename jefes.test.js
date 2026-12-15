@@ -5,8 +5,9 @@ const {
     ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
     ARENA_LANZARROCAS, CFG_LANZARROCAS,
     ARENA_SALTARIN, CFG_SALTARIN,
+    ARENA_GUARDIAN, CFG_GUARDIAN,
     TIPOS, direccionPilar, crearJefe, actualizarJefe,
-    tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
+    tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 } = require('./jefes.js');
 const { createPlayer, step } = require('./controller.js');
 
@@ -802,4 +803,194 @@ test('T1-11: el salto del slime (65 px) supera el alto del hitbox (42 px) en el 
     }
     assert.ok(seguros >= 8, 'cuadros seguros por encima del hitbox: ' + seguros);
     assert.ok(tocados >= 1, 'cuadros de contacto al despegar: ' + tocados);
+});
+
+// ---------------------------------------------------------------------------
+// Jefe 4 - El Guardián del Ácido (T4-01..T4-12)
+// ---------------------------------------------------------------------------
+const DT4 = 1 / 30;
+const avanzarGuardian = (j, player, seg) => {
+    const ev = [];
+    const n = Math.round(seg / DT4);
+    for (let k = 0; k < n; k++) {
+        actualizarJefe(j, player, DT4, null);
+        ev.push(...j.eventos);
+    }
+    return ev;
+};
+// Jugador genérico cayendo (para activar válvulas) o quieto (sin activarlas)
+const cayendoEn = (x, y = null) => ({ x, y: y == null ? null : y, vy: 150, onGround: false });
+const quietoEn = (x, y) => ({ x, y, vy: 0, onGround: true });
+
+test('T4-01/T4-12: la arena del Guardián es vertical (12 repisas, sin suelo continuo) con 3 válvulas alcanzables con la física del jugador', () => {
+    assert.equal(ARENA_GUARDIAN.ancho, 800);
+    assert.equal(ARENA_GUARDIAN.alto, 450);
+    assert.equal(ARENA_GUARDIAN.suelo, null, 'sin suelo continuo');
+    assert.equal(ARENA_GUARDIAN.plataformas.length, 12);
+    assert.deepEqual(ARENA_GUARDIAN.valvulas, [{ x: 100, y: 210 }, { x: 740, y: 240 }, { x: 290, y: 108 }]);
+    const sol = solidAtArena(ARENA_GUARDIAN);
+    // cada válvula está sobre el centro de su repisa (P4, P7, P10)
+    const [v1, v2, v3] = ARENA_GUARDIAN.valvulas;
+    for (const v of [v1, v2, v3]) assert.equal(sol(v.x, v.y + 4), true, 'válvula sobre repisa en x=' + v.x);
+    // con el ácido en su tope (20) todas las repisas quedan muy por encima
+    for (const pl of ARENA_GUARDIAN.plataformas) assert.ok(pl.y >= CFG_GUARDIAN.ACIDO_TOPE + 60, 'repisa con margen sobre el ácido máximo: y=' + pl.y);
+    // alcanzabilidad real: aristas de salto entre repisas con el controlador
+    const P = ARENA_GUARDIAN.plataformas;
+    const salta = (a, b) => {
+        const [fx, fy, fw] = [a.x, a.y, a.w], [tx, ty, tw] = [b.x, b.y, b.w];
+        const dir = tx > fx ? 1 : -1;
+        for (let lead = 2; lead <= 34; lead += 4) {
+            const edge = dir > 0 ? fx + fw : fx;
+            const startX = dir > 0 ? Math.max(fx + 4, edge - 70) : Math.min(fx + fw - 4, edge + 70);
+            if (dir > 0 ? startX >= edge : startX <= edge) continue;
+            const p = createPlayer(startX, fy);
+            let salto = false;
+            for (let f = 0; f < 180; f++) {
+                const jump = p.onGround ? (dir > 0 ? p.x >= edge - lead : p.x <= edge + lead) : true;
+                step(p, { right: dir > 0, left: dir < 0, jump }, sol);
+                if (p.vy < -100) salto = true;
+                if (salto && p.onGround) break;
+            }
+            if (salto && p.onGround && p.x >= tx - 2 && p.x <= tx + tw + 2 && Math.abs(p.y - ty) < 8) return true;
+        }
+        return false;
+    };
+    const adj = P.map(() => []);
+    for (let a = 0; a < P.length; a++) for (let b = 0; b < P.length; b++) if (a !== b && salta(P[a], P[b])) adj[a].push(b);
+    const visto = new Set([0]), cola = [0];
+    while (cola.length) { const c = cola.shift(); for (const n of adj[c]) if (!visto.has(n)) { visto.add(n); cola.push(n); } }
+    const idxDe = (x, y) => P.findIndex((pl) => pl.x <= x && x <= pl.x + pl.w && pl.y === y);
+    for (const v of [v1, v2, v3]) assert.ok(visto.has(idxDe(v.x, v.y)), 'válvula en x=' + v.x + ' alcanzable desde el inicio');
+    assert.equal(visto.size, P.length, 'todas las repisas son alcanzables');
+    // ruta concreta: inicio -> P1 -> P2 -> P3 -> P4 (v1)
+    assert.ok(salta(P[0], P[1]) && salta(P[1], P[2]) && salta(P[2], P[3]) && salta(P[3], P[4]));
+});
+
+test('T4-02/T4-03: el ácido empieza en 420, sube a 9 px/s, tiene tope en 20 y daña con los pies bajo acidY - 4', () => {
+    const j = crearJefe('guardian', ARENA_GUARDIAN);
+    assert.equal(j.tipo, 'guardian');
+    assert.equal(j.arena.id, 'guardian');
+    assert.equal(j.acidY, 420);
+    assert.equal(j.fase, 1);
+    assert.equal(j.estado, 'amenaza');
+    assert.equal(j.vida, 3);
+    assert.equal(j.valvulas.length, 3);
+    assert.equal(j.valvulas.every((v) => v.estado === 'cerrada'), true);
+    // el Guardián no hace daño por contacto: solo el ácido
+    assert.equal(tocaJefe(j, { x: 400, y: 390 }), false);
+    avanzarGuardian(j, null, 1);
+    assert.ok(Math.abs(j.acidY - 411) < 0.35, 'a 1 s el ácido está en ~411: ' + j.acidY.toFixed(2));
+    avanzarGuardian(j, null, 2);
+    assert.ok(Math.abs(j.acidY - 393) < 0.5, 'a 3 s: ~393: ' + j.acidY.toFixed(2));
+    // tocaAcido: pies por debajo de acidY - 4
+    const yA = j.acidY;
+    assert.equal(tocaAcido(j, { x: 400, y: yA - 4 }), false, 'justo en el margen no toca');
+    assert.equal(tocaAcido(j, { x: 400, y: yA - 3.9 }), true, 'por debajo de acidY - 4 sí toca');
+    assert.equal(tocaAcido(j, { x: 400, y: yA + 20 }), true);
+    // sube hasta el tope 20 y no pasa de ahí
+    avanzarGuardian(j, null, 48);
+    assert.equal(j.acidY, CFG_GUARDIAN.ACIDO_TOPE, 'tope máximo y=20');
+    avanzarGuardian(j, null, 5);
+    assert.equal(j.acidY, 20, 'no baja del tope');
+    assert.equal(tocaAcido(j, { x: 400, y: 18 }), true);
+    assert.equal(tocaAcido(j, { x: 400, y: 15 }), false, 'y=15 queda por encima del ácido en su tope (20-4=16)');
+});
+
+test('T4-04/T4-05/T4-11: una válvula solo se activa cayendo desde arriba; cada una baja el ácido 75 px en 0,8 s y debilita al Guardián', () => {
+    const j = crearJefe('guardian', ARENA_GUARDIAN);
+    const [v1, v2, v3] = j.valvulas;
+    // andar/pisar la válvula (vy = 0) no la activa
+    actualizarJefe(j, quietoEn(v1.x, v1.y), DT4, null);
+    assert.equal(v1.estado, 'cerrada', 'pisarla caminando no cuenta');
+    assert.equal(j.prensadas, 0);
+    // saltar hacia arriba (vy < 0) no la activa
+    actualizarJefe(j, { x: v1.x, y: v1.y, vy: -180, onGround: false }, DT4, null);
+    assert.equal(v1.estado, 'cerrada', 'subir no cuenta');
+    // caer fuera de su horizontal no la activa
+    actualizarJefe(j, { x: v1.x + 30, y: v1.y, vy: 160, onGround: false }, DT4, null);
+    assert.equal(v1.estado, 'cerrada', 'fuera de la válvula no cuenta');
+    // sube un poco de ácido para que la bajada de 75 px no toque el tope inferior (470)
+    avanzarGuardian(j, null, 11);
+    assert.ok(j.acidY < 340, 'ácido ya ha subido algo: ' + j.acidY.toFixed(1));
+    // caer encima (vy > 0, dentro del borde) sí la activa
+    const y0 = j.acidY;
+    actualizarJefe(j, { x: v1.x, y: v1.y - 2, vy: 160, onGround: false }, DT4, null);
+    assert.equal(v1.estado, 'prensa');
+    assert.equal(j.prensadas, 1);
+    assert.equal(j.fase, 2);
+    assert.equal(j.estado, 'debilitado_1');
+    assert.equal(j.vida, 2);
+    assert.ok(j.eventos.some((e) => e.tipo === 'valvulaPrensa' && e.paso === 1 && e.x === v1.x), 'evento de válvula prensada');
+    // la válvula ya usada no se puede volver a activar
+    actualizarJefe(j, { x: v1.x, y: v1.y - 2, vy: 160, onGround: false }, DT4, null);
+    assert.equal(j.prensadas, 1, 'una válvula usada no repite');
+    // el ácido baja 75 px suavemente en 0,8 s
+    assert.ok(Math.abs(j.acidTarget - (y0 + 75)) < 1e-6, 'objetivo = acidY + 75');
+    let llegoAntes = false;
+    for (let k = 0; k < Math.round(0.8 / DT4) - 2; k++) { actualizarJefe(j, null, DT4, null); if (Math.abs(j.acidY - j.acidTarget) < 0.05) llegoAntes = true; }
+    assert.equal(llegoAntes, false, 'aún no ha llegado a los 0,7 s');
+    for (let k = 0; k < 4; k++) actualizarJefe(j, null, DT4, null);
+    assert.ok(Math.abs(j.acidY - (y0 + 75)) < 1.6, 'a los 0,8 s ha bajado 75 px (y luego retoma la subida): ' + j.acidY.toFixed(2) + ' vs ' + (y0 + 75).toFixed(2));
+    assert.equal(j.acidTarget, null, 'termina la bajada');
+    // deja que el ácido vuelva a subir para que la 2.ª bajada tampoco toque el tope
+    avanzarGuardian(j, null, 10);
+    assert.ok(j.acidY < 360, 'el ácido ha vuelto a subir: ' + j.acidY.toFixed(1));
+    // 2.ª válvula: baja otros 75 px y pasa a debilitado_2
+    const y1 = j.acidY;
+    actualizarJefe(j, { x: v2.x, y: v2.y - 2, vy: 160, onGround: false }, DT4, null);
+    assert.equal(v2.estado, 'prensa');
+    assert.equal(j.fase, 3);
+    assert.equal(j.estado, 'debilitado_2');
+    assert.equal(j.vida, 1);
+    assert.ok(Math.abs(j.acidTarget - (y1 + 75)) < 1e-6);
+    avanzarGuardian(j, null, 0.85);
+    assert.ok(Math.abs(j.acidY - (y1 + 75)) < 1.6, '2.ª válvula: otros 75 px abajo: ' + j.acidY.toFixed(2) + ' vs ' + (y1 + 75).toFixed(2));
+    // 3.ª válvula: derrota, drena hasta 470 en 1,8 s y vence al final
+    actualizarJefe(j, { x: v3.x, y: v3.y - 2, vy: 160, onGround: false }, DT4, null);
+    assert.equal(v3.estado, 'prensa');
+    assert.equal(j.prensadas, 3);
+    assert.equal(j.vida, 0);
+    assert.equal(j.fase, 4);
+    assert.equal(j.estado, 'derrota');
+    assert.equal(j.victoria, false, 'aún no ha terminado de drenar');
+    assert.equal(j.eventos.some((e) => e.tipo === 'guardianDerrota'), false);
+    const evFin = avanzarGuardian(j, null, 1.7);
+    assert.equal(j.victoria, false, 'a los 1,7 s sigue drenando');
+    assert.ok(j.acidY > 430 && j.acidY <= 470);
+    assert.equal(evFin.some((e) => e.tipo === 'guardianDerrota'), false);
+    const evFin2 = avanzarGuardian(j, null, 0.2);
+    assert.equal(j.acidY, CFG_GUARDIAN.DRENAJE_Y, 'ácido drenado del todo (470)');
+    assert.equal(j.victoria, true, 'victoria al completar el drenaje');
+    assert.ok(evFin2.some((e) => e.tipo === 'guardianDerrota'), 'evento de derrota del Guardián');
+    // con el ácido drenado ya no daña
+    for (let y = 100; y <= 450; y += 25) assert.equal(tocaAcido(j, { x: 400, y }), false, 'charquito inofensivo en y=' + y);
+    // las válvulas prensadas corren su animación
+    assert.ok(j.valvulas.every((v) => v.estado === 'prensa' && v.t > 0));
+    // tras la victoria no pasa nada más (no se reactiva ni vuelve a subir)
+    actualizarJefe(j, { x: v1.x, y: v1.y, vy: 160, onGround: false }, DT4, null);
+    assert.equal(j.victoria, true);
+    assert.equal(j.prensadas, 3);
+});
+
+test('T4-05: el orden de las válvulas no importa (3 caídas encima siempre vencen al Guardián) y en el estado debilitado el ácido vuelve a subir tras la bajada', () => {
+    const j = crearJefe('guardian', ARENA_GUARDIAN);
+    // pulsar en orden 3, 1, 2
+    for (const k of [2, 0, 1]) {
+        const v = j.valvulas[k];
+        actualizarJefe(j, { x: v.x, y: v.y - 2, vy: 160, onGround: false }, DT4, null);
+    }
+    assert.equal(j.prensadas, 3);
+    assert.equal(j.estado, 'derrota');
+    avanzarGuardian(j, null, 2.0);
+    assert.equal(j.victoria, true);
+    // tras la primera bajada, el ácido retoma su subida de 9 px/s en debilitado_1
+    const j2 = crearJefe('guardian', ARENA_GUARDIAN);
+    const v = j2.valvulas[0];
+    actualizarJefe(j2, { x: v.x, y: v.y - 2, vy: 160, onGround: false }, DT4, null);
+    avanzarGuardian(j2, null, 1.0); // completa la bajada
+    const trasBajar = j2.acidY;
+    avanzarGuardian(j2, null, 1.0);
+    assert.ok(Math.abs(j2.acidY - (trasBajar - 9)) < 0.4, 'vuelve a subir 9 px/s: ' + (trasBajar - j2.acidY).toFixed(2));
+    assert.equal(j2.estado, 'debilitado_1');
+    assert.equal(infoJefe(j2).estado, 'debilitado_1');
 });

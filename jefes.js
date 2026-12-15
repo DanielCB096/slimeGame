@@ -105,6 +105,47 @@ const CFG_SALTARIN = Object.freeze({
     CONTACTO_X: 30, CONTACTO_ALTO: 62
 });
 
+// T4-01: arena vertical de El Guardián del Ácido (sin suelo continuo; 12 repisas y 3 válvulas).
+// Plataformas validadas con la física del slime: desde el inicio se alcanzan P1..P11 y las 3 válvulas.
+const ARENA_GUARDIAN = Object.freeze({
+    id: 'guardian',
+    ancho: 800, alto: 450,
+    suelo: null,
+    plataformas: [
+        { x: 40, y: 390, w: 130, h: 16, nombre: 'inicio' },
+        { x: 220, y: 345, w: 110, h: 16, nombre: 'P1' },
+        { x: 380, y: 300, w: 110, h: 16, nombre: 'P2' },
+        { x: 220, y: 255, w: 110, h: 16, nombre: 'P3' },
+        { x: 40, y: 210, w: 120, h: 16, nombre: 'P4' },
+        { x: 380, y: 245, w: 120, h: 16, nombre: 'P5' },
+        { x: 560, y: 300, w: 120, h: 16, nombre: 'P6' },
+        { x: 690, y: 240, w: 100, h: 16, nombre: 'P7' },
+        { x: 560, y: 185, w: 120, h: 16, nombre: 'P8' },
+        { x: 420, y: 150, w: 140, h: 16, nombre: 'P9' },
+        { x: 220, y: 108, w: 140, h: 16, nombre: 'P10' },
+        { x: 580, y: 100, w: 140, h: 16, nombre: 'P11' }
+    ],
+    valvulas: [{ x: 100, y: 210 }, { x: 740, y: 240 }, { x: 290, y: 108 }],
+    paredes: [],
+    spawn: { x: 90, y: 390 }
+});
+
+// Ajustes de El Guardián del Ácido (Jefe 4): el ácido sube 9 px/s hasta 20; cada válvula lo baja 75 px en 0.8 s.
+const CFG_GUARDIAN = Object.freeze({
+    VIDAS: 3,
+    ACIDO_INI: 420,
+    ACIDO_TOPE: 20,
+    ACIDO_VEL: 9,
+    VALVULA_BAJA: 75,
+    VALVULA_TIEMPO: 0.8,
+    DRENAJE_Y: 470,
+    DRENAJE_TIEMPO: 1.8,
+    ACIDO_MARGEN: 4,         // toca el ácido si los pies bajan de acidY - 4
+    VALVULA_ANCHO: 24,       // solapamiento horizontal para activar una válvula
+    VALVULA_VENTANA: 8,      // se acepta desde 8 px por encima del borde de la válvula...
+    VALVULA_ALTO: 16         // ...hasta 16 px por debajo (cayendo: vy > 0)
+});
+
 // Ajustes del Rey Lancero (T1-03/T1-04/T1-05 y pulido T1-12).
 // T1-12: durante el aviso se coloca a AVISO_DIST del jugador (paso atrás si está
 // demasiado cerca) para que el salto justo al empezar la embestida siempre funcione;
@@ -138,6 +179,7 @@ function crearJefe(tipo, arena) {
     if (tipo === 'lancero' && !(a.pinchos && a.pinchos.length && a.patrulla)) a = ARENA_LANCERO;
     if (tipo === 'lanzarrocas' && !(a.pilares && a.pilares.length && a.plataformaMadre)) a = ARENA_LANZARROCAS;
     if (tipo === 'saltarin' && !(a.techoPinchos && a.suelo)) a = ARENA_SALTARIN;
+    if (tipo === 'guardian' && !(a.plataformas && a.plataformas.length && a.valvulas && a.valvulas.length)) a = ARENA_GUARDIAN;
     const j = {
         tipo, arena: a, x: 400, y: a.suelo ? a.suelo.y : 390, vx: 0, vy: 0, dir: -1,
         fase: 1, vida: 3, vidaMax: 3, golpes: 0, activo: true, victoria: false, t: 0,
@@ -176,6 +218,19 @@ function crearJefe(tipo, arena) {
         j.estado = 'sigue'; j.estadoT = 0;
         j.dir = -1;
         j.prevSuelo = null;
+    } else if (tipo === 'guardian') {
+        j.vida = CFG_GUARDIAN.VIDAS;
+        j.vidaMax = CFG_GUARDIAN.VIDAS;
+        j.prensadas = 0; j.golpes = 0;
+        j.fase = 1;
+        j.estado = 'amenaza';
+        j.acidY = CFG_GUARDIAN.ACIDO_INI;
+        j.acidTarget = null; j.acidVel = 0;
+        j.derrotaT = 0;
+        j.victoria = false;
+        j.x = 400; j.y = 448;
+        j.dir = 1;
+        j.valvulas = (a.valvulas || ARENA_GUARDIAN.valvulas).map((v) => ({ x: v.x, y: v.y, estado: 'cerrada', t: 0 }));
     }
     return j;
 }
@@ -596,6 +651,66 @@ function actualizarSaltarin(j, player, dt) {
     return j;
 }
 
+// --- El Guardián del Ácido (lógica pura, Jefe 4) -----------------------------
+// El ácido sube 9 px/s hasta y=20. Las 3 válvulas se activan solo cayendo encima desde arriba
+// (vy > 0). Cada una de las dos primeras baja el ácido 75 px en 0.8 s y debilita al Guardián;
+// la tercera lo drena todo (hasta y=470 en 1.8 s) y lo derrota.
+function actualizarGuardian(j, player, dt) {
+    const CFG = CFG_GUARDIAN;
+    if (j.victoria) return j;
+    // 1) válvulas: solo cayendo encima desde arriba
+    if (player && j.valvulas) {
+        for (const v of j.valvulas) {
+            if (v.estado !== 'cerrada') continue;
+            if (!(player.vy > 0)) continue;
+            if (Math.abs(player.x - v.x) > CFG.VALVULA_ANCHO) continue;
+            if (player.y < v.y - CFG.VALVULA_VENTANA || player.y > v.y + CFG.VALVULA_ALTO) continue;
+            v.estado = 'prensa'; v.t = 0;
+            j.prensadas += 1;
+            j.vida = Math.max(0, CFG.VIDAS - j.prensadas);
+            j.golpes = j.prensadas;
+            j.eventos.push({ tipo: 'valvulaPrensa', paso: j.prensadas, x: v.x, y: v.y });
+            if (j.prensadas >= CFG.VIDAS) {
+                j.fase = 4; j.estado = 'derrota'; j.derrotaT = 0;
+                j.acidTarget = CFG.DRENAJE_Y;
+                j.acidVel = Math.max(1, (CFG.DRENAJE_Y - j.acidY) / CFG.DRENAJE_TIEMPO);
+            } else {
+                j.fase = 1 + j.prensadas;
+                j.estado = j.prensadas === 1 ? 'debilitado_1' : 'debilitado_2';
+                j.acidTarget = Math.min(CFG.DRENAJE_Y, j.acidY + CFG.VALVULA_BAJA);
+                j.acidVel = Math.max(1, (j.acidTarget - j.acidY) / CFG.VALVULA_TIEMPO);
+            }
+        }
+    }
+    for (const v of (j.valvulas || [])) if (v.estado === 'prensa') v.t += dt;
+    // 2) nivel del ácido
+    if (j.estado === 'derrota') {
+        j.derrotaT += dt;
+        if (j.acidTarget != null) {
+            j.acidY = Math.min(j.acidTarget, j.acidY + j.acidVel * dt);
+            if (j.acidY >= j.acidTarget) j.acidTarget = null;
+        }
+        if (j.derrotaT >= CFG.DRENAJE_TIEMPO && (j.acidTarget === null || j.acidY >= CFG.DRENAJE_Y - 0.01)) {
+            j.acidY = CFG.DRENAJE_Y; j.acidTarget = null;
+            if (!j.victoria) { j.victoria = true; j.eventos.push({ tipo: 'guardianDerrota', x: 400, y: 440 }); }
+        }
+        return j;
+    }
+    if (j.acidTarget != null) {
+        // bajada suave tras prensar una válvula (0.8 s)
+        j.acidY = Math.min(j.acidTarget, j.acidY + j.acidVel * dt);
+        if (j.acidY >= j.acidTarget) { j.acidTarget = null; j.acidVel = 0; }
+    } else {
+        j.acidY = Math.max(CFG.ACIDO_TOPE, j.acidY - CFG.ACIDO_VEL * dt);
+    }
+    return j;
+}
+
+// El ácido toca al jugador si sus pies bajan de acidY - 4.
+function tocaAcido(j, player) {
+    return Boolean(player) && j.acidY != null && player.y > j.acidY - CFG_GUARDIAN.ACIDO_MARGEN;
+}
+
 // Lógica por tipo. El dummy no ataca: sirve para validar la integración.
 function actualizarJefe(j, player, dt, solidAt, opciones) {
     j.eventos = [];
@@ -605,6 +720,7 @@ function actualizarJefe(j, player, dt, solidAt, opciones) {
     if (j.tipo === 'lancero') return actualizarLancero(j, player, dt, opciones || {});
     if (j.tipo === 'lanzarrocas') return actualizarLanzarrocas(j, player, dt);
     if (j.tipo === 'saltarin') return actualizarSaltarin(j, player, dt);
+    if (j.tipo === 'guardian') return actualizarGuardian(j, player, dt);
     return j;
 }
 
@@ -614,6 +730,7 @@ const ESTADOS_INOFENSIVOS = ['estrellado', 'enojo', 'vuelve', 'derrota'];
 function tocaJefe(j, player) {
     if (!j.activo) return false;
     if (j.tipo === 'lanzarrocas') return tocaRoca(j, player) !== null;
+    if (j.tipo === 'guardian') return false; // el Guardián no ataca por contacto: daña su ácido (tocaAcido)
     if (j.tipo === 'saltarin') {
         if (j.estado === 'pinchado' || j.estado === 'derrota') return false;
         return Math.abs(player.x - j.x) <= CFG_SALTARIN.CONTACTO_X && player.y >= j.y - CFG_SALTARIN.CONTACTO_ALTO && player.y <= j.y + 6;
@@ -644,16 +761,18 @@ function infoJefe(j) {
 
 function solidAtArena(arena) {
     const a = arena || ARENA_PRUEBA;
-    const rects = [a.suelo].concat(a.plataformas || [], a.paredes || []);
-    return (x, y) => rects.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    const rects = (a.suelo ? [a.suelo] : []).concat(a.plataformas || [], a.paredes || []);
+    // borde superior exclusivo (como el solidAt de los niveles): los pies en y = r.y pisan la repisa sin bloquear el avance horizontal
+    return (x, y) => rects.some((r) => x >= r.x && x <= r.x + r.w && y > r.y && y <= r.y + r.h);
 }
 
 const api = {
     ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO,
     ARENA_LANZARROCAS, CFG_LANZARROCAS,
     ARENA_SALTARIN, CFG_SALTARIN,
+    ARENA_GUARDIAN, CFG_GUARDIAN,
     TIPOS, ESTADOS_INOFENSIVOS, direccionPilar,
-    crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaPinchos, estadoJefe, infoJefe, solidAtArena
+    crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') window.Jefes = api;

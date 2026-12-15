@@ -614,6 +614,94 @@
             ruido({ dur: 0.1, vol: 0.035, tipo: 'highpass', f0: 1800, cuando: 0.16, ataque: 0.02 });
         }
 
+        // --- Mundo 2 · El Lago de Ácido: válvulas, bajada del lago, Ruperto y el Guardián del Ácido (Jefe 4) ---
+        function valvulaAviso() {
+            // tintineo/vapor suave cuando el slime está encima de la válvula
+            osc({ f0: 900, f1: 1150, dur: 0.1, tipo: 'triangle', vol: 0.05, ataque: 0.006 });
+            ruido({ dur: 0.16, vol: 0.04, tipo: 'highpass', f0: 3000, f1: 3600, ataque: 0.02 });
+        }
+
+        function valvulaPrensa() {
+            // golpe metálico + fuga de vapor a presión + drenaje de líquido
+            osc({ f0: 180, f1: 55, dur: 0.22, tipo: 'square', vol: 0.15, ataque: 0.002 });
+            ruido({ dur: 0.2, vol: 0.15, tipo: 'bandpass', f0: 1800, f1: 600, q: 1.6, ataque: 0.002 });
+            osc({ f0: 2400, f1: 900, dur: 0.7, tipo: 'sawtooth', vol: 0.035, cuando: 0.05, ataque: 0.02, curva: 'lin' });
+            ruido({ dur: 0.75, vol: 0.075, tipo: 'highpass', f0: 2400, f1: 1200, cuando: 0.04, ataque: 0.03 });
+            osc({ f0: 260, f1: 90, dur: 0.85, tipo: 'sine', vol: 0.09, cuando: 0.1, ataque: 0.05, curva: 'lin' });
+            ruido({ dur: 0.8, vol: 0.07, tipo: 'lowpass', f0: 500, f1: 200, q: 1, cuando: 0.15, ataque: 0.08 });
+        }
+
+        function lagoBaja() {
+            // gorgoteo que se retira mientras el lago se vacía
+            osc({ f0: 210, f1: 90, dur: 0.8, tipo: 'sine', vol: 0.09, ataque: 0.08, curva: 'lin' });
+            osc({ f0: 420, f1: 190, dur: 0.7, tipo: 'triangle', vol: 0.04, cuando: 0.05, ataque: 0.1, curva: 'lin' });
+            ruido({ dur: 0.8, vol: 0.06, tipo: 'bandpass', f0: 900, f1: 320, q: 1.4, ataque: 0.06 });
+            for (let i = 0; i < 3; i++) {
+                ruido({ dur: 0.09, vol: 0.035, tipo: 'highpass', f0: 2200, cuando: 0.2 + i * 0.16, ataque: 0.01 });
+            }
+        }
+
+        function rupertoRescate() {
+            // croac de rana feliz + chapoteo + notas de victoria
+            osc({ f0: 190, f1: 260, dur: 0.1, tipo: 'sawtooth', vol: 0.07, ataque: 0.006 });
+            osc({ f0: 170, f1: 240, dur: 0.1, tipo: 'sawtooth', vol: 0.06, cuando: 0.12, ataque: 0.006 });
+            osc({ f0: 520, f1: 720, dur: 0.12, tipo: 'triangle', vol: 0.05, cuando: 0.24, ataque: 0.006 });
+            ruido({ dur: 0.2, vol: 0.07, tipo: 'bandpass', f0: 900, f1: 1500, q: 1.4, cuando: 0.26, ataque: 0.02 });
+            const notas = [[523.25, 0.42], [659.25, 0.54], [783.99, 0.66], [1046.5, 0.78]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.15, tipo: 'triangle', vol: 0.065, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.024, cuando: c + 0.01, ataque: 0.006 });
+            }
+        }
+
+        function guardianAmbiente() {
+            // gorgoteo grave de fondo del Guardián
+            osc({ f0: 58, f1: 74, dur: 1.5, tipo: 'sine', vol: 0.07, ataque: 0.5, curva: 'lin' });
+            osc({ f0: 116, f1: 132, dur: 1.3, tipo: 'triangle', vol: 0.03, cuando: 0.15, ataque: 0.4 });
+            ruido({ dur: 1.4, vol: 0.05, tipo: 'lowpass', f0: 380, f1: 180, q: 1.4, ataque: 0.45 });
+            for (let i = 0; i < 3; i++) {
+                osc({ f0: 150 + i * 26, f1: 250 + i * 30, dur: 0.1, tipo: 'sine', vol: 0.03, cuando: 0.35 + i * 0.3, ataque: 0.02 });
+            }
+        }
+
+        function acidoSube() {
+            // burbujeo ascendente del ácido del jefe
+            osc({ f0: 95, f1: 150, dur: 0.6, tipo: 'sine', vol: 0.06, ataque: 0.15, curva: 'lin' });
+            ruido({ dur: 0.55, vol: 0.045, tipo: 'bandpass', f0: 360, f1: 760, q: 1.8, ataque: 0.15 });
+            osc({ f0: 300, f1: 460, dur: 0.1, tipo: 'sine', vol: 0.03, cuando: 0.22, ataque: 0.01 });
+        }
+
+        function guardianDebil() {
+            // quejido grave que baja de tono según la válvula (parámetro paso 1..3)
+            const p = Math.max(1, Math.min(3, Number(arguments[0]) || 1));
+            const base = 220 - p * 35;
+            osc({ f0: base, f1: base * 0.45, dur: 0.6, tipo: 'sawtooth', vol: 0.1, ataque: 0.04, curva: 'lin' });
+            osc({ f0: base * 0.5, f1: base * 0.25, dur: 0.65, tipo: 'triangle', vol: 0.08, cuando: 0.03, ataque: 0.05, curva: 'lin' });
+            ruido({ dur: 0.6, vol: 0.07, tipo: 'lowpass', f0: 520, f1: 160, q: 1.2, cuando: 0.05, ataque: 0.08 });
+            for (let i = 0; i < 2; i++) {
+                osc({ f0: 120, f1: 80, dur: 0.16, tipo: 'sine', vol: 0.05, cuando: 0.25 + i * 0.2, ataque: 0.03 });
+            }
+        }
+
+        function guardianDerrota() {
+            // desinflada/gorgoteo final + jingle de victoria
+            osc({ f0: 260, f1: 50, dur: 0.7, tipo: 'sine', vol: 0.18, ataque: 0.01, curva: 'lin' });
+            osc({ f0: 130, f1: 40, dur: 0.6, tipo: 'triangle', vol: 0.08, cuando: 0.05, ataque: 0.02, curva: 'lin' });
+            ruido({ dur: 0.7, vol: 0.14, tipo: 'lowpass', f0: 700, f1: 140, q: 0.9, ataque: 0.02 });
+            for (let i = 0; i < 5; i++) {
+                ruido({ dur: 0.08, vol: 0.06 - i * 0.008, tipo: 'bandpass', f0: 420 + i * 90, f1: 900 + i * 80, q: 2.4, cuando: 0.3 + i * 0.09 });
+            }
+            const notas = [[523.25, 0.86], [659.25, 0.98], [783.99, 1.10], [1046.5, 1.22], [1318.5, 1.36]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.07, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.025, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.06], [1318.5, 0.05], [1568.0, 0.046]]) {
+                osc({ f0: f, f1: f, dur: 0.5, tipo: 'triangle', vol: v, cuando: 1.56, ataque: 0.012 });
+            }
+            ruido({ dur: 0.42, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.58, ataque: 0.05 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -857,6 +945,7 @@
             mayorSalta, mayorCae, mayorAterriza, mayorBonk, mayorPinchado, mayorAturdido, mayorDerrota,
             hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
+            valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -903,6 +992,7 @@
         'mayorSalta', 'mayorCae', 'mayorAterriza', 'mayorBonk', 'mayorPinchado', 'mayorAturdido', 'mayorDerrota',
         'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
+        'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

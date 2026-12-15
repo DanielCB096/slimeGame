@@ -350,19 +350,19 @@ Cada jefe se termina (arte + lógica + escena + sonido + pruebas + pulido) antes
 
 ### Tareas
 
-- [ ] **T4-01** Diseño y validación de la arena vertical (plataformas alcanzables con salto/dash; 3 plataformas de válvulas).
-- [ ] **T4-02** Lógica en `jefes.js`: `acidY` que sube con el tiempo, tope máximo, objetivo de drenaje suave.
-- [ ] **T4-03** Colisión del ácido con el jugador (daño, empuje hacia arriba, invulnerabilidad) y derrota si se queda sin vidas.
-- [ ] **T4-04** Lógica de válvulas: detección de caída desde arriba (`vy > 0` + cruce de borde), una sola activación por válvula, reducción de ácido y cambio de estado del Guardián.
-- [ ] **T4-05** Estados del Guardián (amenaza, sube_acid, debilitado_1, debilitado_2, derrota/charquito) y condición de victoria con la 3.ª válvula.
-- [ ] **T4-06** Dibujo del ácido procedural (ondas, color, burbujas, transparencia, transición de nivel).
-- [ ] **T4-07** Arte: `jefe_guardian.png` con las 5 animaciones, `valvula.png` (4 frames) y previews.
-- [ ] **T4-08** Efectos: vapor al prensar válvula, salpicaduras, burbujas, sacudida y flash en cada válvula.
-- [ ] **T4-09** Sonidos `guardian*`, `valvula*`, `acido*`.
-- [ ] **T4-10** Escena y HUD: 3 válvulas como salud del jefe (vacías/llenas), nivel de ácido visible y mensaje de victoria.
-- [ ] **T4-11** Pruebas `jefes.test.js`: el ácido sube con el tiempo; tocar ácido daña y empuja; válvula solo se activa cayendo desde arriba; cada válvula baja el ácido 75 px y avanza debilitamiento; 3 válvulas drenan y vencen; válvula ya usada no repite.
-- [ ] **T4-12** Prueba de ruta: con la física del jugador se puede pasar de inicio a P4, P7 y P10; con `acidY` máximo la ruta sigue siendo posible con margen.
-- [ ] **T4-13** Pulido: ritmo de subida del ácido, legibilidad de la válvula y de la superficie del ácido.
+- [x] **T4-01** Diseño y validación de la arena vertical (plataformas alcanzables con salto/dash; 3 plataformas de válvulas).
+- [x] **T4-02** Lógica en `jefes.js`: `acidY` que sube con el tiempo, tope máximo, objetivo de drenaje suave.
+- [x] **T4-03** Colisión del ácido con el jugador (daño, empuje hacia arriba, invulnerabilidad) y derrota si se queda sin vidas.
+- [x] **T4-04** Lógica de válvulas: detección de caída desde arriba (`vy > 0` + cruce de borde), una sola activación por válvula, reducción de ácido y cambio de estado del Guardián.
+- [x] **T4-05** Estados del Guardián (amenaza, sube_acid, debilitado_1, debilitado_2, derrota/charquito) y condición de victoria con la 3.ª válvula.
+- [x] **T4-06** Dibujo del ácido procedural (ondas, color, burbujas, transparencia, transición de nivel).
+- [x] **T4-07** Arte: `jefe_guardian.png` con las 5 animaciones, `valvula.png` (4 frames) y previews.
+- [x] **T4-08** Efectos: vapor al prensar válvula, salpicaduras, burbujas, sacudida y flash en cada válvula.
+- [x] **T4-09** Sonidos `guardian*`, `valvula*`, `acido*`.
+- [x] **T4-10** Escena y HUD: 3 válvulas como salud del jefe (vacías/llenas), nivel de ácido visible y mensaje de victoria.
+- [x] **T4-11** Pruebas `jefes.test.js`: el ácido sube con el tiempo; tocar ácido daña y empuja; válvula solo se activa cayendo desde arriba; cada válvula baja el ácido 75 px y avanza debilitamiento; 3 válvulas drenan y vencen; válvula ya usada no repite.
+- [x] **T4-12** Prueba de ruta: con la física del jugador se puede pasar de inicio a P4, P7 y P10; con `acidY` máximo la ruta sigue siendo posible con margen.
+- [x] **T4-13** Pulido: ritmo de subida del ácido, legibilidad de la válvula y de la superficie del ácido.
 
 **Listo cuando:** se puede ganar trepando y aplastando las 3 válvulas antes de que el ácido te alcance, y al final el Guardián queda como charquito inofensivo.
 
