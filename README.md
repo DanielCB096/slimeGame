@@ -24,7 +24,7 @@ La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla compl
 
 ### Controles táctiles y móvil
 
-`controles_touch.js` se carga en niveles y jefes y muestra botones táctiles en pantalla cuando el dispositivo tiene puntero grueso (`pointer: coarse`) o es táctil sin ratón; en portátiles con ratón no se muestran, y se puede forzar con `?touch=1` (o desactivar con `?touch=0`). Botones: mover ◀ ▶, arriba/abajo ▲ ▼ (apuntar, caparazón de Tula), lengua `E` de Ruperto, `Dash` y `Saltar`; envían los mismos eventos de teclado que los controles normales, soportan varios dedos a la vez y adaptan el canvas para que quepa encima de los controles. La idea es que el juego funcione en navegador móvil y se pueda empaquetar como app/webview descargable.
+`controles_touch.js` se carga en niveles y jefes y muestra controles táctiles cuando el dispositivo tiene puntero grueso (`pointer: coarse`), es táctil sin ratón o es la app Android (`SlimeRunApp`); en portátiles con ratón no se muestran, y se puede forzar con `?touch=1` (o desactivar con `?touch=0`). A la izquierda hay un **joystick** para las 4 direcciones (mover, apuntar, caparazón de Tula con abajo y lengua de Ruperto); a la derecha, botones **E**, **Dash** y **Saltar**, separados un poco de los bordes. Envían los mismos eventos de teclado que los controles normales, soportan varios dedos a la vez, el canvas ocupa todo el alto posible y los controles flotan encima. La idea es que el juego funcione en navegador móvil y en la app Android (WebView offline, APK en `PUBLICAR.md`).
 
 ## HUD de los niveles
 

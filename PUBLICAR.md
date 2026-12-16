@@ -22,7 +22,8 @@ Para probar el zip localmente, descomprímelo y sirve la carpeta con un servidor
 
 APK generado fuera del repo (no se versiona el binario): `C:\proyectos\InboxAll\SlimeRun.apk` y copia en `C:\Users\anxoD\Downloads\SlimeRun.apk`.
 
-- Paquete `com.slimerun.game`, versión 1.0 (versionCode 1), **minSdk 24** (Android 7+), targetSdk 36, orientación horizontal (`sensorLandscape`), pantalla completa inmersiva y botón atrás navegando por el WebView.
+- Paquete `com.slimerun.game`, versión 1.0 (versionCode 1), **minSdk 24** (Android 7+), targetSdk 36, orientación horizontal (`sensorLandscape`), pantalla completa inmersiva y **botón Atrás** con `OnBackInvokedCallback`: dentro de un nivel o jefe vuelve a la pantalla anterior (portada); en portada o final cierra la app.
+- Controles táctiles con **joystick** a la izquierda (4 direcciones) y botones **E / Dash / Saltar** a la derecha, separados de los bordes; el canvas ocupa todo el alto disponible.
 - Lleva dentro `assets/www/` con los 54 archivos de ejecución (los mismos de `empaquetar.ps1`), así que funciona sin internet; `localStorage` guarda avance, récords y desbloqueos.
 - El WebView añade `SlimeRunApp` al user-agent y `controles_touch.js` lo detecta para mostrar siempre los controles táctiles.
 - Proyecto Android base (Manifest, `MainActivity.java`, recursos e iconos, sin assets) en `C:\proyectos\InboxAll\android_slimerun`.

@@ -63,15 +63,22 @@ test('controles táctiles: botones para mover, saltar, dash, abajo, arriba y len
     assert.match(touch, /params\.get\('touch'\)/);
     assert.match(touch, /matchMedia\('\(pointer: coarse\)'\)/);
     assert.match(touch, /const appMovil = \/SlimeRunApp\/\.test\(navigator\.userAgent \|\| ''\);/);
-    for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyX', 'KeyE']) {
+    // joystick para las 4 direcciones y botones para E, Dash y Saltar
+    assert.ok(touch.includes('id="touch-joystick"') && touch.includes('id="touch-knob"'));
+    for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+        assert.ok(touch.includes(`emitirStick('${code}'`), 'joystick emite ' + code);
+    }
+    for (const code of ['Space', 'KeyX', 'KeyE']) {
         assert.ok(touch.includes(`data-key="${code}"`), 'botón táctil para ' + code);
     }
+    assert.match(touch, /addEventListener\('pointermove'/);
+    assert.match(touch, /padding: 6px max\(30px,/);
     assert.match(touch, /addEventListener\('pointerdown', bajar\)/);
     assert.match(touch, /addEventListener\('pointerup', subir\)/);
     assert.match(touch, /addEventListener\('pointercancel', subir\)/);
     assert.match(touch, /new KeyboardEvent\(tipo, \{ code, key: code, bubbles: true, cancelable: true \}\)/);
     assert.match(touch, /touch-action: none;/);
-    assert.match(touch, /body\.touch-activo canvas \{ width: min\(100vw,/);
+    assert.match(touch, /body\.touch-activo canvas \{ width: min\(100vw, calc\(100dvh \* 16 \/ 9\)\) !important;/);
     assert.match(touch, /addEventListener\('blur', \(\) => \{/);
     assert.ok(touch.includes('▶') && touch.includes('◀') && touch.includes('Saltar') && touch.includes('Dash'));
 });
