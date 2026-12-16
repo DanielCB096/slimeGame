@@ -159,6 +159,15 @@
     const NOMBRES = { dummy: 'Jefe de prueba', lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
     const NOMBRES_NIVEL = { 2: 'Colinas de la Pradera', 3: 'El Acantilado al Atardecer', 4: 'El Bosque Sombrío', 7: 'El Camino a la Fortaleza', 10: 'Cueva luminosa' };
+    // Introducción cinematográfica de cada jefe (distinta de los títulos de nivel): más larga y con emblema propio.
+    const INTRO_JEFE_DURACION = 2.4;
+    const INTRO_JEFE = {
+        lancero: { nombre: 'REY LANCERO', epiteto: 'El Rey de la Pradera', color: '#ff6b6b', claro: '#ffe3ad', mundo: 1 },
+        lanzarrocas: { nombre: 'MADRE LANZARROCAS', epiteto: 'La Madre de las Rocas', color: '#b993ff', claro: '#f0e4ff', mundo: 1 },
+        saltarin: { nombre: 'SALTARÍN MAYOR', epiteto: 'El Saltarín que copia tus saltos', color: '#ffb347', claro: '#fff0c2', mundo: 1 },
+        guardian: { nombre: 'GUARDIÁN DEL ÁCIDO', epiteto: 'El Guardián que todo lo derrite', color: '#c17dff', claro: '#e8ffb0', mundo: 2 },
+        capitan: { nombre: 'CAPITÁN CERBATANA', epiteto: 'El amo de las Torres y el Tejado', color: '#5ad8ca', claro: '#ffd7a8', mundo: 3 }
+    };
     const nombreDerrotado = (tipo) => tipo === 'lanzarrocas' ? 'Madre Lanzarrocas derrotada' : `${NOMBRES[tipo] || tipo} derrotado`;
     const CLAVE_PISO = 'slime-jefes';
     // Modo historia: se entra desde un nivel (escenaJefe.html?jefe=...&historia=1&volver=N);
@@ -178,6 +187,7 @@
     const PANEL_JEFE_RETARDO = 2.0, PANEL_JEFE_ENTRADA = 0.35, AUTO_AVANCE_JEFE = 8.0;
     let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0, remateVictoriaHecho = false;
     let botonesResultadoJefe = { siguiente: null, repetir: null };
+    let introJefeActiva = false, introJefeT = 0;
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
@@ -380,7 +390,7 @@
     }
 
     // --- Reinicio de arena ---------------------------------------------------
-    function reiniciar(tipo = 'lancero') {
+    function reiniciar(tipo = 'lancero', conIntro = true) {
         arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : (tipo === 'saltarin' ? ARENA_SALTARIN : (tipo === 'guardian' ? ARENA_GUARDIAN : (tipo === 'capitan' ? ARENA_CAPITAN : ARENA_PRUEBA))));
         jefe = crearJefe(tipo, arena);
         const baseSolido = solidAtArena(arena);
@@ -395,6 +405,7 @@
         pisoCompletado = false;
         secuenciaActiva = false; victoriaT = 0; botonHoverJefe = null; coronaRey = null; camaraLenta = 0; remateVictoriaHecho = false;
         botonesResultadoJefe = { siguiente: null, repetir: null };
+        introJefeT = 0; introJefeActiva = Boolean(conIntro) && tipo !== 'dummy';
         cv.style.cursor = 'default';
         capRampa = null; capShake = 0; capHurT = 0; acidSndT = 0; ambSndT = 0;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false; saltAturdido = 0;
@@ -417,7 +428,7 @@
     function repetirArena() {
         const tipo = jefe.tipo;
         intentos += 1;
-        reiniciar(tipo);
+        reiniciar(tipo, false); // al reintentar no se repite la intro del jefe
     }
     // Devuelve al slime al suelo por la trampilla/rampa (movimiento continuo, nunca teletransporte)
     function iniciarRampaCapitan() {
@@ -480,6 +491,7 @@
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
         intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver,
         secuenciaActiva, victoriaT: Math.round(victoriaT * 100) / 100, camaraLenta: Math.round(camaraLenta * 100) / 100,
+        introJefeActiva, introJefeT: Math.round(introJefeT * 100) / 100,
         resultadoVisible: resultadoJefeVisible(),
         botonesResultado: {
             siguiente: botonesResultadoJefe.siguiente ? { ...botonesResultadoJefe.siguiente } : null,
@@ -872,7 +884,7 @@
                 jefe.eventos = [];
             } else {
                 const tipo = jefe.tipo;
-                reiniciar(tipo);
+                reiniciar(tipo, false);
                 intentos += 1;
                 ponerMensaje('El jefe te venció. Arena reiniciada.', 2.6);
             }
@@ -884,6 +896,20 @@
     // --- Actualización -------------------------------------------------------
     function update() {
         if (saliendo) return;
+        // Introducción del jefe: en los jefes normales la arena espera a que termine el cartel;
+        // el Capitán ya tiene su propia intro de 2 s con control, así que el cartel solo acompaña.
+        if (introJefeActiva) {
+            if (jefe.victoria) {
+                introJefeActiva = false;
+            } else {
+                introJefeT += C.DT;
+                if (introJefeT >= INTRO_JEFE_DURACION) {
+                    introJefeActiva = false;
+                } else if (jefe.tipo !== 'capitan') {
+                    return;
+                }
+            }
+        }
         if (invuln > 0) invuln -= C.DT;
         if (caparazonRebote > 0) caparazonRebote = Math.max(0, caparazonRebote - C.DT);
         if (saltAturdido > 0) saltAturdido -= C.DT;
@@ -1080,7 +1106,7 @@
                 if (Sonido.slimeDano) Sonido.slimeDano();
                 if (Sonido.acidoGolpe) Sonido.acidoGolpe();
                 Particulas.polvo(fx, p.x, jefe.acidY + 2, { n: 4, escala: 0.9 });
-                if (lives <= 0) { const tipo = jefe.tipo; reiniciar(tipo); intentos += 1; ponerMensaje('El ácido te alcanzó. Arena reiniciada.', 2.6); }
+                if (lives <= 0) { const tipo = jefe.tipo; reiniciar(tipo, false); intentos += 1; ponerMensaje('El ácido te alcanzó. Arena reiniciada.', 2.6); }
                 else ponerMensaje('¡Cuidado con el ácido!', 1.4);
             }
         } else if (jefe.tipo === 'lancero' && invuln <= 0 && p.dashTime <= 0 && tocaPinchos(arena, p.x, p.y)) {
@@ -2760,6 +2786,167 @@
         ctx.restore();
     }
 
+    function colorConAlfa(hex, a) {
+        const h = (hex || '#ffffff').replace('#', '');
+        const r = parseInt(h.substring(0, 2), 16), g = parseInt(h.substring(2, 4), 16), b = parseInt(h.substring(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+    }
+
+    // Emblema vectorial de cada jefe para el medallón de su intro.
+    function dibujarEmblemaJefe(tipo, cx, cy, tam, data) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const s = tam / 22;
+        ctx.scale(s, s);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        if (tipo === 'lancero') {
+            ctx.beginPath();
+            ctx.moveTo(-16, 9); ctx.lineTo(-18, -9); ctx.lineTo(-8, -2); ctx.lineTo(0, -14); ctx.lineTo(8, -2); ctx.lineTo(18, -9); ctx.lineTo(16, 9); ctx.closePath();
+            const g = ctx.createLinearGradient(0, -14, 0, 10); g.addColorStop(0, '#fff2a8'); g.addColorStop(0.55, '#ffd447'); g.addColorStop(1, '#e7951d');
+            ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#5a300c'; ctx.lineWidth = 2.6; ctx.stroke();
+            ctx.fillStyle = '#d8891a'; ctx.fillRect(-15, 4, 30, 4.5); ctx.strokeRect(-15, 4, 30, 4.5);
+            ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(0, 6.2, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (tipo === 'lanzarrocas') {
+            let g = ctx.createLinearGradient(0, -18, 0, 16); g.addColorStop(0, '#f2e4ff'); g.addColorStop(0.5, '#b993ff'); g.addColorStop(1, '#6b46c9');
+            ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(11, -3); ctx.lineTo(7, 16); ctx.lineTo(-8, 16); ctx.lineTo(-12, -3); ctx.closePath();
+            ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#3a1d68'; ctx.lineWidth = 2.4; ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(-3, -12); ctx.lineTo(-5, 8); ctx.stroke();
+            ctx.fillStyle = '#84d8ff'; ctx.strokeStyle = '#24456b'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(15, -4); ctx.lineTo(20, 5); ctx.lineTo(14, 13); ctx.lineTo(10, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-16, 2); ctx.lineTo(-11, 8); ctx.lineTo(-15, 14); ctx.lineTo(-20, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (tipo === 'saltarin') {
+            // muelle naranja con resorte
+            ctx.strokeStyle = '#8a4714'; ctx.lineWidth = 5.2;
+            ctx.beginPath(); ctx.moveTo(-12, 15); ctx.lineTo(12, 15); ctx.stroke();
+            ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3;
+            for (let k = 0; k < 3; k++) {
+                const yy = 11 - k * 4;
+                ctx.beginPath(); ctx.moveTo(-11, yy); ctx.lineTo(11, yy - 2); ctx.stroke();
+            }
+            const g = ctx.createRadialGradient(-4, -9, 2, 0, -5, 14); g.addColorStop(0, '#fff0b0'); g.addColorStop(0.55, '#ffa63d'); g.addColorStop(1, '#e2671b');
+            ctx.fillStyle = g; ctx.strokeStyle = '#6b2f0e'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.ellipse(0, -5, 13, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#2c1a12';
+            ctx.beginPath(); ctx.arc(-4.5, -7, 1.8, 0, Math.PI * 2); ctx.arc(4.5, -7, 1.8, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#6b2f0e'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(0, -1.5, 4, 0.15, Math.PI - 0.15); ctx.stroke();
+        } else if (tipo === 'guardian') {
+            const g = ctx.createLinearGradient(0, -18, 0, 16); g.addColorStop(0, '#f0ffb8'); g.addColorStop(0.45, '#c8ee68'); g.addColorStop(1, '#7bc43a');
+            ctx.beginPath(); ctx.moveTo(0, -19); ctx.bezierCurveTo(12, -4, 16, 4, 10, 13); ctx.quadraticCurveTo(0, 21, -10, 13); ctx.bezierCurveTo(-16, 4, -12, -4, 0, -19); ctx.closePath();
+            ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#2f4315'; ctx.lineWidth = 2.6; ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.beginPath(); ctx.ellipse(-5, 0, 2.8, 5.2, -0.35, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(5, 8, 2.2, 0, Math.PI * 2); ctx.fill();
+        } else {
+            // Capitán Cerbatana: cerbatana diagonal con pañuelo rojo
+            ctx.save(); ctx.rotate(-0.55);
+            const g = ctx.createLinearGradient(0, -4, 0, 4); g.addColorStop(0, '#9af0e3'); g.addColorStop(0.5, '#39b8a8'); g.addColorStop(1, '#176b68');
+            ctx.fillStyle = g; ctx.strokeStyle = '#0d3338'; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.rect(-20, -3.5, 38, 7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffd166'; ctx.fillRect(10, -3.5, 3, 7); ctx.fillRect(-10, -3.5, 3, 7);
+            ctx.fillStyle = '#f7fbff'; ctx.beginPath(); ctx.arc(-20, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#e84c4c'; ctx.strokeStyle = '#5a1414'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(16, -2); ctx.lineTo(24, -8); ctx.lineTo(22, 0); ctx.lineTo(25, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    // Introducción cinematográfica del jefe: bandas de cine, medallón, nombre enorme y epíteto.
+    function dibujarIntroJefe() {
+        if (!introJefeActiva || jefe.tipo === 'dummy') return;
+        const data = INTRO_JEFE[jefe.tipo];
+        if (!data) return;
+        const t = introJefeT, D = INTRO_JEFE_DURACION, D_SALIDA = 0.6;
+        const salida = t > D - D_SALIDA ? Math.max(0, 1 - (t - (D - D_SALIDA)) / D_SALIDA) : 1;
+        const easeSalida = salida * salida * (3 - 2 * salida);
+        const aGlobal = Math.min(1, t / 0.25) * easeSalida;
+        if (aGlobal <= 0) return;
+        const clamp01 = (v) => Math.max(0, Math.min(1, v));
+        const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+        const aK = clamp01((t - 0.08) / 0.3) * easeSalida;
+        const aE = clamp01((t - 0.02) / 0.38) * easeSalida;
+        const aN = clamp01((t - 0.16) / 0.38) * easeSalida;
+        const aL = clamp01((t - 0.36) / 0.35) * easeSalida;
+        const aP = clamp01((t - 0.46) / 0.35) * easeSalida;
+        const desliz = (1 - easeSalida) * -8;
+        ctx.save();
+        const velo = ctx.createLinearGradient(0, 0, 0, H);
+        velo.addColorStop(0, `rgba(6, 9, 20, ${(0.76 * aGlobal).toFixed(3)})`);
+        velo.addColorStop(0.45, `rgba(6, 9, 20, ${(0.36 * aGlobal).toFixed(3)})`);
+        velo.addColorStop(1, `rgba(6, 9, 20, ${(0.78 * aGlobal).toFixed(3)})`);
+        ctx.fillStyle = velo; ctx.fillRect(0, 0, W, H);
+        const banda = 30 * easeOut(clamp01(t / 0.3)) * Math.max(easeSalida, 0.001);
+        ctx.fillStyle = 'rgba(3, 5, 12, 0.94)';
+        ctx.fillRect(0, 0, W, banda); ctx.fillRect(0, H - banda, W, banda);
+        ctx.strokeStyle = colorConAlfa(data.color, 0.85 * easeSalida); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, banda); ctx.lineTo(W, banda); ctx.moveTo(0, H - banda); ctx.lineTo(W, H - banda); ctx.stroke();
+        const pulso = 0.85 + 0.15 * Math.sin(t * 3.4);
+        const rg = ctx.createRadialGradient(W / 2, 188, 12, W / 2, 188, 280);
+        rg.addColorStop(0, colorConAlfa(data.color, 0.28 * pulso * aGlobal));
+        rg.addColorStop(0.45, colorConAlfa(data.color, 0.10 * pulso * aGlobal));
+        rg.addColorStop(1, colorConAlfa(data.color, 0));
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+        const cx = W / 2;
+        const idx = CADENA.indexOf(jefe.tipo);
+        const kicker = enPiso ? `PISO DE LOS JEFES · ${idx + 1} / 5` : `JEFE ${idx + 1} DE 5 · MUNDO ${data.mundo || 1}`;
+        ctx.globalAlpha = aK;
+        ctx.font = '800 13px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6, 9, 18, 0.9)'; ctx.strokeText(kicker, cx, 68 + desliz);
+        ctx.fillStyle = data.claro; ctx.fillText(kicker, cx, 68 + desliz);
+        const ecx = cx, ecy = 124 + desliz;
+        const eE = easeOut(aE);
+        const rMed = 36 * (0.72 + 0.28 * eE);
+        ctx.globalAlpha = aE;
+        const glow = ctx.createRadialGradient(ecx, ecy, 4, ecx, ecy, 68);
+        glow.addColorStop(0, colorConAlfa(data.color, 0.5)); glow.addColorStop(1, colorConAlfa(data.color, 0));
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(ecx, ecy, 70, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.86)';
+        ctx.beginPath(); ctx.arc(ecx, ecy, rMed, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = data.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(ecx, ecy, rMed, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = colorConAlfa(data.claro, 0.55); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(ecx, ecy, Math.max(2, rMed - 6), 0, Math.PI * 2); ctx.stroke();
+        dibujarEmblemaJefe(jefe.tipo, ecx, ecy, 22 * (0.75 + 0.25 * eE), data);
+        // Nombre enorme con degradado del color del jefe
+        ctx.globalAlpha = aN;
+        let fs = 58;
+        const fuente = (px) => `900 ${px}px "Arial Black", "Trebuchet MS", system-ui, sans-serif`;
+        ctx.font = fuente(fs);
+        while (ctx.measureText(data.nombre).width > W - 110 && fs > 30) { fs -= 2; ctx.font = fuente(fs); }
+        const escalaN = 0.9 + 0.1 * easeOut(aN);
+        ctx.save();
+        ctx.translate(cx, 220 + desliz);
+        ctx.scale(escalaN, escalaN);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(7, fs * 0.14); ctx.strokeStyle = 'rgba(8, 10, 20, 0.95)';
+        ctx.strokeText(data.nombre, 0, 0);
+        const ng = ctx.createLinearGradient(0, -fs * 0.55, 0, fs * 0.45);
+        ng.addColorStop(0, '#ffffff'); ng.addColorStop(0.48, data.claro); ng.addColorStop(1, data.color);
+        ctx.fillStyle = ng; ctx.fillText(data.nombre, 0, 0);
+        ctx.restore();
+        // Línea con rombo
+        ctx.globalAlpha = aL;
+        const lw = 170 * easeOut(aL);
+        ctx.strokeStyle = colorConAlfa(data.color, 0.9); ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(cx - lw, 268 + desliz); ctx.lineTo(cx - 14, 268 + desliz); ctx.moveTo(cx + 14, 268 + desliz); ctx.lineTo(cx + lw, 268 + desliz); ctx.stroke();
+        ctx.fillStyle = data.claro;
+        ctx.beginPath(); ctx.moveTo(cx, 260 + desliz); ctx.lineTo(cx + 8, 268 + desliz); ctx.lineTo(cx, 276 + desliz); ctx.lineTo(cx - 8, 268 + desliz); ctx.closePath(); ctx.fill();
+        // Epíteto en píldora
+        ctx.globalAlpha = aP;
+        ctx.font = '700 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        const tw = ctx.measureText(data.epiteto).width;
+        const pillW = tw + 36, pillH = 30, pillY = 298 + desliz;
+        ctx.fillStyle = 'rgba(8, 12, 24, 0.72)';
+        rectRedondeadoJefe(ctx, cx - pillW / 2, pillY - pillH / 2, pillW, pillH, 15); ctx.fill();
+        ctx.strokeStyle = colorConAlfa(data.color, 0.75); ctx.lineWidth = 1.5;
+        rectRedondeadoJefe(ctx, cx - pillW / 2 + 0.75, pillY - pillH / 2 + 0.75, pillW - 1.5, pillH - 1.5, 14.25); ctx.stroke();
+        ctx.fillStyle = '#fff6dc'; ctx.fillText(data.epiteto, cx, pillY + 1);
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
     // Celebración de victoria sobre la arena: halo dorado y confeti de estrellitas cayendo unos segundos.
     function dibujarFiestaJefe() {
         if (!secuenciaActiva) return;
@@ -2925,6 +3112,7 @@
         dibujarFiestaJefe();
         dibujarHUD();
         dibujarPanelResultadoJefe();
+        dibujarIntroJefe();
     }
 
     let acc = 0, last = performance.now();
