@@ -702,7 +702,7 @@
             right: keys.has('ArrowRight') || keys.has('KeyD'),
             up: keys.has('ArrowUp') || keys.has('KeyW'),
             down: keys.has('ArrowDown') || keys.has('KeyS'),
-            jump: keys.has('Space') || keys.has('KeyZ'),
+            jump: keys.has('Space') || keys.has('KeyZ') || (personaje !== 'ruperto' && keys.has('ArrowUp')),
             dash: keys.has('KeyX'),
             lengua: keys.has('KeyE') || keys.has('KeyF')
         };

@@ -21,6 +21,11 @@ test('jefes: mismo reset de teclado al perder foco y preventDefault de teclas de
     assert.match(jefe, /if \(TECLAS_JUEGO\.includes\(e\.code\)\) e\.preventDefault\(\);/);
 });
 
+test('flecha arriba tambien salta (salvo con Ruperto, que la usa para apuntar la lengua)', () => {
+    assert.match(escena, /jump: keys\.has\('Space'\) \|\| keys\.has\('KeyZ'\) \|\| \(personaje !== 'ruperto' && keys\.has\('ArrowUp'\)\)/);
+    assert.match(jefe, /jump: keys\.has\('Space'\) \|\| keys\.has\('KeyZ'\) \|\| \(personaje !== 'ruperto' && keys\.has\('ArrowUp'\)\)/);
+});
+
 test('los botones de personaje sueltan el foco para que Espacio/Enter no los reactiven', () => {
     assert.match(escena, /b\.addEventListener\('click', \(\) => \{ b\.blur\(\); if \(elegirPersonaje\(k\)\) Sonido\.checkpoint\(\); \}\);/);
     assert.match(jefe, /b\.addEventListener\('click', \(\) => \{ b\.blur\(\); if \(elegirPersonaje\(k\) && Sonido\.checkpoint\) Sonido\.checkpoint\(\); \}\);/);

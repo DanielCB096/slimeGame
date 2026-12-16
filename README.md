@@ -17,7 +17,7 @@ Abre <http://127.0.0.1:8000/>.
 ## Controles
 
 - `←` `→` moverse
-- `Espacio` o `Z` saltar (mantén para saltar más alto)
+- `Espacio`, `Z` o `↑` saltar (mantén para saltar más alto; con Ruperto `↑` apunta la lengua y se salta con `Espacio`/`Z`)
 - `X` dash; con flechas, en 8 direcciones
 - `Abajo` (o `S`) **aplastarse**: el slime se achata, corre más lento en el suelo y esquiva los dardos del lanzadardos (pasan por encima). Con **Tula**, abajo la mete en su **caparazón**: los dardos, rocas y enemigos (incluida la embestida del Lancero) rebotan sin quitarle vida
 - `R` reiniciar el nivel
