@@ -7,8 +7,9 @@
     const forzar = params.get('touch');
     const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const fine = Boolean(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    const appMovil = /SlimeRunApp/.test(navigator.userAgent || ''); // WebView de la app Android
     // En portátiles con pantalla táctil y ratón (pointer: fine) no se muestran; se puede forzar con ?touch=1.
-    const esTouch = forzar === '1' || (forzar !== '0' && (coarse || (navigator.maxTouchPoints > 0 && !fine)));
+    const esTouch = forzar === '1' || (forzar !== '0' && (appMovil || coarse || (navigator.maxTouchPoints > 0 && !fine)));
     if (!esTouch) return;
 
     document.body.classList.add('touch-activo');

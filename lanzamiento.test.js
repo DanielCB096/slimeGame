@@ -62,6 +62,7 @@ test('controles táctiles: botones para mover, saltar, dash, abajo, arriba y len
     assert.match(touch, /new URLSearchParams\(location\.search\)/);
     assert.match(touch, /params\.get\('touch'\)/);
     assert.match(touch, /matchMedia\('\(pointer: coarse\)'\)/);
+    assert.match(touch, /const appMovil = \/SlimeRunApp\/\.test\(navigator\.userAgent \|\| ''\);/);
     for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyX', 'KeyE']) {
         assert.ok(touch.includes(`data-key="${code}"`), 'botón táctil para ' + code);
     }

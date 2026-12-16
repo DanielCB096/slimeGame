@@ -18,6 +18,18 @@ Genera `dist\SlimeRun-itch.zip` solo con los archivos de ejecución (sin tests, 
 
 Para probar el zip localmente, descomprímelo y sirve la carpeta con un servidor estático (por ejemplo `python -m http.server 8000`). No requiere backend; los récords, desbloqueos y avance viven en `localStorage`.
 
+## APK Android (WebView offline)
+
+APK generado fuera del repo (no se versiona el binario): `C:\proyectos\InboxAll\SlimeRun.apk` y copia en `C:\Users\anxoD\Downloads\SlimeRun.apk`.
+
+- Paquete `com.slimerun.game`, versión 1.0 (versionCode 1), **minSdk 24** (Android 7+), targetSdk 36, orientación horizontal (`sensorLandscape`), pantalla completa inmersiva y botón atrás navegando por el WebView.
+- Lleva dentro `assets/www/` con los 54 archivos de ejecución (los mismos de `empaquetar.ps1`), así que funciona sin internet; `localStorage` guarda avance, récords y desbloqueos.
+- El WebView añade `SlimeRunApp` al user-agent y `controles_touch.js` lo detecta para mostrar siempre los controles táctiles.
+- Proyecto Android base (Manifest, `MainActivity.java`, recursos e iconos, sin assets) en `C:\proyectos\InboxAll\android_slimerun`.
+- Firma: `android_slimerun\slimerun.keystore` (alias `slimerun`, contraseña `slimerun123`). **No subir el keystore a repos públicos** y guardarlo: hace falta el mismo para actualizar la app manteniendo el paquete.
+- Instalación: pasar el APK al móvil y permitir «instalar apps desconocidas», o por USB con `adb install -r SlimeRun.apk`.
+- Para publicar en Google Play habría que generar un **AAB** firmado con un keystore propio y subir la ficha; este APK sirve para instalación directa y pruebas.
+
 ## Antes de subirlo (checklist manual)
 - [ ] Pasar los 11 niveles y los 5 jefes con Slime, Brisa, Ruperto y Tula.
 - [ ] Probar **Continuar** y **Nueva partida** en un navegador limpio.
