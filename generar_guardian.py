@@ -65,6 +65,19 @@ def gota(d, x, y, r, col=SLIME):
     pg(d, [(x, y - r * 1.6), (x + r, y + r * 0.3), (x, y + r * 1.2), (x - r, y + r * 0.3)], col, SLIME_D, 1.4)
 
 
+def calavera(d, x, y, r):
+    """Burbuja verde con calavera flotando alrededor del Guardián."""
+    el(d, (x - r - 2, y - r - 2, x + r + 2, y + r + 2), (190, 244, 150, 150))
+    el(d, (x - r, y - r, x + r, y + r), SLIME, SLIME_D, 1.8)
+    el(d, (x - r * 0.58, y - r * 0.28, x - r * 0.12, y + r * 0.14), OUT)
+    el(d, (x + r * 0.12, y - r * 0.28, x + r * 0.58, y + r * 0.14), OUT)
+    pg(d, [(x - 1.5, y + r * 0.12), (x + 1.5, y + r * 0.12), (x, y + r * 0.4)], OUT)
+    for i in range(3):
+        tx = x - r * 0.36 + i * r * 0.3
+        ln(d, [(tx, y + r * 0.55), (tx, y + r * 0.8)], OUT, 1.2)
+    el(d, (x - r * 0.65, y - r * 0.7, x - r * 0.25, y - r * 0.35), (255, 255, 255, 210))
+
+
 def brazo(d, sx, sy, hx, hy, lado, garra=1):
     """Brazo de baba morada con garra verde."""
     # hombro -> mano gruesa
@@ -115,12 +128,18 @@ def guardian(row, col):
         brazos = 'none' if col >= 2 else 'flojos'
         debil = 3; puddle = 3
 
-    # burbujas alrededor (las de la amenaza y la risa)
+    # burbujas y calaveras verdes alrededor (las de la amenaza y la risa)
     if row in (0, 1) and debil == 0:
         bob = math.sin(col * 1.3) * 3
         burbuja(d, 22 + col * 2, 52 + bob, 6)
         burbuja(d, 118 - col, 42 - bob, 5)
         burbuja(d, 126, 86 + bob, 4)
+        if row == 0:
+            calavera(d, 25 + col * 1.5, 28 + bob, 9)
+            calavera(d, 120 - col, 25 - bob, 8)
+        else:
+            calavera(d, 24, 31 - col * 2, 8)
+            calavera(d, 120, 28 + (col % 2) * 4, 9)
 
     # charco/base de baba
     el(d, (cx - rx - 8 - puddle * 6, base - 9, cx + rx + 8 + puddle * 6, base + 6), SLIME_D)

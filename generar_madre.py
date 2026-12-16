@@ -16,23 +16,25 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 S = 3   # supermuestreo
 F = 112
 
-OUT = (52, 38, 58, 255)
-ST_L = (214, 208, 196, 255)
-ST_M = (168, 161, 150, 255)
-ST_D = (122, 116, 110, 255)
-ST_DD = (88, 82, 84, 255)
-ST_HI = (240, 236, 226, 255)
-MOSS = (122, 184, 92, 255)
-MOSS_D = (84, 140, 62, 255)
+OUT = (42, 44, 48, 255)
+ST_L = (188, 200, 182, 255)
+ST_M = (146, 160, 146, 255)
+ST_D = (104, 118, 108, 255)
+ST_DD = (72, 84, 78, 255)
+ST_HI = (224, 234, 216, 255)
+MOSS = (112, 176, 86, 255)
+MOSS_D = (68, 124, 58, 255)
+MOSS_L = (164, 214, 126, 255)
 EYE_W = (250, 246, 236, 255)
 PUPIL = (36, 28, 36, 255)
 EYE_R = (240, 70, 70, 255)
 BOW = (228, 96, 124, 255)
 BOW_D = (176, 58, 88, 255)
 BOW_L = (250, 158, 178, 255)
-ROCK_L = (186, 178, 166, 255)
-ROCK_M = (140, 134, 126, 255)
-ROCK_D = (100, 94, 90, 255)
+ROCK_L = (178, 190, 174, 255)
+ROCK_M = (132, 146, 136, 255)
+ROCK_D = (88, 100, 94, 255)
+MOSS_ROCK = (122, 172, 94, 255)
 STEAM = (238, 242, 248, 235)
 STEAM_OUT = (150, 156, 170, 235)
 DUST = (196, 190, 180, 190)
@@ -81,6 +83,17 @@ def roca(d, cx, cy, rx, ry, luz=0.0):
     el(d, (cx - rx * 0.35, cy - ry * 0.5, cx + rx * 0.1, cy - ry * 0.16), ST_HI)
     ln(d, [(cx + rx * 0.15, cy - ry * 0.1), (cx + rx * 0.45, cy + ry * 0.25), (cx + rx * 0.25, cy + ry * 0.6)], ROCK_D, 2)
     ln(d, [(cx - rx * 0.5, cy + ry * 0.35), (cx - rx * 0.2, cy + ry * 0.5)], ROCK_D, 1.8)
+
+
+def corona_madre(d, dx=0, dy=0):
+    """Corona pequeña de piedra con musgo, como en el diseño de la Madre."""
+    pts = [(43 + dx, 23 + dy), (42 + dx, 10 + dy), (49 + dx, 16 + dy), (56 + dx, 7 + dy),
+           (63 + dx, 16 + dy), (70 + dx, 10 + dy), (69 + dx, 23 + dy)]
+    pg(d, pts, ST_L, OUT, 2.6)
+    ln(d, [(46 + dx, 20 + dy), (66 + dx, 20 + dy)], ST_D, 2.0)
+    el(d, (54 + dx, 14 + dy, 58 + dx, 18 + dy), MOSS, MOSS_D, 1.4)
+    el(d, (44 + dx, 12 + dy, 47 + dx, 15 + dy), ST_HI)
+    el(d, (66 + dx, 12 + dy, 69 + dx, 15 + dy), ST_HI)
 
 
 def vapor(d, x, y, r):
@@ -135,16 +148,21 @@ def golem(row, col):
     ln(d, [(36 + dx, 64 + dy), (42 + dx, 70 + dy), (38 + dx, 76 + dy)], ST_DD, 2)
     ln(d, [(74 + dx, 58 + dy), (69 + dx, 66 + dy), (75 + dx, 71 + dy)], ST_DD, 1.8)
 
-    # musgo en hombros
+    # musgo en hombros y manchas de musgo en el cuerpo
     el(d, T((15, 49, 39, 64)), MOSS, MOSS_D, 2.4)
     el(d, T((73, 49, 97, 64)), MOSS, MOSS_D, 2.4)
-    el(d, T((20, 50, 30, 56)), (162, 214, 122, 255))
-    el(d, T((80, 50, 90, 56)), (162, 214, 122, 255))
+    el(d, T((20, 50, 30, 56)), MOSS_L)
+    el(d, T((80, 50, 90, 56)), MOSS_L)
+    el(d, T((27, 78, 41, 88)), MOSS, MOSS_D, 2.0)
+    el(d, T((70, 80, 82, 88)), MOSS_D)
+    el(d, T((29, 79, 36, 84)), MOSS_L)
+    el(d, T((28, 95, 40, 101)), MOSS_D)
 
-    # cabeza
+    # cabeza con corona de piedra
     rr(d, T((36, 22, 76, 57)), 11, ST_L, OUT, 3.4)
     rr(d, T((39, 48, 73, 55)), 4, ST_M)
-    el(d, T((42, 21, 58, 30)), MOSS, MOSS_D, 2.2)   # musgo en la coronilla
+    el(d, T((63, 22, 75, 30)), MOSS, MOSS_D, 2.0)   # musgo en un lado de la cabeza
+    corona_madre(d, dx, dy)
 
     # ojos y cejas
     ex1, ex2, ey = 48 + dx, 64 + dx, 38 + dy
@@ -177,14 +195,17 @@ def golem(row, col):
 
     # brazo/moñó según fila
     if row == 1:
-        off = [15, 9, 4, 0][col]
-        rcy = 12 + off
-        # brazos levantados hacia la roca
-        miembro(d, (22 + dx, 60 + dy), (38 + dx, rcy + 8), 8, ST_D)
-        miembro(d, (90 + dx, 60 + dy), (76 + dx, rcy + 8), 8, ST_D)
-        roca(d, 57 + dx, rcy, 20, 15)
-        el(d, (31 + dx, rcy + 4, 43 + dx, rcy + 16), ST_M, OUT, 2.4)
-        el(d, (71 + dx, rcy + 4, 83 + dx, rcy + 16), ST_M, OUT, 2.4)
+        rcy = [27, 24, 21, 18][col]
+        # brazos levantados hacia la roca gigante
+        miembro(d, (22 + dx, 60 + dy), (36 + dx, rcy + 9), 8, ST_D)
+        miembro(d, (90 + dx, 60 + dy), (78 + dx, rcy + 9), 8, ST_D)
+        roca(d, 57 + dx, rcy, 26, 16)
+        # musgo sobre la roca
+        el(d, (43 + dx, rcy - 15, 59 + dx, rcy - 8), MOSS_ROCK, MOSS_D, 2.0)
+        el(d, (61 + dx, rcy - 16, 71 + dx, rcy - 11), MOSS, MOSS_D, 1.8)
+        el(d, (47 + dx, rcy - 14, 53 + dx, rcy - 11), MOSS_L)
+        el(d, (29 + dx, rcy + 5, 41 + dx, rcy + 17), ST_M, OUT, 2.4)
+        el(d, (73 + dx, rcy + 5, 85 + dx, rcy + 17), ST_M, OUT, 2.4)
         # gotitas de esfuerzo
         for k, (gx, gy) in enumerate([(24, 30), (92, 34)]):
             if (col + k) % 2 == 0:

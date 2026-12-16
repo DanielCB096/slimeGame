@@ -26,7 +26,7 @@ B_TOP, B_MID, B_BOT = (248, 108, 98), (236, 76, 76), (208, 56, 64)
 B_HI, B_SH = (255, 158, 144), (170, 42, 56)
 D_TOP, D_MID, D_BOT = (214, 58, 64), (178, 36, 50), (136, 24, 40)
 D_HI, D_SH = (240, 96, 92), (98, 18, 34)
-CAPE_HI, CAPE, CAPE_D, CAPE_OUT = (190, 54, 62), (154, 34, 50), (108, 22, 38), (68, 14, 28)
+CAPE_HI, CAPE, CAPE_D, CAPE_OUT = (255, 218, 120), (238, 170, 58), (186, 108, 34), (104, 54, 16)
 GOLD_L, GOLD, GOLD_D, GOLD_OUT = (255, 228, 130), (246, 186, 60), (206, 140, 32), (108, 64, 16)
 WOOD_L, WOOD, WOOD_D, WOOD_OUT = (206, 144, 78), (166, 104, 48), (116, 66, 30), (66, 34, 16)
 FEET_L, FEET_M, FEET_D, FEET_OUT = (98, 96, 110), (62, 60, 72), (40, 38, 50), (28, 24, 36)
@@ -255,6 +255,15 @@ def draw_body(A, BT, dark=False, w=100, h=110, r=18):
     A.stroke([BT((-27, h / 2 - 6.5)), BT((27, h / 2 - 6.5))], sh, 4.0, alpha=135)
     A.stroke([BT((w / 2 - 6.5, -h / 2 + 20)), BT((w / 2 - 6.5, h / 2 - 20))], sh, 3.4, alpha=90)
     A.stroke(pts + [pts[0]], OUT, 4.2)
+    # armadura dorada del Rey: cinturón con hebilla y hombrera
+    belt = [BT(p) for p in rrect_pts(0, 31, 92, 15, 5)]
+    A.grad(belt, [(0, GOLD_L), (0.5, GOLD), (1, GOLD_D)], BT((0, 23))[1], BT((0, 39))[1], outline=GOLD_OUT, ow=2.8)
+    buckle = [BT(p) for p in rrect_pts(0, 31, 22, 20, 4)]
+    A.grad(buckle, [(0, GOLD_L), (0.5, GOLD), (1, GOLD_D)], BT((0, 21))[1], BT((0, 41))[1], outline=GOLD_OUT, ow=2.8)
+    A.stroke([BT((-6, 31)), BT((6, 31))], GOLD_OUT, 2.4)
+    paul = [BT(p) for p in rrect_pts(-45, -35, 36, 26, 9, -14)]
+    A.grad(paul, [(0, GOLD_L), (0.55, GOLD), (1, GOLD_D)], BT((0, -50))[1], BT((0, -22))[1], outline=GOLD_OUT, ow=3.0)
+    A.stroke([BT((-55, -37)), BT((-39, -40))], GOLD_L, 2.6, alpha=220)
 
 
 def draw_crown(A, CT):

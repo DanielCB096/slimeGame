@@ -775,6 +775,11 @@
     // Brisa, la murciélaga: 10 frames de 48x48 (ver generar_brisa.py)
     const brisaImg = new Image();
     brisaImg.src = 'brisa.png';
+    // Ruperto (12 frames) y Tula (13 frames), hojas de 48x48 (ver generar_ruperto.py / generar_tula.py)
+    const rupertoImg = new Image();
+    rupertoImg.src = 'ruperto.png';
+    const tulaImg = new Image();
+    tulaImg.src = 'tula.png';
     // Cueva pintada una vez como fondo del tramo final (se integra con cueva.js)
     const cuevaImg = document.createElement('canvas');
     cuevaImg.width = W; cuevaImg.height = H;
@@ -2334,26 +2339,15 @@
         ctx.save();
         ctx.fillStyle = 'rgba(10, 8, 24, 0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.translate(x, y - salto);
-        // cuerpo de rana verde azulada
-        ctx.fillStyle = '#3f8f86'; ctx.beginPath(); ctx.ellipse(0, -14, 15, 14, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.ellipse(-5, -20, 6, 5, -0.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#bfe6d0'; ctx.beginPath(); ctx.ellipse(0, -9, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
-        for (const s of [-1, 1]) {
-            ctx.fillStyle = '#3f8f86'; ctx.beginPath(); ctx.arc(s * 8, -26, 6.5, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#f8f6ea'; ctx.beginPath(); ctx.arc(s * 8, -26, 4.6, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#22303a'; ctx.beginPath(); ctx.arc(s * 8 + (rupertoRescatado ? 0 : 1), -26, 2.2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 8 - 1.5 + (rupertoRescatado ? 0 : 1), -27.3, 1, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.strokeStyle = '#1f3a3a'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, -16, 9, 0.25, Math.PI - 0.25); ctx.stroke();
-        ctx.fillStyle = '#2f6f68';
-        ctx.beginPath(); ctx.ellipse(-11, -2, 7, 3.4, 0.2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(11, -2, 7, 3.4, -0.2, 0, Math.PI * 2); ctx.fill();
-        if (!rupertoRescatado) {
-            const lx = 16 + Math.sin(ahora / 500) * 3;
-            ctx.strokeStyle = '#e2708a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(4, -13); ctx.quadraticCurveTo(lx * 0.8, -16, lx, -20 + Math.sin(ahora / 300) * 2); ctx.stroke();
-            ctx.lineCap = 'butt';
+        // sprite de Ruperto (48x48, ancla pies (24, 44))
+        if (rupertoImg.complete && rupertoImg.naturalWidth) {
+            let f;
+            if (!rupertoRescatado) f = 11; // triste/atrapado
+            else f = salto > 4 ? 6 : (Math.floor(ahora / 240) % 2); // salta contento o idle
+            ctx.drawImage(rupertoImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+        } else {
+            ctx.fillStyle = '#49b3a6'; ctx.beginPath(); ctx.ellipse(0, -14, 14, 13, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f8f6ea'; ctx.beginPath(); ctx.arc(-7, -24, 4, 0, Math.PI * 2); ctx.arc(7, -24, 4, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         if (!rupertoRescatado) {
@@ -2546,31 +2540,15 @@
         const salto = libre ? Math.abs(Math.sin(ahora / 170)) * 9 : 0;
         const balanceo = libre ? Math.sin(ahora / 90) * 0.05 : 0;
         ctx.save(); ctx.translate(x, y - salto); ctx.rotate(balanceo);
-        // patas
-        ctx.fillStyle = '#6d5a3c';
-        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 22, -5, 10, 6, 0, 0, Math.PI * 2); ctx.fill(); }
-        for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 14, -3, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-        // cabeza
-        ctx.fillStyle = '#8f9a5c'; ctx.beginPath(); ctx.ellipse(-30, -24, 15, 13, -0.1, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#a9b574'; ctx.beginPath(); ctx.ellipse(-34, -28, 8, 6, -0.2, 0, Math.PI * 2); ctx.fill();
-        if (libre) {
-            ctx.fillStyle = '#f8f6ea'; ctx.beginPath(); ctx.arc(-35, -26, 4.4, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#2c2a1e'; ctx.beginPath(); ctx.arc(-35, -26, 2.1, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#31402e'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-28, -20, 4, 0.2, Math.PI - 0.2); ctx.stroke();
+        // sprite de Tula (48x48, ancla pies (24, 44))
+        if (tulaImg.complete && tulaImg.naturalWidth) {
+            let f;
+            if (!libre) f = 11; // triste/atrapada bajo la red
+            else f = salto > 4 ? 6 : (Math.floor(ahora / 280) % 2); // salta contenta o idle
+            ctx.drawImage(tulaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
         } else {
-            ctx.strokeStyle = '#31402e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-35, -27, 4.4, 0.2, Math.PI - 0.2); ctx.stroke();
-            ctx.beginPath(); ctx.arc(-28, -20, 3.4, 0.2, Math.PI - 0.2); ctx.stroke();
+            ctx.fillStyle = '#8b5e3c'; ctx.beginPath(); ctx.ellipse(0, -22, 26, 18, 0, 0, Math.PI * 2); ctx.fill();
         }
-        // caparazón (con hexágonos)
-        ctx.fillStyle = '#7a5c3a'; ctx.beginPath(); ctx.ellipse(0, -27, 32, 23, 0, Math.PI, Math.PI * 2); ctx.lineTo(32, -22); ctx.ellipse(0, -22, 32, 8, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#956f45'; ctx.beginPath(); ctx.ellipse(-4, -32, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#5a4128'; ctx.lineWidth = 2;
-        for (const [hx, hy, hr] of [[-12, -34, 7], [4, -38, 8], [16, -30, 6], [-2, -26, 6], [12, -20, 5]]) {
-            ctx.beginPath();
-            for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3; ctx.lineTo(hx + Math.cos(a) * hr, hy + Math.sin(a) * hr * 0.8); }
-            ctx.closePath(); ctx.stroke();
-        }
-        ctx.fillStyle = '#8a6a42'; ctx.beginPath(); ctx.ellipse(0, -6, 32, 7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         // red grande: cuerdas y cúpula con 3 nudos (uno por rebote que falta)
         if (!libre) {
