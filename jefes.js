@@ -171,6 +171,58 @@ const CFG_LANCERO = Object.freeze({
     CONTACTO_MARGEN: 6
 });
 
+// T5-01: arena de El Capitán Cerbatana. Sala de escalada: suelo, dos plataformas de avance,
+// pared de madera a la derecha (donde se clavan los dardos escalón) y la plataforma alta del Capitán.
+const ARENA_CAPITAN = Object.freeze({
+    id: 'capitan',
+    ancho: 800, alto: 450,
+    suelo: { x: 0, y: 390, w: 800, h: 60 },
+    plataformas: [
+        { x: 390, y: 282, w: 150, h: 14, nombre: 'nivel1' },
+        { x: 320, y: 228, w: 160, h: 14, nombre: 'nivel2' }
+    ],
+    paredMadera: { x: 620, y: 110, w: 80, h: 280 },
+    plataformaCapitan: { x: 700, y: 110, w: 100, h: 14 },
+    paredes: [],
+    spawn: { x: 80, y: 390 },
+    // zona de salida sobre la plataforma alta (pies entre y=180 y 232, x entre 340 y 470)
+    salida: { x: 340, y: 180, w: 130, h: 48 },
+    xCapitan: 710, yCapitan: 110
+});
+
+// Ajustes de El Capitán Cerbatana (Jefe 5): ciclo de 10 s activo + 3 s «Sin aire» + 0,5 s recupera.
+const CFG_CAPITAN = Object.freeze({
+    CICLO: 10.0,
+    SIN_AIRE: 3.0,
+    RECUPERA: 0.5,
+    DERROTA: 2.0,
+    AVANCES: 3,
+    AGENDA: [
+        { t: 0.0, tipo: 'rafaga' },
+        { t: 2.8, tipo: 'doble' },
+        { t: 6.2, tipo: 'rafaga' },
+        { t: 8.0, tipo: 'escalon' }
+    ],
+    DUR_RAFAGA: 1.4, DUR_DOBLE: 2.2, DUR_ESCALON: 1.6,
+    RAFAGA_N: 5, RAFAGA_SEP: 0.16, RAFAGA_INI: 0.1,
+    DOBLE_N: 5, DOBLE_SEP: 0.18, DOBLE_INI: 0.1, DOBLE_TANDA: 1.1,
+    ESCALON_N: 4, ESCALON_SEP: 0.14, ESCALON_INI: 0.05,
+    ESCALON_VUELO: 0.22, ESCALON_DURACION: 6.0, ESCALON_AVISO: 1.5,
+    ESCALON_ANCHO: 28, ESCALON_ALTO: 8,
+    // superficies (pies) de los escalones sobre la pared: el de 338 es el primer escalón de la ruta;
+    // los demás quedan por encima del arco del salto desde él (no estorban)
+    ESCALON_ALTURAS: [338, 258, 178, 118],
+    BOCA_X: 614,
+    DARDO_VEL: 250,
+    DARDO_RADIO_X: 12,
+    DARDO_ALTO_JUG: 38, DARDO_ALTO_AGACHADO: 16,
+    DARDO_Y_NORMAL: 19,        // altura del dardo normal sobre los pies (el slime aplastado pasa por debajo)
+    DARDO_Y_ALTO: 34,          // ráfaga doble: banda alta (cabeza) -> se esquiva aplastándose
+    DARDO_Y_BAJO: 4,           // ráfaga doble: banda baja (suelo) -> se esquiva saltando
+    DARDO_MIN_Y: 14, DARDO_MAX_Y: 386,
+    CONTACTO_X: 42, CONTACTO_ALTO: 86
+});
+
 const TIPOS = ['dummy', 'lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
 
 function crearJefe(tipo, arena) {
@@ -180,6 +232,7 @@ function crearJefe(tipo, arena) {
     if (tipo === 'lanzarrocas' && !(a.pilares && a.pilares.length && a.plataformaMadre)) a = ARENA_LANZARROCAS;
     if (tipo === 'saltarin' && !(a.techoPinchos && a.suelo)) a = ARENA_SALTARIN;
     if (tipo === 'guardian' && !(a.plataformas && a.plataformas.length && a.valvulas && a.valvulas.length)) a = ARENA_GUARDIAN;
+    if (tipo === 'capitan' && !(a.paredMadera && a.plataformaCapitan && a.salida)) a = ARENA_CAPITAN;
     const j = {
         tipo, arena: a, x: 400, y: a.suelo ? a.suelo.y : 390, vx: 0, vy: 0, dir: -1,
         fase: 1, vida: 3, vidaMax: 3, golpes: 0, activo: true, victoria: false, t: 0,
@@ -231,6 +284,19 @@ function crearJefe(tipo, arena) {
         j.x = 400; j.y = 448;
         j.dir = 1;
         j.valvulas = (a.valvulas || ARENA_GUARDIAN.valvulas).map((v) => ({ x: v.x, y: v.y, estado: 'cerrada', t: 0 }));
+    } else if (tipo === 'capitan') {
+        j.x = a.xCapitan != null ? a.xCapitan : 710;
+        j.y = a.yCapitan != null ? a.yCapitan : 110;
+        j.dir = -1;
+        j.estado = 'guardia'; j.estadoT = 0;
+        j.cicloT = 0; j.agendaIdx = 0;
+        j.vida = CFG_CAPITAN.AVANCES; j.vidaMax = CFG_CAPITAN.AVANCES;
+        j.golpes = 0; j.avances = 0;
+        j.dardos = []; j.escalones = [];
+        j.disparos = 0;
+        j.enSalida = false;
+        j.derrotaT = 0;
+        j.solidoBase = solidAtArena(a);
     }
     return j;
 }
@@ -711,6 +777,184 @@ function tocaAcido(j, player) {
     return Boolean(player) && j.acidY != null && player.y > j.acidY - CFG_GUARDIAN.ACIDO_MARGEN;
 }
 
+// --- El Capitán Cerbatana (lógica pura, Jefe 5) -------------------------------
+// Ciclo de 10 s activo (agenda: ráfaga 0 s, doble 2.8 s, ráfaga 6.2 s, escalón 8 s)
+// -> «Sin aire» 3 s sin disparar -> recupera 0.5 s -> nuevo ciclo.
+// Al llegar a la zona de salida sobre la plataforma alta se suma un avance; a los 3 se derrota.
+function crearDardoCapitan(j, player, tipo) {
+    const CFG = CFG_CAPITAN;
+    const py = player && player.y != null ? player.y : 390;
+    const pyDoble = j.dobleBaseY != null ? j.dobleBaseY : py;
+    let y;
+    if (tipo === 'alto') y = pyDoble - CFG.DARDO_Y_ALTO;
+    else if (tipo === 'bajo') y = pyDoble - CFG.DARDO_Y_BAJO;
+    else y = py - CFG.DARDO_Y_NORMAL;
+    y = clamp(y, CFG.DARDO_MIN_Y, CFG.DARDO_MAX_Y);
+    return { x: CFG.BOCA_X, y, vx: -CFG.DARDO_VEL, tipo, alive: true };
+}
+
+function crearEscalonCapitan(j, altura) {
+    const CFG = CFG_CAPITAN;
+    const A = j.arena || ARENA_CAPITAN;
+    const pared = A.paredMadera || ARENA_CAPITAN.paredMadera;
+    return {
+        x: pared.x - CFG.ESCALON_ANCHO, y: altura, w: CFG.ESCALON_ANCHO, h: CFG.ESCALON_ALTO,
+        estado: 'vuelo', t: 0, vida: 0, aviso: false,
+        x0: (j.x || 710) - 34, y0: (j.y || 110) - 40
+    };
+}
+
+function actualizarCapitan(j, player, dt) {
+    const CFG = CFG_CAPITAN;
+    const A = j.arena || ARENA_CAPITAN;
+    const base = j.solidoBase || solidAtArena(A);
+
+    // 1) dardos normales en vuelo (colisionan con los sólidos de la arena)
+    for (const d of j.dardos) {
+        if (!d.alive) continue;
+        d.x += d.vx * dt;
+        if (d.x < -40) { d.alive = false; continue; }
+        if (base(d.x - 8, d.y)) { d.alive = false; d.impacto = true; }
+    }
+    j.dardos = j.dardos.filter((d) => d.alive);
+
+    // 2) dardos escalón: vuelo -> clavados 6 s -> aviso últimos 1.5 s -> desaparecen
+    for (const e of (j.escalones || [])) {
+        if (e.estado === 'vuelo') {
+            e.t += dt;
+            if (e.t >= CFG.ESCALON_VUELO) {
+                e.estado = 'clavado'; e.t = 0; e.vida = CFG.ESCALON_DURACION;
+                j.eventos.push({ tipo: 'escalonClava', x: e.x + e.w / 2, y: e.y + e.h / 2 });
+            }
+        } else if (e.estado === 'clavado') {
+            e.vida -= dt;
+            if (!e.aviso && e.vida <= CFG.ESCALON_AVISO) {
+                e.aviso = true;
+                j.eventos.push({ tipo: 'dardoEscalonAviso', x: e.x + e.w / 2, y: e.y + e.h / 2 });
+            }
+            if (e.vida <= 0) {
+                e.estado = 'roto';
+                j.eventos.push({ tipo: 'dardoEscalonRoto', x: e.x + e.w / 2, y: e.y + e.h / 2 });
+            }
+        }
+    }
+    j.escalones = (j.escalones || []).filter((e) => e.estado !== 'roto');
+
+    // 3) derrota: se desploma y a los 2 s queda vencido
+    if (j.estado === 'derrota') {
+        j.derrotaT += dt;
+        if (j.derrotaT >= CFG.DERROTA && !j.victoria) j.victoria = true;
+        return j;
+    }
+
+    // 4) estados del ciclo
+    if (j.estado === 'sinAire') {
+        j.estadoT += dt;
+        if (j.estadoT >= CFG.SIN_AIRE) {
+            j.estado = 'recupera'; j.estadoT = 0;
+            j.eventos.push({ tipo: 'capitanRecupera' });
+        }
+    } else if (j.estado === 'recupera') {
+        j.estadoT += dt;
+        if (j.estadoT >= CFG.RECUPERA) {
+            j.estado = 'guardia'; j.estadoT = 0;
+            j.cicloT = 0; j.agendaIdx = 0; j.disparos = 0;
+        }
+    } else {
+        // ciclo activo: guardia / rafaga / doble / escalon
+        j.cicloT += dt;
+        if (j.cicloT >= CFG.CICLO) {
+            j.estado = 'sinAire'; j.estadoT = 0;
+            j.dardos = []; // deja de disparar; los escalones clavados siguen su cuenta atrás
+            j.eventos.push({ tipo: 'capitanSinAire' });
+        } else {
+            if (j.estado === 'guardia') {
+                const ag = CFG.AGENDA[j.agendaIdx];
+                if (ag && j.cicloT >= ag.t) {
+                    j.agendaIdx += 1;
+                    j.estado = ag.tipo; j.estadoT = 0; j.disparos = 0;
+                    if (ag.tipo === 'rafaga') j.eventos.push({ tipo: 'capitanRafaga' });
+                    else if (ag.tipo === 'doble') {
+                        // la ráfaga doble fija su banda alta/baja con la altura del slime al empezar
+                        j.dobleBaseY = player && player.y != null ? player.y : 390;
+                        j.eventos.push({ tipo: 'capitanDoble' });
+                    } else j.eventos.push({ tipo: 'capitanEscalon' });
+                }
+            }
+            if (j.estado === 'rafaga') {
+                j.estadoT += dt;
+                while (j.disparos < CFG.RAFAGA_N && j.estadoT >= CFG.RAFAGA_INI + j.disparos * CFG.RAFAGA_SEP) {
+                    j.dardos.push(crearDardoCapitan(j, player, 'normal'));
+                    j.disparos += 1;
+                }
+                if (j.estadoT >= CFG.DUR_RAFAGA) { j.estado = 'guardia'; j.estadoT = 0; }
+            } else if (j.estado === 'doble') {
+                j.estadoT += dt;
+                while (j.disparos < CFG.DOBLE_N * 2) {
+                    if (j.disparos < CFG.DOBLE_N) {
+                        if (j.estadoT < CFG.DOBLE_INI + j.disparos * CFG.DOBLE_SEP) break;
+                        j.dardos.push(crearDardoCapitan(j, player, 'alto'));
+                    } else {
+                        const k = j.disparos - CFG.DOBLE_N;
+                        if (j.estadoT < CFG.DOBLE_TANDA + CFG.DOBLE_INI + k * CFG.DOBLE_SEP) break;
+                        j.dardos.push(crearDardoCapitan(j, player, 'bajo'));
+                    }
+                    j.disparos += 1;
+                }
+                if (j.estadoT >= CFG.DUR_DOBLE) { j.estado = 'guardia'; j.estadoT = 0; }
+            } else if (j.estado === 'escalon') {
+                j.estadoT += dt;
+                while (j.disparos < CFG.ESCALON_N && j.estadoT >= CFG.ESCALON_INI + j.disparos * CFG.ESCALON_SEP) {
+                    const altura = CFG.ESCALON_ALTURAS[Math.min(j.disparos, CFG.ESCALON_ALTURAS.length - 1)];
+                    j.escalones.push(crearEscalonCapitan(j, altura));
+                    j.disparos += 1;
+                }
+                if (j.estadoT >= CFG.DUR_ESCALON) { j.estado = 'guardia'; j.estadoT = 0; }
+            } else {
+                j.estadoT += dt;
+            }
+        }
+    }
+
+    // 5) avances: entrar en la zona de salida sobre la plataforma alta (solo al entrar, no estando dentro)
+    const z = A.salida || ARENA_CAPITAN.salida;
+    const enZona = Boolean(player) && player.x >= z.x && player.x <= z.x + z.w && player.y >= z.y && player.y <= z.y + z.h;
+    if (enZona && !j.enSalida && j.estado !== 'derrota') {
+        j.avances += 1;
+        j.golpes = j.avances;
+        j.vida = Math.max(0, CFG.AVANCES - j.avances);
+        j.eventos.push({ tipo: 'avance', avances: j.avances });
+        if (j.avances >= CFG.AVANCES) {
+            j.estado = 'derrota'; j.estadoT = 0; j.derrotaT = 0;
+            j.dardos = [];
+            j.escalones = [];
+            j.victoria = false;
+            j.eventos.push({ tipo: 'capitanDerrota' });
+        }
+    }
+    j.enSalida = enZona;
+    return j;
+}
+
+// Dardos escalón clavados como sólidos temporales (para componer con solidAtArena en escena y pruebas).
+function solidAtEscalones(j, x, y) {
+    return ((j && j.escalones) || []).some((e) => e.estado === 'clavado' &&
+        x >= e.x && x <= e.x + e.w && y > e.y && y <= e.y + e.h);
+}
+
+// ¿Algún dardo normal del Capitán toca al jugador? Tiene en cuenta si está aplastado (altura 16).
+function dardoGolpea(j, player) {
+    if (!player) return null;
+    const CFG = CFG_CAPITAN;
+    const alt = player.squashed ? CFG.DARDO_ALTO_AGACHADO : CFG.DARDO_ALTO_JUG;
+    for (const d of (j.dardos || [])) {
+        if (!d.alive) continue;
+        if (Math.abs(d.x - player.x) >= CFG.DARDO_RADIO_X) continue;
+        if (d.y >= player.y - alt && d.y <= player.y) return d;
+    }
+    return null;
+}
+
 // Lógica por tipo. El dummy no ataca: sirve para validar la integración.
 function actualizarJefe(j, player, dt, solidAt, opciones) {
     j.eventos = [];
@@ -721,6 +965,7 @@ function actualizarJefe(j, player, dt, solidAt, opciones) {
     if (j.tipo === 'lanzarrocas') return actualizarLanzarrocas(j, player, dt);
     if (j.tipo === 'saltarin') return actualizarSaltarin(j, player, dt);
     if (j.tipo === 'guardian') return actualizarGuardian(j, player, dt);
+    if (j.tipo === 'capitan') return actualizarCapitan(j, player, dt);
     return j;
 }
 
@@ -731,6 +976,17 @@ function tocaJefe(j, player) {
     if (!j.activo) return false;
     if (j.tipo === 'lanzarrocas') return tocaRoca(j, player) !== null;
     if (j.tipo === 'guardian') return false; // el Guardián no ataca por contacto: daña su ácido (tocaAcido)
+    if (j.tipo === 'capitan') {
+        if (j.estado === 'derrota') return false;
+        const CFG = CFG_CAPITAN;
+        const A = j.arena || ARENA_CAPITAN;
+        const pc = A.plataformaCapitan || ARENA_CAPITAN.plataformaCapitan;
+        // cuerpo del Capitán
+        if (Math.abs(player.x - j.x) <= CFG.CONTACTO_X && player.y >= j.y - CFG.CONTACTO_ALTO && player.y <= j.y + 6) return true;
+        // su plataforma alta también daña si te subes a ella
+        if (player.x >= pc.x && player.x <= pc.x + pc.w && player.y >= pc.y - 10 && player.y <= pc.y + 10) return true;
+        return false;
+    }
     if (j.tipo === 'saltarin') {
         if (j.estado === 'pinchado' || j.estado === 'derrota') return false;
         return Math.abs(player.x - j.x) <= CFG_SALTARIN.CONTACTO_X && player.y >= j.y - CFG_SALTARIN.CONTACTO_ALTO && player.y <= j.y + 6;
@@ -761,7 +1017,8 @@ function infoJefe(j) {
 
 function solidAtArena(arena) {
     const a = arena || ARENA_PRUEBA;
-    const rects = (a.suelo ? [a.suelo] : []).concat(a.plataformas || [], a.paredes || []);
+    const rects = (a.suelo ? [a.suelo] : []).concat(a.plataformas || [], a.paredes || [],
+        a.paredMadera ? [a.paredMadera] : [], a.plataformaCapitan ? [a.plataformaCapitan] : []);
     // borde superior exclusivo (como el solidAt de los niveles): los pies en y = r.y pisan la repisa sin bloquear el avance horizontal
     return (x, y) => rects.some((r) => x >= r.x && x <= r.x + r.w && y > r.y && y <= r.y + r.h);
 }
@@ -771,8 +1028,10 @@ const api = {
     ARENA_LANZARROCAS, CFG_LANZARROCAS,
     ARENA_SALTARIN, CFG_SALTARIN,
     ARENA_GUARDIAN, CFG_GUARDIAN,
+    ARENA_CAPITAN, CFG_CAPITAN,
     TIPOS, ESTADOS_INOFENSIVOS, direccionPilar,
-    crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena
+    crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena,
+    solidAtEscalones, dardoGolpea
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') window.Jefes = api;

@@ -18,6 +18,7 @@ test('nivel 9 (Las Torres y el Tejado): 30 estrellas, 2 banderas, 10 tejas frág
     assert.equal(nivel.tema, 'tejado');
     assert.equal(nivel.ancho, 6600);
     assert.equal(nivel.bocaCapitan, true);
+    assert.equal(nivel.jefe, 'capitan', 'la meta del tejado abre la arena del Capitán Cerbatana');
     assert.equal(nivel.estrellas.length, 30);
     assert.deepEqual(nivel.banderas, [{ x: 1200, y: 282 }, { x: 5310, y: 390 }]);
     assert.equal(nivel.estrellasGrandes.length, 1, 'secreto del tejado del Capitán');

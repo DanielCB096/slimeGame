@@ -444,22 +444,22 @@ Cada jefe se termina (arte + lógica + escena + sonido + pruebas + pulido) antes
 
 ### Tareas
 
-- [ ] **T5-01** Diseño de arena de 3 niveles: pared de madera, plataformas de avance, spawn, salida/meta y posición del Capitán.
-- [ ] **T5-02** Lógica en `jefes.js`: ciclo de 10 s activo + 3 s `sinAire`, agenda de ataques, estados y cronómetros.
-- [ ] **T5-03** Ráfaga de dardos: 5 dardos siguen la altura del slime al salir; velocidad, colisión con sólidos y jugador.
-- [ ] **T5-04** Ráfaga doble: 5 altos + 5 bajos con patrón esquivabla.
-- [ ] **T5-05** Dardos escalón: vuelo hacia la pared, creación de plataformas sólidas temporales (6 s), parpadeo final, retirada; integración con `solidAt` para que el slime se pare en ellos.
-- [ ] **T5-06** Estado `sinAire`: paleta morada, 3 s sin disparos, indicador en HUD; `recupera` y reinicio de ciclo.
-- [ ] **T5-07** Avances/niveles: detección de llegada a la salida de cada nivel, contador 3/3 y derrota del Capitán; el jugador no puede dañarlo (dash/pisotón inofensivos).
-- [ ] **T5-08** Contacto jefe/plataforma alta daña al jugador.
-- [ ] **T5-09** Arte: `jefe_capitan.png` con las 7 animaciones (incluida paleta morada), `dardos_jefe.png`, `pared_madera.png`, `plataformas_capitan.png` y previews.
-- [ ] **T5-10** Efectos: fogonazo, sudor, astillas de madera, parpadeo de escalones, polvo de derrota.
-- [ ] **T5-11** Sonidos `capitan*` y de dardos escalón.
-- [ ] **T5-12** Escena y HUD: barra/reloj del ciclo (10 s / 3 s), avance 1/3..3/3, mensaje de estrategia inicial.
-- [ ] **T5-13** Pruebas `jefes.test.js`: ciclo 10 s + `sinAire` 3 s sin disparos; ráfaga normal = 5 dardos con altura del jugador; doble = 5 altos y 5 bajos; escalón crea plataformas sólidas 6 s y luego desaparecen (a los 6 s exactos); jugador se apoya en un escalón; jefe inmune a dash/pisotón; 3 avances → derrota; `R` reinicia.
-- [ ] **T5-14** Prueba de ruta: con los dardos escalón se puede subir de nivel 0→1→2 dentro de la ventana `sinAire` (3 s) con margen.
-- [ ] **T5-15** Prueba de esquiva: los patrones de ráfaga/doble dejan siempre al menos una rendija segura.
-- [ ] **T5-16** Pulido: orden de ataques legible, aviso de 10 s/3 s, dificultad de apuntado y duración de escalones.
+- [x] **T5-01** Diseño de arena de 3 niveles: pared de madera, plataformas de avance, spawn, salida/meta y posición del Capitán.
+- [x] **T5-02** Lógica en `jefes.js`: ciclo de 10 s activo + 3 s `sinAire`, agenda de ataques, estados y cronómetros.
+- [x] **T5-03** Ráfaga de dardos: 5 dardos siguen la altura del slime al salir; velocidad, colisión con sólidos y jugador.
+- [x] **T5-04** Ráfaga doble: 5 altos + 5 bajos con patrón esquivabla.
+- [x] **T5-05** Dardos escalón: vuelo hacia la pared, creación de plataformas sólidas temporales (6 s), parpadeo final, retirada; integración con `solidAt` para que el slime se pare en ellos.
+- [x] **T5-06** Estado `sinAire`: paleta morada, 3 s sin disparos, indicador en HUD; `recupera` y reinicio de ciclo.
+- [x] **T5-07** Avances/niveles: detección de llegada a la salida de cada nivel, contador 3/3 y derrota del Capitán; el jugador no puede dañarlo (dash/pisotón inofensivos).
+- [x] **T5-08** Contacto jefe/plataforma alta daña al jugador.
+- [x] **T5-09** Arte: `jefe_capitan.png` con las 7 animaciones (incluida paleta morada), `dardos_jefe.png`, `pared_madera.png`, `plataformas_capitan.png` y previews.
+- [x] **T5-10** Efectos: fogonazo, sudor, astillas de madera, parpadeo de escalones, polvo de derrota.
+- [x] **T5-11** Sonidos `capitan*` y de dardos escalón.
+- [x] **T5-12** Escena y HUD: barra/reloj del ciclo (10 s / 3 s), avance 1/3..3/3, mensaje de estrategia inicial.
+- [x] **T5-13** Pruebas `jefes.test.js`: ciclo 10 s + `sinAire` 3 s sin disparos; ráfaga normal = 5 dardos con altura del jugador; doble = 5 altos y 5 bajos; escalón crea plataformas sólidas 6 s y luego desaparecen (a los 6 s exactos); jugador se apoya en un escalón; jefe inmune a dash/pisotón; 3 avances → derrota; `R` reinicia.
+- [x] **T5-14** Prueba de ruta: con los dardos escalón se puede subir de nivel 0→1→2 dentro de la ventana `sinAire` (3 s) con margen.
+- [x] **T5-15** Prueba de esquiva: los patrones de ráfaga/doble dejan siempre al menos una rendija segura.
+- [x] **T5-16** Pulido: orden de ataques legible, aviso de 10 s/3 s, dificultad de apuntado y duración de escalones.
 
 **Listo cuando:** el jugador sobrevive esquivando las ráfagas, espera «Sin aire», usa los dardos escalón para subir y completa los 3 avances sin poder golpear al jefe.
 

@@ -17,6 +17,7 @@ const LAGO_GUARDIAN = ['valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoResc
 const FORTALEZA = ['redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate'];
 const BARRILES = ['barrilAviso', 'barrilLanza', 'barrilRompe'];
 const VIENTO = ['vientoAviso', 'vientoRacha'];
+const CAPITAN = ['capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanDerrota'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };
@@ -239,6 +240,23 @@ test('Mundo 3 · Nivel 3: el API expone los sonidos del viento de Las Torres y e
         Sonido[n]();
         assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
     }
+});
+
+test('Jefe 5: el API expone los sonidos del Capitán Cerbatana y de los dardos escalón', () => {
+    const { Sonido, ctx } = cargarSonido();
+    for (const n of CAPITAN) {
+        assert.equal(typeof Sonido[n], 'function', 'falta ' + n);
+        assert.doesNotThrow(() => Sonido[n]());
+    }
+    Sonido.iniciar(ctx);
+    for (const n of CAPITAN) {
+        const o0 = ctx.stats.osc, r0 = ctx.stats.ruido;
+        Sonido[n]();
+        assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
+    }
+    const o0 = ctx.stats.osc;
+    Sonido.capitanDerrota();
+    assert.ok(ctx.stats.osc - o0 >= 12, 'capitanDerrota incluye jingle de victoria: ' + (ctx.stats.osc - o0));
 });
 
 test('T1-08: alternarSilencio sigue funcionando con el motor nuevo', () => {

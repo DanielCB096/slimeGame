@@ -780,6 +780,75 @@
             ruido({ dur: 0.35, vol: 0.04, tipo: 'highpass', f0: 2400, f1: 1400, cuando: 0.1 });
         }
 
+        // --- Jefe 5 · El Capitán Cerbatana: ráfagas, dardos escalón, sin aire y derrota ---
+        function capitanRafaga() {
+            // 5 «thwip» rápidos con tono ligeramente distinto por dardo
+            for (let k = 0; k < 5; k++) {
+                const t = k * 0.16, f = 900 - k * 45;
+                ruido({ dur: 0.08, vol: 0.07, tipo: 'bandpass', f0: 2800, f1: 1100, q: 1.8, cuando: t, ataque: 0.004 });
+                osc({ f0: f, f1: f * 0.42, dur: 0.07, tipo: 'triangle', vol: 0.065, cuando: t, ataque: 0.004 });
+            }
+        }
+
+        function capitanDoble() {
+            // ráfaga grave y alternada (altos/bajos): 5 pares
+            for (let k = 0; k < 5; k++) {
+                const t = k * 0.2;
+                for (const [dt, f, v] of [[0, 760, 0.07], [0.09, 430, 0.08]]) {
+                    osc({ f0: f, f1: f * 0.45, dur: 0.08, tipo: 'sawtooth', vol: v * 0.55, cuando: t + dt, ataque: 0.004 });
+                    ruido({ dur: 0.07, vol: 0.055, tipo: 'bandpass', f0: 2200, f1: 800, q: 1.6, cuando: t + dt, ataque: 0.004 });
+                }
+            }
+        }
+
+        function capitanEscalon() {
+            // disparo más grueso hacia la pared
+            osc({ f0: 190, f1: 80, dur: 0.14, tipo: 'sine', vol: 0.14, ataque: 0.003 });
+            ruido({ dur: 0.16, vol: 0.11, tipo: 'bandpass', f0: 1400, f1: 600, q: 1.4, ataque: 0.003 });
+            osc({ f0: 380, f1: 210, dur: 0.12, tipo: 'square', vol: 0.045, cuando: 0.02, ataque: 0.004 });
+        }
+
+        function dardoEscalonAviso() {
+            // tic metálico cuando el escalón va a desaparecer
+            osc({ f0: 1500, f1: 1200, dur: 0.05, tipo: 'square', vol: 0.04, ataque: 0.002 });
+            osc({ f0: 900, f1: 760, dur: 0.08, tipo: 'triangle', vol: 0.05, cuando: 0.06, ataque: 0.004 });
+        }
+
+        function dardoEscalonRoto() {
+            // astilla/madera al desaparecer el escalón
+            ruido({ dur: 0.13, vol: 0.11, tipo: 'bandpass', f0: 700, f1: 1700, q: 1.2, ataque: 0.004 });
+            osc({ f0: 240, f1: 95, dur: 0.14, tipo: 'triangle', vol: 0.09, ataque: 0.003 });
+            ruido({ dur: 0.12, vol: 0.06, tipo: 'highpass', f0: 1900, f1: 1000, cuando: 0.06 });
+        }
+
+        function capitanSinAire() {
+            // resoplido/jadeo que baja de tono al empezar los 3 s sin aire
+            ruido({ dur: 0.55, vol: 0.085, tipo: 'bandpass', f0: 1200, f1: 360, q: 1.2, ataque: 0.05 });
+            osc({ f0: 420, f1: 150, dur: 0.5, tipo: 'sine', vol: 0.075, ataque: 0.03 });
+        }
+
+        function capitanRecupera() {
+            // inhalación profunda
+            ruido({ dur: 0.32, vol: 0.06, tipo: 'bandpass', f0: 500, f1: 1500, q: 1.8, ataque: 0.12 });
+            osc({ f0: 240, f1: 520, dur: 0.3, tipo: 'sine', vol: 0.055, ataque: 0.1 });
+        }
+
+        function capitanDerrota() {
+            // caída cómica + jingle de victoria
+            osc({ f0: 520, f1: 110, dur: 0.3, tipo: 'sawtooth', vol: 0.07, ataque: 0.01 });
+            osc({ f0: 170, f1: 70, dur: 0.18, tipo: 'sine', vol: 0.14, cuando: 0.28, ataque: 0.004 });
+            ruido({ dur: 0.16, vol: 0.09, tipo: 'lowpass', f0: 700, f1: 260, cuando: 0.28 });
+            const notas = [[523.25, 0.5], [659.25, 0.62], [783.99, 0.74], [1046.5, 0.86], [1318.5, 1.0]];
+            for (const [f, c] of notas) {
+                osc({ f0: f, f1: f, dur: 0.16, tipo: 'triangle', vol: 0.07, cuando: c, ataque: 0.008 });
+                osc({ f0: f * 2, f1: f * 2, dur: 0.1, tipo: 'sine', vol: 0.026, cuando: c + 0.01, ataque: 0.006 });
+            }
+            for (const [f, v] of [[1046.5, 0.06], [1318.5, 0.052], [1568.0, 0.046]]) {
+                osc({ f0: f, f1: f, dur: 0.5, tipo: 'triangle', vol: v, cuando: 1.16, ataque: 0.012 });
+            }
+            ruido({ dur: 0.42, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.18, ataque: 0.05 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -1025,6 +1094,7 @@
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
             redAtrapa, redSuelta, tulaRebote, tulaRescate, barrilAviso, barrilLanza, barrilRompe, vientoAviso, vientoRacha,
+            capitanRafaga, capitanDoble, capitanEscalon, dardoEscalonAviso, dardoEscalonRoto, capitanSinAire, capitanRecupera, capitanDerrota,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -1073,6 +1143,7 @@
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
         'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate', 'barrilAviso', 'barrilLanza', 'barrilRompe', 'vientoAviso', 'vientoRacha',
+        'capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanDerrota',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

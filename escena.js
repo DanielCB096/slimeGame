@@ -676,6 +676,7 @@
             nombre: 'Las Torres y el Tejado', tema: 'tejado', ancho: 6600,
             spawn: { x: 60, y: 390 }, meta: { x: 6400, y: 377 },
             sinCueva: true, bocaCapitan: true, caidaY: 500,
+            jefe: 'capitan', jefeAviso: 'En lo alto del tejado te espera el Capitán Cerbatana.',
             solidos: [
                 // tramo 1: azotea baja (0..900)
                 [0, 390, 900, 60],
