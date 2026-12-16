@@ -1121,6 +1121,8 @@
     let estrellasRecogidas = 0, estrellaGrandeRecogida = false;
     let banderasActivas = (nivel.banderas || []).map(() => false);
     let lives = 3, invuln = 0;
+    let tituloNivelT = 0, corazonesGolpe = 0, vidasHudPrev = 3;
+    const TITULO_NIVEL_HOLD = 1.0, TITULO_NIVEL_FADE = 1.0;
     let ultimaPlataforma = 0, pasoDist = 0, pasoAlt = false;
     // mejores tiempos guardados por nivel
     let records = {};
@@ -1174,6 +1176,7 @@
         sqX = sqY = 1; sqVX = sqVY = 0;
         pasoDist = 0; ultimaPlataforma = -1;
         lives = 3; invuln = 0; ganado = false; tiempo = 0; intentos = 1; finTimer = 0; saliendo = false;
+        tituloNivelT = 0; corazonesGolpe = 0; vidasHudPrev = 3;
         cam.x = 0;
         Sonido.nivelNuevo();
     }
@@ -1188,6 +1191,7 @@
         if (completo) {
             checkpoint = { ...SPAWN };
             ganado = false; tiempo = 0; lives = 3; invuln = 0; finTimer = 0;
+            tituloNivelT = 0; corazonesGolpe = 0; vidasHudPrev = 3;
             cam.x = 0;
             // R reinicia el nivel: también estrellas y banderitas
             estrellas = crearEstrellas();
@@ -1271,6 +1275,11 @@
             lengua: keys.has('KeyE') || keys.has('KeyF')
         };
         const dt = C.DT;
+        // Título grande de entrada al nivel y animación de corazones del HUD.
+        if (tituloNivelT < TITULO_NIVEL_HOLD + TITULO_NIVEL_FADE + 1) tituloNivelT += dt;
+        if (corazonesGolpe > 0) corazonesGolpe = Math.max(0, corazonesGolpe - dt * 2.2);
+        if (lives < vidasHudPrev) corazonesGolpe = 1;
+        vidasHudPrev = lives;
         // --- Mundo 2 · El Bosque Sombrío: sueño del honguito, lianas columpio y jaula de Brisa ---
         if (sleepT > 0 && invuln > 0) sleepT = 0; // recibir daño te despierta
         if (sleepT > 0) {
@@ -3198,6 +3207,136 @@
         ctx.restore();
     }
 
+    function rectRedondeado(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+    }
+
+    // Corazón vectorial del HUD (lleno o vacío) para no depender de glifos de la fuente.
+    function dibujarCorazonHUD(cx, cy, tam, lleno) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const trazar = () => {
+            ctx.beginPath();
+            ctx.moveTo(0, tam * 0.86);
+            ctx.bezierCurveTo(-tam * 1.28, tam * 0.06, -tam * 0.72, -tam * 0.96, 0, -tam * 0.34);
+            ctx.bezierCurveTo(tam * 0.72, -tam * 0.96, tam * 1.28, tam * 0.06, 0, tam * 0.86);
+            ctx.closePath();
+        };
+        if (lleno) {
+            ctx.save(); ctx.translate(0, 2.5); trazar(); ctx.fillStyle = 'rgba(8, 12, 24, 0.35)'; ctx.fill(); ctx.restore();
+            trazar();
+            const grad = ctx.createLinearGradient(0, -tam, 0, tam);
+            grad.addColorStop(0, '#ff9d9d'); grad.addColorStop(0.45, '#f24d63'); grad.addColorStop(1, '#c51f44');
+            ctx.fillStyle = grad; ctx.fill();
+            ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, tam * 0.22); ctx.strokeStyle = '#3c1020'; ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.78)';
+            ctx.beginPath(); ctx.ellipse(-tam * 0.36, -tam * 0.36, tam * 0.22, tam * 0.14, -0.55, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.38)';
+            ctx.beginPath(); ctx.arc(tam * 0.3, -tam * 0.42, tam * 0.085, 0, Math.PI * 2); ctx.fill();
+        } else {
+            trazar();
+            ctx.fillStyle = 'rgba(10, 16, 30, 0.34)'; ctx.fill();
+            ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.8, tam * 0.18); ctx.strokeStyle = 'rgba(255,255,255,0.58)'; ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // Título grande de entrada al nivel: aparece, se mantiene 1 s y se desvanece suavemente en el siguiente segundo.
+    function dibujarTituloNivel() {
+        if (tituloNivelT >= TITULO_NIVEL_HOLD + TITULO_NIVEL_FADE) return;
+        const t = tituloNivelT;
+        let alpha = 1;
+        if (t > TITULO_NIVEL_HOLD) {
+            const k = Math.max(0, Math.min(1, (t - TITULO_NIVEL_HOLD) / TITULO_NIVEL_FADE));
+            alpha = 1 - k * k * (3 - 2 * k);
+        }
+        const intro = Math.max(0, Math.min(1, t / 0.22));
+        const ease = 1 - Math.pow(1 - intro, 3);
+        const escala = 0.92 + 0.08 * ease;
+        const fade = t > TITULO_NIVEL_HOLD ? (t - TITULO_NIVEL_HOLD) / TITULO_NIVEL_FADE : 0;
+        const desliz = (1 - ease) * 8 - fade * 8;
+        const texto = `Nivel ${nivelIdx + 1}: ${nivel.nombre}`;
+        const fuente = (px) => `900 ${px}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        let fs = 56;
+        ctx.save();
+        ctx.font = fuente(fs);
+        while (ctx.measureText(texto).width > W - 104 && fs > 28) { fs -= 2; ctx.font = fuente(fs); }
+        const anchoTexto = ctx.measureText(texto).width;
+        const anchoCaja = Math.min(W - 44, anchoTexto + 74);
+        const altoCaja = fs + 34;
+        ctx.globalAlpha = alpha;
+        ctx.translate(W / 2, 148 + desliz);
+        ctx.scale(escala, escala);
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.22)';
+        rectRedondeado(ctx, -anchoCaja / 2 + 3, -altoCaja / 2 + 5, anchoCaja, altoCaja, 18); ctx.fill();
+        ctx.fillStyle = 'rgba(13, 21, 38, 0.68)';
+        rectRedondeado(ctx, -anchoCaja / 2, -altoCaja / 2, anchoCaja, altoCaja, 18); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.80)'; ctx.lineWidth = 2.5;
+        rectRedondeado(ctx, -anchoCaja / 2 + 1, -altoCaja / 2 + 1, anchoCaja - 2, altoCaja - 2, 17); ctx.stroke();
+        // pequeños rombos dorados a los lados
+        ctx.fillStyle = 'rgba(255, 224, 102, 0.9)';
+        for (const lado of [-1, 1]) {
+            const dx = lado * (anchoCaja / 2 + 17);
+            ctx.beginPath(); ctx.moveTo(dx, -6); ctx.lineTo(dx + 5, 0); ctx.lineTo(dx, 6); ctx.lineTo(dx - 5, 0); ctx.closePath(); ctx.fill();
+        }
+        ctx.font = fuente(fs);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(6, fs * 0.13);
+        ctx.strokeStyle = 'rgba(20, 30, 24, 0.94)';
+        ctx.strokeText(texto, 0, 1);
+        const grad = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2);
+        grad.addColorStop(0, '#fff9d8'); grad.addColorStop(0.52, '#ffe066'); grad.addColorStop(1, '#f2ae2e');
+        ctx.fillStyle = grad;
+        ctx.fillText(texto, 0, 1);
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    // HUD limpio de los niveles: corazones animados arriba a la izquierda e intentos arriba a la derecha.
+    function dibujarHUDNivel() {
+        const tam = 11, x0 = 28, y0 = 27, sep = 32;
+        const latido = 1 + 0.055 * Math.sin(tiempo * 4.5);
+        const sacudida = corazonesGolpe > 0 ? Math.sin(tiempo * 58) * 3.2 * corazonesGolpe : 0;
+        for (let i = 0; i < 3; i++) {
+            const lleno = i < lives;
+            let escala = lleno ? latido * (1 + 0.03 * Math.sin(tiempo * 4.5 - i * 0.55)) : 1;
+            let alpha = lleno ? 1 : 0.78;
+            if (!lleno && i === lives && corazonesGolpe > 0) {
+                escala = 1 + 0.45 * corazonesGolpe;
+                alpha = 0.45 + 0.55 * corazonesGolpe;
+            }
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const dx = lleno ? 0 : sacudida * (i === lives ? 1 : 0.4);
+            const dy = lleno ? Math.sin(tiempo * 4.5 - i * 0.55) * 0.9 : 0;
+            ctx.translate(x0 + i * sep + dx, y0 + dy);
+            ctx.scale(escala, escala);
+            dibujarCorazonHUD(0, 0, tam, lleno);
+            ctx.restore();
+        }
+        const texto = `Intentos ${intentos}`;
+        ctx.save();
+        ctx.font = '800 18px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10, 16, 32, 0.86)';
+        ctx.strokeText(texto, W - 20, 27);
+        ctx.fillStyle = '#fff4c2';
+        ctx.fillText(texto, W - 20, 27);
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
     function draw() {
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
         const oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -4180,11 +4319,9 @@
         ctx.fillRect(META.x - 2, META.y - 5 + bob, 4, 5);
         ctx.restore();
 
-        // HUD en coordenadas de pantalla (no se mueve con la cámara)
-        const bw = 220, bh = 6, bx = (W - bw) / 2, by = H - 18;
-        ctx.fillStyle = 'rgba(34,48,74,0.3)'; ctx.fillRect(bx, by, bw, bh);
-        ctx.fillStyle = '#22304a'; ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, p.x / META.x)), bh);
-        ctx.fillStyle = '#4fae6b'; ctx.fillRect(bx + bw * Math.max(0, Math.min(1, checkpoint.x / META.x)) - 1, by - 2, 2, bh + 4);
+        // HUD limpio de niveles: título de entrada, corazones a la izquierda e intentos a la derecha.
+        dibujarTituloNivel();
+        dibujarHUDNivel();
         if (ganado) {
             const esUltimo = nivelIdx === NIVELES.length - 1;
             const rec = records[nivelIdx];
@@ -4194,7 +4331,7 @@
             if (conEstrellas) {
                 const total = nivel.estrellas.length;
                 const granEstrella = estrellasRecogidas >= 20;
-                lineas.push(`★ ${estrellasRecogidas}/${total} estrellitas  ·  vidas ${'♥'.repeat(Math.max(0, lives))}${estrellaGrandeRecogida ? '  ·  ✦ secreto encontrado' : ''}`);
+                lineas.push(`★ ${estrellasRecogidas}/${total} estrellitas  ·  vidas ${lives}/3${estrellaGrandeRecogida ? '  ·  ✦ secreto encontrado' : ''}`);
                 lineas.push(granEstrella
                     ? '★ ¡Estrella grande del nivel! Desbloquea protagonistas'
                     : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
@@ -4239,14 +4376,6 @@
             }
             ctx.textAlign = 'left';
         }
-        const estrellasHud = Array.isArray(nivel.estrellas) ? `   ★ ${estrellasRecogidas}/${nivel.estrellas.length}${estrellaGrandeRecogida ? ' ✦' : ''}` : '';
-        const estado = `nivel ${nivelIdx + 1}/${NIVELES.length} ${nivel.nombre}${estrellasHud}   dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   pers: ${NOMBRES_PERSONAJE[personaje]}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s   vidas: ${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, 3 - lives))}${Sonido.silenciado() ? '   mudo (M)' : ''}`;
-        // barra de estado abajo para no tapar las trampas que cuelgan del techo
-        ctx.font = 'bold 13px system-ui';
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(6, H - 52, ctx.measureText(estado).width + 14, 24);
-        ctx.fillStyle = '#22304a';
-        ctx.fillText(estado, 12, H - 34);
     }
 
     let acc = 0, last = performance.now(), freeze = 0;

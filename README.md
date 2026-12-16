@@ -16,6 +16,10 @@ Abre <http://127.0.0.1:8000/nuevo-juego/>: se muestra la **pantalla de inicio** 
 
 La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla completa con título, subtítulo, botones y un diálogo de controles; se adapta a ventanas estrechas y pantallas bajas.
 
+## HUD de los niveles
+
+Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc.) que se mantiene 1 segundo y se desvanece suavemente durante el siguiente. Durante la partida el HUD queda limpio: solo **corazones animados** (vectoriales, con latido y rebote al perder una vida) arriba a la izquierda e **intentos** arriba a la derecha. Se quitó la barra de estado con dashes/velocidad/coyote/tiempo y la barra de progreso inferior. `hudNivel.test.js` — 3 pruebas.
+
 ## Controles
 
 - `←` `→` moverse
