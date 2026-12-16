@@ -1967,12 +1967,7 @@
                 if (nuevoRecord) { records[nivelIdx] = +tiempo.toFixed(2); guardarRecords(); }
                 finTimer = usaBanderas ? 6.5 : 6.0;
                 // Celebración en el mundo: caen estrellitas de colores alrededor de la meta/puerta.
-                const coloresFiesta = ['255,230,110', '255,180,90', '170,235,110', '150,220,255', '255,150,170'];
-                for (let k = 0; k < 32; k++) particles.push({
-                    x: META.x + (Math.random() - 0.5) * 150, y: META.y - 18 - Math.random() * 120,
-                    vx: (Math.random() - 0.5) * 80, vy: 18 + Math.random() * 70,
-                    life: 1.1 + Math.random() * 0.95, color: coloresFiesta[k % coloresFiesta.length]
-                });
+                // (Se dibujan como estrellas de 5 puntas en dibujarConfetiNivel, no como papelitos sueltos.)
             }
         } else if (nivel.jefe || nivelIdx + 1 < NIVELES.length) {
             finTimer -= dt;
@@ -3574,6 +3569,30 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
 
+    // Confeti de estrellitas cayendo unos segundos al ganar un nivel (sin papelitos rectangulares).
+    function dibujarConfetiNivel() {
+        if (!ganado) return;
+        const t = ganadoT;
+        const fade = Math.min(1, t / 0.3) * Math.max(0, Math.min(1, (5.5 - t) / 1.3));
+        if (fade <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        const colores = ['#ffe066', '#ffd23f', '#ffb347', '#bfe6ff', '#f7a8ff', '#fff2b0', '#a8e65c'];
+        for (let i = 0; i < 30; i++) {
+            const x = ((i * 137.5) % 760) + 18 + Math.sin(t * 1.3 + i) * 20;
+            const speed = 38 + (i % 6) * 10;
+            const y = ((t * speed + i * 47) % 510) - 24;
+            const size = 4.5 + (i % 4) * 1.8;
+            const rot = t * (1.2 + (i % 3) * 0.45) + i;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+            trazarEstrella(ctx, 0, 0, size * 1.35, 0);
+            ctx.fillStyle = colores[i % colores.length]; ctx.fill();
+            ctx.lineJoin = 'round'; ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(90, 55, 12, 0.45)'; ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
     function dibujarBotonResultado(r, texto, primario, hover) {
         ctx.save();
         ctx.fillStyle = primario ? '#7a4a0c' : '#0b1224';
@@ -4725,6 +4744,8 @@
         ctx.fillStyle = '#fff3b0';
         ctx.fillRect(META.x - 2, META.y - 5 + bob, 4, 5);
         ctx.restore();
+
+        dibujarConfetiNivel();
 
         // HUD limpio de niveles: corazones, reloj e intentos; celebración y panel compacto al ganar.
         if (!ganado) dibujarTituloNivel();

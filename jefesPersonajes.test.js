@@ -56,5 +56,5 @@ test('salas de jefe: habilidades de Brisa, Ruperto y Tula conectadas con la fís
     assert.match(src, /const roca = tocaRoca\(jefe, p\);[\s\S]{0,550}bloqueaConCaparazon\(\)/);
     assert.match(src, /else if \(tocaJefe\(jefe, p\) && invuln <= 0 && p\.dashTime <= 0\) \{\s*\n\s*if \(!bloqueaConCaparazon\(\)\) danar/);
     assert.match(src, /const golpeA = astillaGolpea\(jefe, p\);[\s\S]{0,220}danar\(/);
-    assert.match(src, /if \(invuln <= 0 && tocaAcido\(jefe, p\)\)/);
+    assert.match(src, /if \(invuln <= 0 && !secuenciaActiva && tocaAcido\(jefe, p\)\)/);
 });

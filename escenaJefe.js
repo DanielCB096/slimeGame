@@ -22,6 +22,7 @@
     const bloquesImg = new Image(); bloquesImg.src = 'bloques.png';
     const tilesImg = new Image(); tilesImg.src = 'arena_castillo.png';
     const reyImg = new Image(); reyImg.src = 'jefe_lancero.png';
+    const reySinCoronaImg = new Image(); reySinCoronaImg.src = 'jefe_lancero_sin_corona.png'; // fila derrota sin corona (la corona cae aparte)
     const paredImg = new Image(); paredImg.src = 'pared_pinchos.png'; // T1-02: tiles 48x48 de pared con pinchos
     const madreImg = new Image(); madreImg.src = 'jefe_lanzarrocas.png'; // Jefe 2: 4 col x 6 filas de 112x112
     const rocaImg = new Image(); rocaImg.src = 'roca_gigante.png';      // 8 frames de 64x64
@@ -173,9 +174,9 @@
     let enPiso = false;
     let pisoCompletado = false;
     let saliendo = false;
-    // Final de jefe: celebración primero y después panel compacto con botones (como en los niveles).
-    const PANEL_JEFE_RETARDO = 0.85, PANEL_JEFE_ENTRADA = 0.35, AUTO_AVANCE_JEFE = 6.0;
-    let victoriaActiva = false, victoriaT = 0, botonHoverJefe = null;
+    // Final de jefe: teatro de derrota (~2 s) y después panel compacto con botones (como en los niveles).
+    const PANEL_JEFE_RETARDO = 2.0, PANEL_JEFE_ENTRADA = 0.35, AUTO_AVANCE_JEFE = 8.0;
+    let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0;
     let botonesResultadoJefe = { siguiente: null, repetir: null };
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
@@ -236,7 +237,7 @@
         if (jefe && !hechos.includes(jefe.tipo)) hechos.push(jefe.tipo);
         return CADENA.find((t) => !hechos.includes(t)) || null;
     }
-    const resultadoJefeVisible = () => Boolean(jefe && jefe.victoria && victoriaT >= PANEL_JEFE_RETARDO);
+    const resultadoJefeVisible = () => Boolean(jefe && jefe.victoria && secuenciaActiva && victoriaT >= PANEL_JEFE_RETARDO);
     const haySiguienteJefe = () => enPiso ? Boolean(proximoDelPiso()) : Boolean(modoHistoria && nivelVolver > 0);
     function textoProximoJefe() {
         if (enPiso) {
@@ -258,6 +259,92 @@
         saliendo = true; location.href = 'inicio.html';
     }
 
+    // Al ganar, la barra del jefe queda vacía y los contadores cuadran con la derrota (nada de 4/5).
+    function sincronizarHudJefeVictoria() {
+        if (!jefe) return;
+        if (jefe.tipo === 'lancero') { jefe.golpes = CFG_LANCERO.VIDA; jefe.vida = 0; }
+        else if (jefe.tipo === 'lanzarrocas') { if (jefe.pilares) jefe.pilares.forEach((pl) => { pl.vida = 0; }); jefe.vida = 0; jefe.golpes = jefe.vidaMax || 0; }
+        else if (jefe.tipo === 'saltarin') { jefe.pinchazos = CFG_SALTARIN.VIDAS; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_SALTARIN.VIDAS; }
+        else if (jefe.tipo === 'guardian') { jefe.prensadas = CFG_GUARDIAN.VIDAS; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_GUARDIAN.VIDAS; }
+        else if (jefe.tipo === 'capitan') { jefe.avances = CFG_CAPITAN.AVANCES; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_CAPITAN.AVANCES; }
+        else if (jefe.vida != null) jefe.vida = 0;
+    }
+    // El slime celebra en el centro de la arena (posición solo visual: la física no se toca).
+    function centroFestejoJefe() {
+        if (jefe && jefe.tipo === 'guardian') return { x: 435, y: 300 };
+        if (jefe && jefe.tipo === 'capitan') return { x: 480, y: 390 };
+        return { x: W / 2, y: arena && arena.suelo ? arena.suelo.y : 390 };
+    }
+    function datosFestejoJugador() {
+        const centro = centroFestejoJefe();
+        const k = Math.max(0, Math.min(1, victoriaT / 0.35));
+        const ease = k * k * (3 - 2 * k);
+        const x = p.x + (centro.x - p.x) * ease;
+        const y = p.y + (centro.y - p.y) * ease;
+        const fase = Math.max(0, victoriaT - 0.35);
+        const salto = Math.abs(Math.sin(fase * 6.2)) * 24;
+        return { x, y, salto, fase, k };
+    }
+    function crearCoronaRey() {
+        if (!jefe || jefe.tipo !== 'lancero') return;
+        const localX = (91 - 150) * 0.62, localY = (121 - 214) * 0.62;
+        const dir = jefe.dir || 1;
+        coronaRey = {
+            x: jefe.x + (dir < 0 ? -localX : localX), y: jefe.y + localY,
+            vx: 0, vy: 0, rot: 0.32 * dir, vr: 0,
+            cayendo: false, rebotes: 1, enSuelo: false, suelo: jefe.y - 3, dir
+        };
+    }
+    function actualizarCoronaRey(dt) {
+        const c = coronaRey;
+        if (!c) return;
+        if (!c.cayendo) {
+            if (jefe.victoria && victoriaT >= 0.35) {
+                c.cayendo = true;
+                c.vx = -c.dir * 86; c.vy = -42; c.vr = -c.dir * 6.5;
+            }
+            return;
+        }
+        if (c.enSuelo) {
+            c.x += c.vx * dt;
+            c.vx *= Math.max(0, 1 - 1.15 * dt);
+            if (Math.abs(c.vx) < 5) c.vx = 0;
+            c.rot += c.vx * dt / 9;
+        } else {
+            c.vy += 640 * dt;
+            c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+            if (c.y >= c.suelo) {
+                c.y = c.suelo;
+                if (c.rebotes > 0 && c.vy > 70) {
+                    c.vy = -c.vy * 0.33; c.vx *= 0.74; c.rebotes -= 1; c.vr = c.vx * 0.18;
+                } else {
+                    c.enSuelo = true; c.vy = 0;
+                    if (Math.abs(c.vx) < 24) c.vx = -c.dir * 46;
+                    c.vx *= 0.9;
+                }
+            }
+        }
+        if (c.x < 48) { c.x = 48; c.vx = Math.abs(c.vx) * 0.45; }
+        if (c.x > W - 48) { c.x = W - 48; c.vx = -Math.abs(c.vx) * 0.45; }
+    }
+    // Arranca el teatro de derrota: cámara lenta breve, impacto, barra vacía, confeti de estrellas y festejo.
+    function iniciarSecuenciaVictoria() {
+        if (secuenciaActiva) return;
+        secuenciaActiva = true; victoriaT = 0;
+        mensaje = ''; msgT = 0;
+        sincronizarHudJefeVictoria();
+        if (lenguaRuperto && lenguaRuperto.estado === 'enganchado') { cancelarLengua(lenguaRuperto); lenguaRuperto.enfriar = 0.25; }
+        colgandoLengua = false; lenguaPrev = false;
+        camaraLenta = 0.3;
+        flash = Math.max(flash, 0.65);
+        shake = Math.max(shake, 7);
+        const bx = Math.max(60, Math.min(W - 60, jefe.x || 400));
+        const by = Math.max(70, Math.min(H - 70, (jefe.y || 390) - 70));
+        Particulas.estrellasOrbitales(fx, bx, by, { n: 5, rx: 62, ry: 18, dur: 2.2 });
+        const cf = centroFestejoJefe();
+        Particulas.estrellasOrbitales(fx, cf.x, cf.y - 26, { n: 4, rx: 36, ry: 12, dur: 2.2 });
+    }
+
     // --- Reinicio de arena ---------------------------------------------------
     function reiniciar(tipo = 'lancero') {
         arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : (tipo === 'saltarin' ? ARENA_SALTARIN : (tipo === 'guardian' ? ARENA_GUARDIAN : (tipo === 'capitan' ? ARENA_CAPITAN : ARENA_PRUEBA))));
@@ -272,7 +359,7 @@
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
-        victoriaActiva = false; victoriaT = 0; botonHoverJefe = null;
+        secuenciaActiva = false; victoriaT = 0; botonHoverJefe = null; coronaRey = null; camaraLenta = 0;
         botonesResultadoJefe = { siguiente: null, repetir: null };
         cv.style.cursor = 'default';
         capRampa = null; capShake = 0; capHurT = 0; acidSndT = 0; ambSndT = 0;
@@ -329,7 +416,14 @@
         }
         return { ...estadoJefe(jefe), piso: enPiso, completado: pisoCompletado, intentos };
     };
-    window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
+    window.__njGanar = () => {
+        if (!jefe.victoria) {
+            jefe.victoria = true;
+            iniciarSecuenciaVictoria();
+            if (jefe.tipo === 'lancero' && !coronaRey) crearCoronaRey();
+        }
+        return estadoJefe(jefe);
+    };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
     window.__njEstado = () => ({
         jugador: { x: p.x, y: p.y, vx: p.vx, vy: p.vy, vidas: lives, onGround: p.onGround, squashed: Boolean(p.squashed), invuln: Math.round(invuln * 100) / 100, dashTime: p.dashTime,
@@ -351,7 +445,8 @@
         pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
         intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver,
-        victoriaT: Math.round(victoriaT * 100) / 100, resultadoVisible: resultadoJefeVisible(),
+        secuenciaActiva, victoriaT: Math.round(victoriaT * 100) / 100, camaraLenta: Math.round(camaraLenta * 100) / 100,
+        resultadoVisible: resultadoJefeVisible(),
         botonesResultado: {
             siguiente: botonesResultadoJefe.siguiente ? { ...botonesResultadoJefe.siguiente } : null,
             repetir: botonesResultadoJefe.repetir ? { ...botonesResultadoJefe.repetir } : null
@@ -450,7 +545,7 @@
                 break;
             case 'golpe':
                 if (Sonido.reyAturdido) Sonido.reyAturdido();
-                ponerMensaje(`¡Estrellado! Vida del rey: ${e.vida}/5`, 1.9);
+                if (e.vida > 0) ponerMensaje(`¡Estrellado! Vida del rey: ${e.vida}/5`, 1.9);
                 break;
             case 'enojo':
                 shake = Math.max(shake, 8); flash = Math.max(flash, 0.6);
@@ -724,6 +819,7 @@
 
     function danar(dir, porPinchos) {
         if (invuln > 0) return;
+        if (jefe && (jefe.victoria || secuenciaActiva)) return;
         const esCap = jefe.tipo === 'capitan';
         lives -= 1; invuln = 1.2; shake = Math.max(shake, 8); freeze = 3;
         if (esCap) capHurT = 1.0;
@@ -866,6 +962,11 @@
         }
         actualizarJefe(jefe, p, C.DT, solido);
         if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
+        // Rey Lancero: el último estrellón (5.º golpe) arranca ya la secuencia de derrota, antes de que la lógica marque victoria.
+        if (jefe.tipo === 'lancero' && !secuenciaActiva && !jefe.victoria && jefe.golpes >= CFG_LANCERO.VIDA && jefe.estado === 'estrellado') {
+            mensaje = ''; msgT = 0;
+            iniciarSecuenciaVictoria();
+        }
 
         // --- Daño y peligros de cada jefe ---
         if (jefe.tipo === 'capitan') {
@@ -934,7 +1035,7 @@
             }
         } else if (jefe.tipo === 'guardian') {
             // el ácido del Guardián daña al tocarlo, empuja hacia arriba (vy=-200) y da 1,2 s de invulnerabilidad
-            if (invuln <= 0 && tocaAcido(jefe, p)) {
+            if (invuln <= 0 && !secuenciaActiva && tocaAcido(jefe, p)) {
                 lives -= 1; invuln = 1.2; shake = 8; freeze = 3;
                 p.vx = 0; p.vy = -200;
                 if (Sonido.slimeDano) Sonido.slimeDano();
@@ -984,22 +1085,22 @@
         flash = Math.max(0, flash - C.DT * 3.4);
         shake = Math.max(0, shake - 0.4);
         // Caer fuera de la arena: reinicio limpio
-        if (p.y > H + 80) {
+        if (p.y > H + 80 && !secuenciaActiva) {
             repetirArena();
             ponerMensaje('Caíste fuera de la arena. Reiniciada.', 2.4);
             return;
         }
         if (jefe.victoria) {
-            if (!victoriaActiva) {
-                victoriaActiva = true; victoriaT = 0; mensaje = ''; msgT = 0;
-                // Celebración: estrellas doradas orbitando al jefe derrotado mientras entra el panel.
-                Particulas.estrellasOrbitales(fx, Math.max(60, Math.min(W - 60, jefe.x || 400)), Math.max(70, Math.min(H - 70, (jefe.y || 390) - 70)), { n: 5, rx: 62, ry: 18, dur: 1.8 });
-            }
+            if (!secuenciaActiva) iniciarSecuenciaVictoria();
+            if (jefe.tipo === 'lancero' && !coronaRey) crearCoronaRey();
+        }
+        if (secuenciaActiva) {
             victoriaT += C.DT;
-            if ((enPiso || (modoHistoria && nivelVolver > 0)) && victoriaT >= AUTO_AVANCE_JEFE) {
-                accionSiguienteJefe();
-                return;
-            }
+            if (jefe.tipo === 'lancero') actualizarCoronaRey(C.DT);
+        }
+        if (jefe.victoria && (enPiso || (modoHistoria && nivelVolver > 0)) && victoriaT >= AUTO_AVANCE_JEFE) {
+            accionSiguienteJefe();
+            return;
         }
     }
 
@@ -1118,12 +1219,14 @@
 
     function dibujarRey() {
         const s = REY.escala;
-        if (reyImg.complete && reyImg.naturalWidth) {
+        const usarSinCorona = jefe.estado === 'derrota' && reySinCoronaImg.complete && reySinCoronaImg.naturalWidth;
+        const imgRey = usarSinCorona ? reySinCoronaImg : reyImg;
+        if (imgRey.complete && imgRey.naturalWidth) {
             const { fila, col } = frameRey(jefe.estado, jefe.estadoT);
             ctx.save();
             ctx.translate(jefe.x, jefe.y);
             if (jefe.dir < 0) ctx.scale(-1, 1);
-            ctx.drawImage(reyImg, col * REY.cuadro.w, fila * REY.cuadro.h, REY.cuadro.w, REY.cuadro.h,
+            ctx.drawImage(imgRey, col * REY.cuadro.w, fila * REY.cuadro.h, REY.cuadro.w, REY.cuadro.h,
                 -REY.ancla.x * s, -REY.ancla.y * s, REY.cuadro.w * s, REY.cuadro.h * s);
             ctx.restore();
             return;
@@ -1131,7 +1234,68 @@
         // Respaldo sin imagen: bloque rojo con corona
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(jefe.x, jefe.y + 2, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ea4c4c'; ctx.fillRect(jefe.x - 30, jefe.y - 64, 60, 60);
-        ctx.fillStyle = '#f6ba3c'; ctx.fillRect(jefe.x - 20, jefe.y - 78, 40, 14);
+        if (!usarSinCorona) { ctx.fillStyle = '#f6ba3c'; ctx.fillRect(jefe.x - 20, jefe.y - 78, 40, 14); }
+    }
+
+    // Corona del Rey Lancero: se suelta de la cabeza en la derrota, cae, bota y rueda por el suelo.
+    function dibujarCoronaRey() {
+        if (jefe.tipo !== 'lancero' || !coronaRey || jefe.estado !== 'derrota') return;
+        const c = coronaRey;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        // sombra en el suelo cuando está cerca
+        if (c.y > c.suelo - 34) {
+            ctx.save(); ctx.rotate(-c.rot); ctx.fillStyle = 'rgba(8, 10, 20, 0.22)';
+            ctx.beginPath(); ctx.ellipse(0, c.suelo - c.y + 2, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.moveTo(-14, 7); ctx.lineTo(-17, -8); ctx.lineTo(-7, -1); ctx.lineTo(0, -11); ctx.lineTo(7, -1); ctx.lineTo(17, -8); ctx.lineTo(14, 7);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(0, -12, 0, 9);
+        g.addColorStop(0, '#fff2a8'); g.addColorStop(0.5, '#ffd447'); g.addColorStop(1, '#e9951d');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#6b3a10'; ctx.stroke();
+        ctx.fillStyle = '#d98a1b'; ctx.fillRect(-14, 3, 28, 4.5);
+        ctx.strokeStyle = '#6b3a10'; ctx.lineWidth = 1.6; ctx.strokeRect(-14, 3, 28, 4.5);
+        for (const [jx, jc] of [[-8.5, '#ff6b6b'], [0, '#63c7ff'], [8.5, '#ff6b6b']]) {
+            ctx.beginPath(); ctx.arc(jx, 5.2, 1.6, 0, Math.PI * 2); ctx.fillStyle = jc; ctx.fill();
+        }
+        ctx.beginPath(); ctx.ellipse(-5, -3.5, 5, 2.3, -0.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill();
+        ctx.restore();
+    }
+
+    function trazarEstrellaJefe(c, cx, cy, r, rot = 0) {
+        c.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const rr = i % 2 === 0 ? r : r * 0.45;
+            const a = rot + i * Math.PI / 5 - Math.PI / 2;
+            const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+    }
+
+    // Estrellitas que giran alrededor del slime mientras festeja en el centro.
+    function dibujarEstrellitasFestejo() {
+        if (!secuenciaActiva) return;
+        const d = datosFestejoJugador();
+        const t = victoriaT;
+        const cx = d.x, cy = d.y - d.salto - 28;
+        ctx.save();
+        for (let i = 0; i < 5; i++) {
+            const a = t * 1.9 + i * (Math.PI * 2 / 5);
+            const rad = 34 + 7 * Math.sin(t * 3.2 + i * 1.3);
+            const sx = cx + Math.cos(a) * rad;
+            const sy = cy + Math.sin(a) * rad * 0.58;
+            const r = Math.max(1.8, 3.4 + 1.6 * Math.sin(t * 5 + i));
+            const tw = Math.sin(t * 6 + i * 1.7);
+            ctx.globalAlpha = 0.62 + 0.38 * tw * tw;
+            trazarEstrellaJefe(ctx, sx, sy, r, t * 1.4 + i);
+            ctx.fillStyle = i % 2 ? '#ffe066' : '#fff7d0'; ctx.fill();
+            ctx.strokeStyle = 'rgba(90, 50, 10, 0.65)'; ctx.lineWidth = 1; ctx.stroke();
+        }
+        ctx.restore();
     }
 
     function dibujarJefeDummy() {
@@ -1182,20 +1346,25 @@
     }
 
     function dibujarJugador() {
-        // sombra bajo el personaje
-        if (p.onGround) {
+        const fest = secuenciaActiva ? datosFestejoJugador() : null;
+        if (fest) {
+            const esc = 1 - Math.min(0.3, fest.salto / 90);
+            ctx.fillStyle = 'rgba(10, 12, 22, 0.24)';
+            ctx.beginPath(); ctx.ellipse(Math.round(fest.x), Math.round(fest.y) + 1, 15 * esc, 4 * esc, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (p.onGround) {
             ctx.fillStyle = 'rgba(10, 12, 22, 0.22)';
             ctx.beginPath(); ctx.ellipse(Math.round(p.x), Math.round(p.y) + 1, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
         }
-        const cx = Math.round(p.x), cy = Math.round(p.y);
+        const cx = Math.round(fest ? fest.x : p.x), cy = Math.round((fest ? fest.y : p.y) - (fest ? fest.salto : 0));
         const esTula = personaje === 'tula';
+        const frameFestejo = fest ? (Math.sin(fest.fase * 6.2) > 0 ? 6 : 7) : 0;
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.scale(p.facing < 0 ? -1 : 1, 1);
+        ctx.scale(fest ? 1 : (p.facing < 0 ? -1 : 1), 1);
         // Tula no se aplasta: se mete en el caparazón (sus frames ya dibujan la concha)
-        if (p.squashed && p.dashTime <= 0 && !esTula) ctx.scale(1.38, 0.48);
+        if (!fest && p.squashed && p.dashTime <= 0 && !esTula) ctx.scale(1.38, 0.48);
         // parpadeo translúcido durante la invulnerabilidad
-        if (invuln > 0 && Math.floor(tiempo * 20) % 2 === 0) ctx.globalAlpha = 0.4;
+        if (!fest && invuln > 0 && Math.floor(tiempo * 20) % 2 === 0) ctx.globalAlpha = 0.4;
         let pintado = false;
         if (esTula && tulaImg.complete && tulaImg.naturalWidth) {
             let f;
@@ -1204,6 +1373,7 @@
             else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
             else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.12) % 4);
             else f = Math.floor(tiempo / 0.48) % 2;
+            if (fest) f = frameFestejo;
             ctx.drawImage(tulaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
             if (caparazonRebote > 0 && p.squashed) {
                 ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)'; ctx.lineWidth = 2.5;
@@ -1217,6 +1387,7 @@
             else if (!p.onGround) f = p.vy < 0 ? 6 : (planeandoAhora ? 8 : 7);
             else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4);
             else f = Math.floor(tiempo / 0.48) % 2;
+            if (fest) f = frameFestejo;
             ctx.drawImage(brisaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
             pintado = true;
         } else if (personaje === 'ruperto' && rupertoImg.complete && rupertoImg.naturalWidth) {
@@ -1227,12 +1398,13 @@
             else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
             else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.12) % 4);
             else f = Math.floor(tiempo / 0.48) % 2;
+            if (fest) f = frameFestejo;
             ctx.drawImage(rupertoImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
             pintado = true;
         }
         if (!pintado && slimeImg.complete && slimeImg.naturalWidth) {
             let f = 0;
-            if (p.dashTime > 0) f = 8; else if (!p.onGround) f = p.vy < 0 ? 6 : 7; else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4); else f = Math.floor(tiempo / 0.48) % 2;
+            if (fest) f = frameFestejo; else if (p.dashTime > 0) f = 8; else if (!p.onGround) f = p.vy < 0 ? 6 : 7; else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4); else f = Math.floor(tiempo / 0.48) % 2;
             ctx.drawImage(slimeImg, f * 48, paletaIdx * 48, 48, 48, -24, -46, 48, 48);
         } else if (!pintado) { ctx.fillStyle = '#1b2a3a'; ctx.fillRect(-8, -16, 16, 16); }
         ctx.restore();
@@ -2305,7 +2477,7 @@
         ctx.strokeStyle = borde; ctx.lineWidth = jefe.estado === 'sinAire' ? 2 : 1.2;
         ctx.strokeRect(bx, by, bw, bh);
         // mensaje transitorio (intro) y banner de victoria; nunca parámetros debug ni controles permanentes
-        if (mensaje && msgT > 0 && !jefe.victoria) {
+        if (mensaje && msgT > 0 && !jefe.victoria && !secuenciaActiva) {
             ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             const tw = ctx.measureText(mensaje).width;
             const mx = W / 2 - tw / 2 - 14, my = H - 58;
@@ -2425,7 +2597,7 @@
         ctx.fillRect(bx0, by0, bwid * (info.vida / max), 3);
         ctx.fillStyle = '#ffd166'; ctx.fillRect(bx0 + bwid * (info.vida / max) - 1.5, by0 - 2, 3, 7);
         // mensaje inferior
-        if (mensaje && msgT > 0 && !jefe.victoria) {
+        if (mensaje && msgT > 0 && !jefe.victoria && !secuenciaActiva) {
             ctx.font = fBold13; ctx.textAlign = 'center';
             const tw = ctx.measureText(mensaje).width;
             const bx = W / 2 - tw / 2 - 14, by = H - 62;
@@ -2548,38 +2720,29 @@
         ctx.restore();
     }
 
-    // Celebración de victoria sobre la arena: halo dorado, confeti y estrellas cayendo (los primeros segundos).
+    // Celebración de victoria sobre la arena: halo dorado y confeti de estrellitas cayendo unos segundos.
     function dibujarFiestaJefe() {
-        if (!jefe.victoria) return;
+        if (!secuenciaActiva) return;
         const t = victoriaT;
-        const fade = Math.min(1, t / 0.3) * Math.max(0, Math.min(1, (5.0 - t) / 1.2));
+        const fade = Math.min(1, t / 0.3) * Math.max(0, Math.min(1, (5.5 - t) / 1.3));
         if (fade <= 0) return;
         ctx.save();
         ctx.globalAlpha = fade;
         const cx = jefe.tipo === 'capitan' ? 680 : 400, cy = 230;
         const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 250);
-        rg.addColorStop(0, 'rgba(255,238,150,0.20)'); rg.addColorStop(1, 'rgba(255,220,100,0)');
+        rg.addColorStop(0, 'rgba(255,238,150,0.18)'); rg.addColorStop(1, 'rgba(255,220,100,0)');
         ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-        const colores = ['#ffe066', '#ff9a78', '#a8e65c', '#bfe6ff', '#f7a8ff'];
-        for (let i = 0; i < 26; i++) {
-            const x = ((i * 137.5) % 760) + 20 + Math.sin(t * 1.3 + i) * 18;
-            const speed = 42 + (i % 6) * 11;
-            const y = ((t * speed + i * 47) % 500) - 24;
-            const size = 4 + (i % 3) * 2.2;
-            const rot = t * (1.5 + (i % 3) * 0.5) + i;
+        const colores = ['#ffe066', '#ffd23f', '#ffb347', '#bfe6ff', '#f7a8ff', '#fff2b0', '#a8e65c'];
+        for (let i = 0; i < 30; i++) {
+            const x = ((i * 137.5) % 760) + 18 + Math.sin(t * 1.3 + i) * 20;
+            const speed = 38 + (i % 6) * 10;
+            const y = ((t * speed + i * 47) % 510) - 24;
+            const size = 4.5 + (i % 4) * 1.8;
+            const rot = t * (1.2 + (i % 3) * 0.45) + i;
             ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-            ctx.fillStyle = colores[i % colores.length];
-            if (i % 4 === 0) {
-                ctx.beginPath();
-                for (let k = 0; k < 10; k++) {
-                    const rr = k % 2 === 0 ? size * 1.6 : size * 0.75;
-                    const a = k * Math.PI / 5 - Math.PI / 2;
-                    if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-                }
-                ctx.closePath(); ctx.fill();
-            } else {
-                ctx.fillRect(-size, -size * 0.55, size * 2, size * 1.1);
-            }
+            trazarEstrellaJefe(ctx, 0, 0, size * 1.35, 0);
+            ctx.fillStyle = colores[i % colores.length]; ctx.fill();
+            ctx.lineJoin = 'round'; ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(90, 55, 12, 0.45)'; ctx.stroke();
             ctx.restore();
         }
         ctx.restore();
@@ -2674,6 +2837,7 @@
         if (jefe.tipo === 'lancero') {
             dibujarArena(tiempo);
             dibujarRey();
+            dibujarCoronaRey();
         } else if (jefe.tipo === 'lanzarrocas') {
             dibujarArenaMadre(tiempo);
             dibujarMadre(tiempo);
@@ -2710,6 +2874,7 @@
         }
         dibujarLenguaRuperto();
         dibujarJugador();
+        dibujarEstrellitasFestejo();
         dibujarParticulas();
         dibujarFinta();
         ctx.restore();
@@ -2724,7 +2889,14 @@
 
     let acc = 0, last = performance.now();
     function loop(now) {
-        acc += Math.min(0.1, (now - last) / 1000); last = now;
+        const deltaReal = Math.min(0.1, (now - last) / 1000); last = now;
+        let delta = deltaReal;
+        if (camaraLenta > 0) {
+            // Cámara lenta breve del último golpe (0,3 s reales): la simulación avanza ~4,5 veces más despacio.
+            camaraLenta = Math.max(0, camaraLenta - deltaReal);
+            delta = deltaReal * 0.22;
+        }
+        acc += delta;
         while (acc >= C.DT) { acc -= C.DT; if (pausa) { acc = 0; break; } if (freeze > 0) { freeze -= 1; continue; } update(); }
         draw();
         requestAnimationFrame(loop);
