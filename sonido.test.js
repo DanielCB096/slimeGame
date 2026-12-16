@@ -15,6 +15,7 @@ const BOSQUE = ['hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', '
 const MAREA = ['mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo'];
 const LAGO_GUARDIAN = ['valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota'];
 const FORTALEZA = ['redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate'];
+const BARRILES = ['barrilAviso', 'barrilLanza', 'barrilRompe'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };
@@ -209,6 +210,20 @@ test('Mundo 3: el API expone los sonidos de El Camino a la Fortaleza (redes y re
     const o0 = ctx.stats.osc;
     Sonido.tulaRescate();
     assert.ok(ctx.stats.osc - o0 >= 14, 'tulaRescate incluye notas de victoria: ' + (ctx.stats.osc - o0));
+});
+
+test('Mundo 3 · Nivel 2: el API expone los sonidos de los vigías y los barriles', () => {
+    const { Sonido, ctx } = cargarSonido();
+    for (const n of BARRILES) {
+        assert.equal(typeof Sonido[n], 'function', 'falta ' + n);
+        assert.doesNotThrow(() => Sonido[n]());
+    }
+    Sonido.iniciar(ctx);
+    for (const n of BARRILES) {
+        const o0 = ctx.stats.osc, r0 = ctx.stats.ruido;
+        Sonido[n]();
+        assert.ok((ctx.stats.osc - o0) + (ctx.stats.ruido - r0) >= 2, n + ' debe programar nodos');
+    }
 });
 
 test('T1-08: alternarSilencio sigue funcionando con el motor nuevo', () => {

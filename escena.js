@@ -8,6 +8,7 @@
     const { crearMareas, actualizarMareas, tocaMarea, crearHundibles, solidHundibles, actualizarHundibles } = window.Marea;
     const { crearBalsas, actualizarBalsas, solidBalsas, dePieEnBalsa, crearValvulas, solidValvulas, tocaValvula, prensarValvula, actualizarValvula, crearLago, bajarLago, actualizarLago, tocaLago, secoEnLago, crearCorrientes, dentroCorriente } = window.Lago;
     const { F: FORT, crearRedes, tocaRed, atraparRed, actualizarRedes, crearRescateTula, tocaCaparazon, reboteEnTula, actualizarTula } = window.Fortaleza;
+    const { crearVigias, actualizarVigia, derrotarVigia, crearBarril, actualizarBarril, tocaBarril, rebotarBarril } = window.Barriles;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -589,6 +590,82 @@
             estrellasGrandes: [[850, 228]]
         },
         {
+            // Nivel 8 (Mundo 3 · Nivel 2 del documento): El Interior de la Fortaleza.
+            // Tramos: 1 entrada con antorchas (primer vigía y barril) · 2 galería de catapultas
+            // (bandera 1 y dos vigías) · 3 pared de dardos (escalón clavado y bandera 2 en lo alto) ·
+            // 4 redes y pasillo con charco (3 redes y vigía) · 5 bodega con estantes y dos vigías ·
+            // 6 salida a las torres (meta: puerta interior hacia Las Torres y el Tejado).
+            nombre: 'El Interior de la Fortaleza', tema: 'fortaleza', ancho: 6000,
+            spawn: { x: 60, y: 390 }, meta: { x: 5720, y: 377 },
+            sinCueva: true, bocaTorres: true, caidaY: 500,
+            solidos: [
+                // tramo 1: entrada (0..900) y escalones de cajas
+                [0, 390, 900, 60],
+                [180, 340, 110, 16],
+                [430, 296, 110, 16],
+                [700, 340, 100, 16],
+                // tramo 2: galería de catapultas (960..2120)
+                [960, 390, 540, 60],
+                [1080, 332, 110, 16],
+                [1300, 300, 130, 16],
+                [1560, 390, 560, 60],
+                [1840, 362, 90, 16],
+                // tramo 3: pared de dardos (2180..3060)
+                [2180, 390, 880, 60],
+                [2500, 318, 36, 72],
+                // tramo 4: redes y pasillo (3120..4280)
+                [3120, 390, 1160, 60],
+                // tramo 5 y 6: bodega y salida a las torres (4340..6000)
+                [4340, 390, 1660, 60],
+                [4450, 332, 120, 16],
+                [4620, 286, 110, 16],
+                [4870, 332, 130, 16],
+                [5030, 280, 100, 16]
+            ],
+            enemigos: [
+                ['dart', 2240, 390, { dir: 1 }],     // pared de dardos (dardo a 371 -> escalón)
+                ['spear', 5450, 390, { dir: -1, minX: 5300, maxX: 5620 }]
+            ],
+            vigias: [
+                [840, 390, { dir: -1 }],
+                [1460, 390, { dir: -1 }],
+                [2050, 390, { dir: -1 }],
+                [2940, 390, { dir: -1 }],
+                [4230, 390, { dir: -1 }],
+                [5150, 390, { dir: -1 }]
+            ],
+            trampas: [], pinchos: [], rodillos: [],
+            charcos: [[3500, 390, 46]],
+            agua: [],
+            hongos: [], lianas: [], puente: [],
+            redes: [[3360, 348], [3640, 348], [3920, 348]],
+            banderas: [{ x: 1380, y: 300 }, { x: 2518, y: 318 }],
+            huecos: [[900, 60, false], [1500, 60, false], [2120, 60, false], [3060, 60, false], [4280, 60, false]],
+            letreros: [
+                [90, 390, ['interior de la', 'fortaleza']],
+                [560, 390, ['¡barriles!', 'salta o rebota']],
+                [2195, 390, ['escalón de', 'dardos →']],
+                [3140, 390, ['¡redes!', 'no te pares']],
+                [4370, 390, ['bodega', 'del Capitán']],
+                [5460, 390, ['a las torres →']]
+            ],
+            estrellas: [
+                // tramo 1 (5)
+                [120, 364], [235, 312], [485, 268], [750, 308], [860, 350],
+                // tramo 2 (7)
+                [1000, 356], [1135, 300], [1340, 268], [1430, 360], [1680, 356], [1880, 330], [2010, 356],
+                // tramo 3 (6): pared de dardos
+                [2205, 356], [2335, 356], [2518, 282], [2590, 356], [2760, 356], [2915, 330],
+                // tramo 4 (5): redes y pasillo
+                [3170, 356], [3430, 330], [3700, 356], [3990, 330], [4230, 356],
+                // tramo 5 (4): bodega
+                [4400, 356], [4520, 300], [4690, 254], [4930, 300],
+                // tramo 6 (3): salida a las torres
+                [5080, 248], [5350, 356], [5560, 356]
+            ],
+            estrellasGrandes: [[4675, 236]]
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -679,6 +756,8 @@
         ruperto: rupertoRescatado,
         redes: redes.map((r) => ({ x: r.x, y: r.y, estado: r.estado })), colgadoRed: redActual ? redes.indexOf(redActual) : -1,
         tula: tulaRescate ? { estado: tulaRescate.estado, rebotes: tulaRescate.rebotes } : null, tulaRescatada,
+        vigias: vigias.map((v) => ({ x: v.x, y: v.y, estado: v.estado, dir: v.dir })),
+        barriles: barriles.map((b) => ({ x: Math.round(b.x), y: b.y, dir: b.dir, rebotado: b.rebotado })),
         dardos: enemies.flatMap((e) => e.darts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), stuck: Boolean(d.stuck) })))
     });
 
@@ -780,6 +859,11 @@
     rupertoImg.src = 'ruperto.png';
     const tulaImg = new Image();
     tulaImg.src = 'tula.png';
+    // Vigía con catapulta (6 frames de 48x48) y barril rodante (8 frames de 32x32) (ver generar_vigia.py)
+    const vigiaImg = new Image();
+    vigiaImg.src = 'vigia.png';
+    const barrilImg = new Image();
+    barrilImg.src = 'barril.png';
     // Cueva pintada una vez como fondo del tramo final (se integra con cueva.js)
     const cuevaImg = document.createElement('canvas');
     cuevaImg.width = W; cuevaImg.height = H;
@@ -913,6 +997,8 @@
     let rupertoRescatado = false;
     let redes = crearRedes(nivel.redes);
     let redActual = null, redOffset = 0;
+    let vigias = crearVigias(nivel.vigias);
+    let barriles = [];
     let tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
     let tulaRescatada = false;
     let planeabaAntes = false;
@@ -958,6 +1044,8 @@
         rupertoRescatado = false;
         redes = crearRedes(nivel.redes);
         redActual = null; redOffset = 0;
+        vigias = crearVigias(nivel.vigias);
+        barriles = [];
         tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
         tulaRescatada = false;
         planeabaAntes = false;
@@ -1015,6 +1103,8 @@
         corrientes = crearCorrientes(nivel.corrientes);
         redes = crearRedes(nivel.redes);
         redActual = null; redOffset = 0;
+        vigias = crearVigias(nivel.vigias);
+        barriles = [];
         planeabaAntes = false;
         caparazonRebote = 0;
         particles.length = 0; trail.length = 0;
@@ -1413,6 +1503,55 @@
                 }
             }
         }
+        // vigías con catapulta: avisan, lanzan un barril que rueda por el suelo y lo recargan
+        for (const v of vigias) {
+            if (v.estado === 'derrotado') continue;
+            const ev = actualizarVigia(v, p, dt);
+            if (ev) {
+                if (ev.tipo === 'avisa') { if (Sonido.barrilAviso) Sonido.barrilAviso(); }
+                else if (ev.tipo === 'lanza') {
+                    barriles.push(crearBarril(v.x + v.dir * 22, v.y, v.dir));
+                    if (Sonido.barrilLanza) Sonido.barrilLanza();
+                }
+            }
+            if (Math.abs(v.x - p.x) < 20 && Math.abs(v.y - p.y) < 26) {
+                if (p.dashTime > 0) {
+                    derrotarVigia(v); Sonido.impactoDash(); Sonido.derrotaEnemigo('dart');
+                    shake = Math.max(shake, 3); freeze = Math.max(freeze, 1); estirar(1.25, 0.8);
+                    for (let k = 0; k < 10; k++) particles.push({ x: v.x, y: v.y - 16, vx: (Math.random() - 0.5) * 170, vy: -40 - Math.random() * 110, life: 0.4 + Math.random() * 0.25, color: k % 2 ? '196,150,96' : '128,138,152' });
+                } else if (vyAntes > 0 && p.y - v.y < 12) {
+                    derrotarVigia(v); Sonido.impactoPisa(); Sonido.derrotaEnemigo('dart');
+                    p.vy = -180; shake = Math.max(shake, 3); estirar(1.25, 0.78);
+                    for (let k = 0; k < 8; k++) particles.push({ x: v.x, y: v.y - 12, vx: (Math.random() - 0.5) * 150, vy: -30 - Math.random() * 90, life: 0.35 + Math.random() * 0.2, color: k % 2 ? '196,150,96' : '128,138,152' });
+                } else if (!enCaparazon && invuln <= 0) {
+                    lives -= 1; invuln = 1; shake = 6; freeze = 3; p.vx = (v.x > p.x ? -1 : 1) * 150; p.vy = -140; estirar(1.3, 0.72);
+                    Sonido.slimeDano();
+                }
+            }
+        }
+        // barriles rodantes: dañan al tocarlos; el caparazón de Tula los hace rebotar
+        for (const b of barriles) {
+            if (b.estado !== 'rueda') continue;
+            if (actualizarBarril(b, dt, solidAt) === 'rompe') {
+                if (Sonido.barrilRompe) Sonido.barrilRompe();
+                shake = Math.max(shake, 1.5);
+                for (let k = 0; k < 7; k++) particles.push({ x: b.x, y: b.y - 10, vx: (Math.random() - 0.5) * 150, vy: -30 - Math.random() * 85, life: 0.35 + Math.random() * 0.2, color: k % 2 ? '196,150,96' : '118,78,48' });
+                continue;
+            }
+            if (tocaBarril(b, p, enCaparazon ? 26 : C.HIT_H)) {
+                if (enCaparazon) {
+                    if (rebotarBarril(b)) rebotaEnCaparazon();
+                } else if (invuln <= 0) {
+                    b.estado = 'roto';
+                    lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
+                    p.vx = (b.vx > 0 ? 1 : -1) * 150; p.vy = -140;
+                    Sonido.slimeDano();
+                    if (Sonido.barrilRompe) Sonido.barrilRompe();
+                    for (let k = 0; k < 8; k++) particles.push({ x: b.x, y: b.y - 10, vx: (Math.random() - 0.5) * 160, vy: -30 - Math.random() * 90, life: 0.35 + Math.random() * 0.2, color: k % 2 ? '196,150,96' : '118,78,48' });
+                }
+            }
+        }
+        if (barriles.length) barriles = barriles.filter((b) => b.estado === 'rueda');
         // trampas del techo: aviso temblando -> caída -> impacto -> rota -> reaparece
         for (const tr of trampas) {
             const estadoAntes = tr.state;
@@ -2522,15 +2661,64 @@
         c.restore();
     }
 
+    function dibujarPuertaTorres(c, x, y, ahora) {
+        // Puerta interior de piedra que sube a Las Torres y el Tejado (meta de El Interior de la Fortaleza).
+        const piedra = '#77738c', piedraOsc = '#3c384e', madera = '#5a3b2c', maderaOsc = '#33201a', hierro = '#3a3d4c';
+        c.save();
+        c.fillStyle = piedraOsc;
+        c.beginPath(); c.moveTo(x - 52, y); c.lineTo(x - 52, y - 96); c.quadraticCurveTo(x, y - 164, x + 52, y - 96); c.lineTo(x + 52, y); c.closePath(); c.fill();
+        c.fillStyle = piedra;
+        c.beginPath(); c.moveTo(x - 44, y); c.lineTo(x - 44, y - 94); c.quadraticCurveTo(x, y - 148, x + 44, y - 94); c.lineTo(x + 44, y); c.closePath(); c.fill();
+        c.strokeStyle = piedraOsc; c.lineWidth = 2;
+        for (let k = -2; k <= 2; k++) {
+            if (!k) continue;
+            c.beginPath(); c.moveTo(x + k * 16, y - 2); c.lineTo(x + k * 16, y - 92); c.stroke();
+        }
+        // puerta de madera con flejes de hierro
+        c.fillStyle = maderaOsc;
+        c.beginPath(); c.moveTo(x - 32, y); c.lineTo(x - 32, y - 86); c.quadraticCurveTo(x, y - 130, x + 32, y - 86); c.lineTo(x + 32, y); c.closePath(); c.fill();
+        c.fillStyle = madera;
+        c.beginPath(); c.moveTo(x - 26, y); c.lineTo(x - 26, y - 84); c.quadraticCurveTo(x, y - 120, x + 26, y - 84); c.lineTo(x + 26, y); c.closePath(); c.fill();
+        c.strokeStyle = maderaOsc; c.lineWidth = 2;
+        for (const gx of [-13, 0, 13]) { c.beginPath(); c.moveTo(x + gx, y - 112 + Math.abs(gx) * 0.6); c.lineTo(x + gx, y); c.stroke(); }
+        c.fillStyle = hierro; c.fillRect(x - 26, y - 44, 52, 5); c.fillRect(x - 26, y - 90, 52, 5);
+        c.fillStyle = '#8a90a4';
+        for (const [rx, ry] of [[-21, -42], [21, -42], [-21, -88], [21, -88]]) { c.beginPath(); c.arc(x + rx, y + ry, 2, 0, Math.PI * 2); c.fill(); }
+        // emblema: flecha hacia las torres
+        c.fillStyle = '#e8c25e'; c.beginPath(); c.moveTo(x, y - 100); c.lineTo(x + 10, y - 82); c.lineTo(x + 4, y - 82); c.lineTo(x + 4, y - 68); c.lineTo(x - 4, y - 68); c.lineTo(x - 4, y - 82); c.lineTo(x - 10, y - 82); c.closePath(); c.fill();
+        // antorchas a los lados
+        for (const lado of [-1, 1]) {
+            const tx = x + lado * 60, flk = Math.sin(ahora / 110 + lado) * 1.6;
+            c.fillStyle = '#3a2a26'; c.fillRect(tx - 2, y - 76, 4, 22);
+            c.fillStyle = '#5a4238'; c.fillRect(tx - 5, y - 80, 10, 4);
+            c.fillStyle = '#ff9a3c'; c.beginPath(); c.ellipse(tx, y - 88 + flk * 0.4, 4.5, 8, 0, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#ffe08a'; c.beginPath(); c.ellipse(tx, y - 87 + flk * 0.4, 2.2, 4.4, 0, 0, Math.PI * 2); c.fill();
+        }
+        // cartel «TORRES»
+        c.fillStyle = '#2f2024'; c.fillRect(x - 26, y - 166, 52, 15);
+        c.strokeStyle = '#e8c25e'; c.lineWidth = 1.5; c.strokeRect(x - 25, y - 165, 50, 13);
+        c.fillStyle = '#ffe9a8'; c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('TORRES', x, y - 158);
+        c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        c.restore();
+    }
+
     function dibujarRedesMundo(ahora) {
         for (const red of redes) {
             const x = Math.round(red.x), y = Math.round(red.y);
-            // rama de la que cuelga
-            ctx.fillStyle = '#3d2a1a'; ctx.fillRect(x - 44, y - 86, 88, 7);
-            ctx.fillStyle = '#5a3f28'; ctx.fillRect(x - 40, y - 86, 76, 2.5);
-            // hojas de camuflaje
-            for (const [ox, oy, col] of [[-34, -82, '#3f6b3a'], [30, -80, '#4f7f44'], [-24, -88, '#568a48'], [36, -88, '#3a6338']]) {
-                ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x + ox, y + oy, 12, 5, ox * 0.02, 0, Math.PI * 2); ctx.fill();
+            if (nivel.tema === 'fortaleza') {
+                // viga de madera del interior
+                ctx.fillStyle = '#2f2024'; ctx.fillRect(x - 46, y - 88, 92, 8);
+                ctx.fillStyle = '#4c3430'; ctx.fillRect(x - 42, y - 88, 84, 2.5);
+                ctx.fillStyle = 'rgba(20,12,14,0.5)'; ctx.fillRect(x - 46, y - 81, 92, 2);
+            } else {
+                // rama de la que cuelga
+                ctx.fillStyle = '#3d2a1a'; ctx.fillRect(x - 44, y - 86, 88, 7);
+                ctx.fillStyle = '#5a3f28'; ctx.fillRect(x - 40, y - 86, 76, 2.5);
+                // hojas de camuflaje
+                for (const [ox, oy, col] of [[-34, -82, '#3f6b3a'], [30, -80, '#4f7f44'], [-24, -88, '#568a48'], [36, -88, '#3a6338']]) {
+                    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x + ox, y + oy, 12, 5, ox * 0.02, 0, Math.PI * 2); ctx.fill();
+                }
             }
             const colgando = red.estado === 'atrapa';
             const enfriando = red.estado === 'enfriar';
@@ -2966,6 +3154,89 @@
                 ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.quadraticCurveTo(bx - 3, by - 5, bx, by); ctx.quadraticCurveTo(bx + 3, by - 5, bx + 7, by); ctx.stroke();
             }
             Sonido.ambiente(0);
+        } else if (tema === 'fortaleza') {
+            // Mundo 3 · Nivel 2: interior de la fortaleza de piedra y madera, con antorchas,
+            // ventanas saeteras al atardecer, estandartes piratas y la bodega del Capitán al final.
+            const ah = performance.now();
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, '#241c2c'); g.addColorStop(0.55, '#33273a'); g.addColorStop(1, '#1d1622');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            // pared de ladrillos de piedra con parallax suave
+            const px = cam.x * 0.55;
+            for (let row = 0; row < 12; row++) {
+                const y = row * 34 - 12;
+                const off = (row % 2 ? 30 : 0) - (px % 68);
+                for (let x = off - 68; x < W + 68; x += 68) {
+                    const tono = (row * 7 + Math.floor((x + px) / 68) * 13) & 3;
+                    ctx.fillStyle = ['#3a2e42', '#352a3d', '#403348', '#312738'][tono];
+                    ctx.fillRect(Math.round(x) + 1, y + 1, 66, 32);
+                    ctx.fillStyle = 'rgba(20, 14, 26, 0.55)';
+                    ctx.fillRect(Math.round(x), y, 68, 2);
+                    ctx.fillRect(Math.round(x), y, 2, 34);
+                }
+            }
+            // zócalo de piedra más oscuro
+            ctx.fillStyle = 'rgba(22, 16, 26, 0.55)'; ctx.fillRect(0, 352, W, 98);
+            // ventanas saeteras con luz de atardecer
+            for (let k = -1; k < 3; k++) {
+                const wx = 120 + k * 760 - ((cam.x * 0.78) % 760);
+                ctx.fillStyle = '#6b4a52'; ctx.fillRect(wx - 20, 84, 40, 96);
+                ctx.fillStyle = '#ffb35c'; ctx.fillRect(wx - 14, 90, 28, 84);
+                ctx.fillStyle = '#ffd98a'; ctx.fillRect(wx - 8, 128, 16, 46);
+                ctx.fillStyle = '#2c1e28'; ctx.fillRect(wx - 2, 90, 4, 84); ctx.fillRect(wx - 14, 126, 28, 4);
+                ctx.fillRect(wx - 20, 80, 40, 6);
+                const gl = ctx.createRadialGradient(wx, 130, 4, wx, 130, 110);
+                gl.addColorStop(0, 'rgba(255, 180, 96, 0.22)'); gl.addColorStop(1, 'rgba(255, 180, 96, 0)');
+                ctx.fillStyle = gl; ctx.fillRect(wx - 110, 20, 220, 220);
+            }
+            // vigas de madera verticales y viga superior
+            const bxOff = -((cam.x * 0.78) % 260);
+            for (let bx = bxOff - 260; bx < W + 260; bx += 260) {
+                ctx.fillStyle = '#2e2028'; ctx.fillRect(Math.round(bx), 0, 22, 450);
+                ctx.fillStyle = '#44303a'; ctx.fillRect(Math.round(bx) + 3, 0, 5, 450);
+                ctx.fillStyle = '#231820'; ctx.fillRect(Math.round(bx) + 17, 0, 5, 450);
+            }
+            ctx.fillStyle = '#2a1c24'; ctx.fillRect(0, 0, W, 24);
+            ctx.fillStyle = '#46323c'; ctx.fillRect(0, 22, W, 5);
+            // antorchas con llama parpadeante
+            for (let tx = 260 - ((cam.x * 0.78 + 90) % 520) - 520; tx < W + 520; tx += 520) {
+                const x = Math.round(tx);
+                const flk = Math.sin(ah / 90 + x) * 2 + Math.sin(ah / 37 + x * 0.3) * 1.2;
+                const gl = ctx.createRadialGradient(x, 150, 4, x, 150, 120);
+                gl.addColorStop(0, 'rgba(255, 170, 70, 0.25)'); gl.addColorStop(1, 'rgba(255, 170, 70, 0)');
+                ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, 150, 120, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#3a2a26'; ctx.fillRect(x - 3, 154, 6, 26);
+                ctx.fillStyle = '#5a4238'; ctx.fillRect(x - 7, 150, 14, 5);
+                ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.ellipse(x, 144 + flk * 0.4, 5.5, 9.5 + flk * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(x, 146 + flk * 0.4, 2.8, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            // estandartes piratas colgando
+            for (let ex = 390 - ((cam.x * 0.9) % 780) - 780; ex < W + 780; ex += 780) {
+                const x = Math.round(ex);
+                const wv = Math.sin(ah / 420 + x) * 3;
+                ctx.fillStyle = '#5c1f28'; ctx.beginPath(); ctx.moveTo(x - 22, 30); ctx.lineTo(x + 22, 30); ctx.lineTo(x + 22, 118); ctx.lineTo(x + wv, 136); ctx.lineTo(x - 22, 118); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#7c2a34'; ctx.fillRect(x - 22, 30, 44, 8);
+                ctx.fillStyle = '#e8e0d0'; ctx.beginPath(); ctx.arc(x, 76, 11, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#22202c'; ctx.beginPath(); ctx.arc(x - 4, 74, 2.6, 0, Math.PI * 2); ctx.arc(x + 4, 74, 2.6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillRect(x - 4, 82, 8, 3);
+            }
+            // bodega del Capitán al fondo: barriles y cajas apilados
+            if (cam.x > 3900) {
+                const bOff = cam.x * 0.92;
+                for (let sx = 4340; sx < 6000; sx += 210) {
+                    const x = sx - bOff;
+                    if (x < -140 || x > W + 140) continue;
+                    for (const [ox, oy, r] of [[20, 352, 16], [48, 356, 13], [78, 350, 17]]) {
+                        ctx.fillStyle = '#2a1c20'; ctx.beginPath(); ctx.ellipse(x + ox, oy, r, r + 8, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#3c2a2c'; ctx.beginPath(); ctx.ellipse(x + ox, oy, r - 3, r + 5, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#6a6270'; ctx.fillRect(x + ox - r + 1, oy - 6, r * 2 - 2, 2.5); ctx.fillRect(x + ox - r + 1, oy + 4, r * 2 - 2, 2.5);
+                    }
+                    ctx.fillStyle = '#2f2224'; ctx.fillRect(x + 100, 338, 42, 34);
+                    ctx.fillStyle = '#463234'; ctx.fillRect(x + 103, 341, 36, 4);
+                    ctx.fillStyle = '#251a1c'; ctx.fillRect(x + 118, 338, 4, 34);
+                }
+            }
+            Sonido.ambiente(0);
         } else {
             const g = ctx.createLinearGradient(0, 0, 0, H);
             g.addColorStop(0, '#7cc4ef'); g.addColorStop(0.65, '#bfe3f4'); g.addColorStop(1, '#eaf6e9');
@@ -3111,7 +3382,8 @@
                 for (let ty = sy; ty < sy + sh; ty += 32) {
                     for (let tx = sx; tx < sx + sw; tx += 32) {
                         const esTapa = ty === sy;
-                        const idx = tipoBloque === 'madera' ? 3 : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
+                        // interior de la fortaleza: suelo y estantes de tablones de madera sobre piedra
+                        const idx = tipoBloque === 'madera' ? 3 : tema === 'fortaleza' ? (esTapa ? 3 : 2) : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
                         ctx.drawImage(bloquesImg, idx * 32, 0, 32, 32, tx, ty, 32, 32);
                     }
                 }
@@ -3130,7 +3402,7 @@
         if (lago) dibujarLagoAcido(ahora);
         if (corrientes.length) dibujarCorrientes(ahora);
         // peñasco decorativo de la cascada secreta
-        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
+        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer', 'fortaleza'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
         if (cascadaX !== null) dibujarCascada(ctx, cascadaX, ahora, false);
         // puerta del castillo al final del nivel del castillo
         if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
@@ -3141,6 +3413,7 @@
         if (nivel.bocaCompuerta) dibujarCompuertaAcido(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         if (nivel.bocaGuardian) dibujarIslaGuardian(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         if (nivel.bocaFortaleza) dibujarPuertaFortaleza(ctx, META.x, META.y + 13, ahora);
+        if (nivel.bocaTorres) dibujarPuertaTorres(ctx, META.x, META.y + 13, ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
@@ -3326,6 +3599,50 @@
                     ctx.drawImage(enemigosImg, 19 * 48, 0, 48, 48, -24, -24, 48, 48);
                 }
                 ctx.restore();
+            }
+        }
+        // vigías con catapulta y sus barriles rodantes
+        for (const v of vigias) {
+            if (v.estado === 'derrotado') continue;
+            const ex = Math.round(v.x), ey = Math.round(v.y);
+            let f;
+            if (v.estado === 'apunta') f = 2 + (Math.floor(ahora / 90) & 1);
+            else if (v.estado === 'recarga' && v.t < 0.35) f = 4 + (Math.floor(ahora / 70) & 1);
+            else f = Math.floor(ahora / 420 + v.x / 19) & 1;
+            ctx.save();
+            ctx.translate(ex, ey);
+            if (v.dir < 0) ctx.scale(-1, 1);
+            if (vigiaImg.complete && vigiaImg.naturalWidth) {
+                ctx.drawImage(vigiaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+            } else {
+                ctx.fillStyle = '#96683e'; ctx.fillRect(-14, -8, 28, 8);
+                ctx.fillStyle = '#50baa6'; ctx.beginPath(); ctx.arc(-6, -14, 7, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+            if (v.estado === 'apunta') {
+                const pul = 0.5 + 0.5 * Math.sin(ahora / 70);
+                ctx.fillStyle = `rgba(255, 216, 100, ${(0.55 + 0.4 * pul).toFixed(3)})`;
+                ctx.beginPath(); ctx.arc(ex, ey - 54 - pul * 2, 3.2 + pul, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff3c0'; ctx.fillRect(ex - 1, ey - 62 - pul * 2, 2, 6);
+            }
+        }
+        for (const b of barriles) {
+            const bx = Math.round(b.x), by = Math.round(b.y - 10);
+            // sombra en el suelo
+            ctx.fillStyle = 'rgba(20, 12, 14, 0.35)';
+            ctx.beginPath(); ctx.ellipse(bx, Math.round(b.y), 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+            const f = Math.floor(b.giro / 5) % 8;
+            if (barrilImg.complete && barrilImg.naturalWidth) {
+                ctx.drawImage(barrilImg, f * 32, 0, 32, 32, bx - 16, by - 16, 32, 32);
+            } else {
+                ctx.fillStyle = '#96683e'; ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#828a98'; ctx.fillRect(bx - 11, by - 2, 22, 3);
+            }
+            // estela de polvo si viene rebotado
+            if (b.rebotado) {
+                ctx.fillStyle = 'rgba(255, 224, 150, 0.4)';
+                ctx.fillRect(bx + (b.vx > 0 ? -22 : 14), by - 2, 8, 3);
             }
         }
         for (const t of trail) {

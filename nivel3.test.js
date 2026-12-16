@@ -89,13 +89,15 @@ test('nivel 3: los 4 saltarines tienen suelo y el lanzadardos dispara hacia la p
 
 test('nivel 3: flujo nivel -> jefe -> siguiente nivel (Saltarín Mayor devuelve a El Bosque Sombrío)', () => {
     // la cadena de jefes del documento: 3.er jefe = Saltarín Mayor, y el nivel 4 = El Bosque Sombrío (Mundo 2)
-    assert.equal(NIVELES.length, 9);
+    assert.equal(NIVELES.length, 10);
     assert.equal(NIVELES[2].jefe, 'saltarin');
     assert.equal(NIVELES[3].nombre, 'El Bosque Sombrío');
     assert.equal(NIVELES[4].nombre, 'La Cueva de la Marea Ácida');
     assert.equal(NIVELES[5].nombre, 'El Lago de Ácido');
     assert.equal(NIVELES[6].nombre, 'El Camino a la Fortaleza');
-    assert.equal(NIVELES[7].nombre, 'Cueva luminosa');
+    assert.equal(NIVELES[7].nombre, 'El Interior de la Fortaleza');
+    assert.equal(NIVELES[8].nombre, 'Cueva luminosa');
+    assert.equal(NIVELES[9].nombre, 'Ruinas del atardecer');
     const i = 2;
     const volver = (i + 2 <= NIVELES.length) ? i + 2 : 1;
     assert.equal(volver, 4, 'al vencer al Saltarín Mayor se vuelve al mapa ?nivel=4');

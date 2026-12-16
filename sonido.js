@@ -743,6 +743,29 @@
             ruido({ dur: 0.4, vol: 0.028, tipo: 'highpass', f0: 4200, cuando: 1.14, ataque: 0.05 });
         }
 
+        // --- Mundo 3 · Nivel 2 (El Interior de la Fortaleza): vigías con catapulta y barriles ---
+        function barrilAviso() {
+            // chirrido de polea de madera + aviso
+            osc({ f0: 280, f1: 420, dur: 0.12, tipo: 'square', vol: 0.045, ataque: 0.005 });
+            ruido({ dur: 0.07, vol: 0.05, tipo: 'bandpass', f0: 1300, f1: 700, q: 2.4, cuando: 0.02 });
+            osc({ f0: 620, f1: 760, dur: 0.16, tipo: 'triangle', vol: 0.055, cuando: 0.08, ataque: 0.01 });
+        }
+
+        function barrilLanza() {
+            // golpe de catapulta + silbido del barril al salir
+            osc({ f0: 150, f1: 70, dur: 0.13, tipo: 'sine', vol: 0.14, ataque: 0.003 });
+            ruido({ dur: 0.14, vol: 0.1, tipo: 'bandpass', f0: 900, f1: 500, q: 1.5 });
+            osc({ f0: 320, f1: 180, dur: 0.12, tipo: 'triangle', vol: 0.08, cuando: 0.03, ataque: 0.004 });
+            ruido({ dur: 0.18, vol: 0.045, tipo: 'highpass', f0: 2200, f1: 1400, cuando: 0.08, ataque: 0.02 });
+        }
+
+        function barrilRompe() {
+            // madera que cruje y se rompe en astillas
+            ruido({ dur: 0.12, vol: 0.12, tipo: 'bandpass', f0: 700, f1: 1600, q: 1.2, ataque: 0.004 });
+            osc({ f0: 230, f1: 90, dur: 0.14, tipo: 'triangle', vol: 0.1, ataque: 0.003 });
+            ruido({ dur: 0.16, vol: 0.07, tipo: 'highpass', f0: 1800, f1: 900, cuando: 0.06 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -987,7 +1010,7 @@
             hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
-            redAtrapa, redSuelta, tulaRebote, tulaRescate,
+            redAtrapa, redSuelta, tulaRebote, tulaRescate, barrilAviso, barrilLanza, barrilRompe,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -1035,7 +1058,7 @@
         'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
-        'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate',
+        'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate', 'barrilAviso', 'barrilLanza', 'barrilRompe',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',
