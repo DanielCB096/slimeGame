@@ -20,6 +20,10 @@ La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla compl
 
 Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc.) que se mantiene 1 segundo y se desvanece suavemente durante el siguiente. Durante la partida el HUD queda limpio: solo **corazones animados** (vectoriales, con latido y rebote al perder una vida) arriba a la izquierda, el **tiempo transcurrido** (`mm:ss`) arriba en el centro e **intentos** arriba a la derecha. Se quitó la barra de estado con dashes/velocidad/coyote/tiempo y la barra de progreso inferior. `hudNivel.test.js` — 3 pruebas.
 
+### Final de nivel
+
+Al tocar la meta primero se ve la celebración en el mundo: la puerta del castillo se ilumina y se abre (en Pradera), el slime festeja, cae confeti de estrellitas y el brillo de la meta crece. Unos 0,85 s después entra desde la izquierda un **panel compacto y semitransparente** que no tapa la puerta: título grande («¡Nivel 1 superado!»), tres datos con icono (estrella, corazón y reloj), «1 intento» / «N intentos» con «¡Nuevo récord!» o el récord, barra pequeña hacia las 20 estrellitas, una línea de siguiente paso y dos **botones pulsables** (`Siguiente ▶` / `Repetir`; `Inicio ▶` en el nivel final). `Enter` y `R` siguen funcionando como atajos. Con 20+ estrellitas aparece además una **gran estrella dorada** con rayos, brillo, rebote y destellos. Los récords imposibles (< 5 s, p. ej. de pruebas con teletransporte) se descartan al cargar y guardar. `finalNivel.test.js` — 4 pruebas.
+
 ## Controles
 
 Los controles completos están en el botón **Controles** de la pantalla de inicio (`inicio.html`); la página del juego ya no muestra la barra larga bajo el canvas para no abrumar al jugador nuevo (los letreros del nivel 1 enseñan lo básico).

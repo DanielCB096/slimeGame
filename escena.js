@@ -845,6 +845,11 @@
         nivel: nivelIdx + 1, estrellas: estrellasRecogidas, totalEstrellas: estrellas.length,
         secreto: estrellaGrandeRecogida, banderas: banderasActivas.slice(),
         checkpoint: { x: checkpoint.x, y: checkpoint.y }, lives, intentos, ganado, tiempo,
+        ganadoT: Math.round(ganadoT * 100) / 100, resultadoVisible: resultadoVisible(), nuevoRecord,
+        botonesResultado: {
+            siguiente: botonesResultado.siguiente ? { ...botonesResultado.siguiente } : null,
+            repetir: botonesResultado.repetir ? { ...botonesResultado.repetir } : null
+        },
         dormido: sleepT > 0, sleepT, colgando: lianaActual ? lianas.indexOf(lianaActual) : -1,
         brisa: brisaRescatada,
         jaula: jaula ? { estado: jaula.estado, x: jaula.x, y: jaula.y } : null,
@@ -1061,6 +1066,9 @@
     const particles = [];
     const trail = [];
     let ganado = false, intentos = 1, tiempo = 0, finTimer = 0, saliendo = false;
+    const PANEL_RESULTADO_RETARDO = 0.85, PANEL_RESULTADO_ENTRADA = 0.35, RECORD_MINIMO = 5.0;
+    let ganadoT = 0, nuevoRecord = false, botonHover = null;
+    let botonesResultado = { siguiente: null, repetir: null };
     // Enemigos y vidas
     function crearEnemigos() {
         return nivel.enemigos.map(([type, x, y, opts]) => createEnemy(type, x, y, opts));
@@ -1126,8 +1134,30 @@
     let ultimaPlataforma = 0, pasoDist = 0, pasoAlt = false;
     // mejores tiempos guardados por nivel
     let records = {};
-    try { records = JSON.parse(localStorage.getItem('slime-records') || '{}') || {}; } catch (e) { records = {}; }
-    const guardarRecords = () => { try { localStorage.setItem('slime-records', JSON.stringify(records)); } catch (e) { /* sin localStorage */ } };
+    try {
+        const raw = JSON.parse(localStorage.getItem('slime-records') || '{}') || {};
+        for (const k of Object.keys(raw)) {
+            const v = Number(raw[k]);
+            // descarta récords imposibles (p. ej. de pruebas con teletransporte)
+            if (Number.isFinite(v) && v >= RECORD_MINIMO) records[k] = v;
+        }
+    } catch (e) { records = {}; }
+    const guardarRecords = () => {
+        try {
+            const limpio = {};
+            for (const k of Object.keys(records)) {
+                if (Number.isFinite(records[k]) && records[k] >= RECORD_MINIMO) limpio[k] = records[k];
+            }
+            localStorage.setItem('slime-records', JSON.stringify(limpio));
+        } catch (e) { /* sin localStorage */ }
+    };
+    const resultadoVisible = () => ganado && ganadoT >= PANEL_RESULTADO_RETARDO;
+    function accionSiguienteResultado() {
+        if (!ganado || saliendo) return;
+        if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); return; }
+        if (esNivelFinal()) { saliendo = true; location.href = 'index.html'; return; }
+        siguienteNivel();
+    }
     // squash & stretch: resorte que siempre vuelve a (1, 1)
     let sqX = 1, sqY = 1, sqVX = 0, sqVY = 0;
     const estirar = (x, y) => { sqX = x; sqY = y; sqVX = 0; sqVY = 0; };
@@ -1177,6 +1207,8 @@
         pasoDist = 0; ultimaPlataforma = -1;
         lives = 3; invuln = 0; ganado = false; tiempo = 0; intentos = 1; finTimer = 0; saliendo = false;
         tituloNivelT = 0; corazonesGolpe = 0; vidasHudPrev = 3;
+        ganadoT = 0; nuevoRecord = false; botonHover = null; botonesResultado = { siguiente: null, repetir: null };
+        canvas.style.cursor = 'default';
         cam.x = 0;
         Sonido.nivelNuevo();
     }
@@ -1192,6 +1224,8 @@
             checkpoint = { ...SPAWN };
             ganado = false; tiempo = 0; lives = 3; invuln = 0; finTimer = 0;
             tituloNivelT = 0; corazonesGolpe = 0; vidasHudPrev = 3;
+            ganadoT = 0; nuevoRecord = false; botonHover = null; botonesResultado = { siguiente: null, repetir: null };
+            canvas.style.cursor = 'default';
             cam.x = 0;
             // R reinicia el nivel: también estrellas y banderitas
             estrellas = crearEstrellas();
@@ -1245,11 +1279,7 @@
         if (e.code === 'KeyC') { if (!e.repeat) elegirPaleta(paletaIdx + 1); return; }
         if (e.code === 'KeyP') { if (!e.repeat && elegirPersonaje(siguientePersonaje())) Sonido.checkpoint(); return; }
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-            if (!e.repeat && ganado && !saliendo) {
-                if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); }
-                else if (esNivelFinal()) { saliendo = true; location.href = 'index.html'; }
-                else siguienteNivel();
-            }
+            if (!e.repeat && ganado && !saliendo) accionSiguienteResultado();
             return;
         }
         if (jumpKeys.includes(e.code) || ['KeyX', 'KeyR', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -1262,6 +1292,30 @@
     // se limpia el teclado para que salto/dash no queden bloqueados al volver.
     addEventListener('blur', () => keys.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+
+    // Botones del panel de fin de nivel: se pueden pulsar con ratón/táctil; Enter y R siguen como atajos.
+    function puntoCanvas(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+    }
+    function dentroDeRect(r, pt) {
+        return Boolean(r) && pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+    }
+    canvas.addEventListener('mousemove', (e) => {
+        if (!resultadoVisible()) { botonHover = null; canvas.style.cursor = 'default'; return; }
+        const pt = puntoCanvas(e);
+        botonHover = null;
+        if (dentroDeRect(botonesResultado.siguiente, pt)) botonHover = 'siguiente';
+        else if (dentroDeRect(botonesResultado.repetir, pt)) botonHover = 'repetir';
+        canvas.style.cursor = botonHover ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('mouseleave', () => { botonHover = null; canvas.style.cursor = 'default'; });
+    canvas.addEventListener('click', (e) => {
+        if (!resultadoVisible()) return;
+        const pt = puntoCanvas(e);
+        if (dentroDeRect(botonesResultado.siguiente, pt)) accionSiguienteResultado();
+        else if (dentroDeRect(botonesResultado.repetir, pt)) reaparecer(true);
+    });
 
     function update() {
         if (saliendo) return;
@@ -1277,6 +1331,7 @@
         const dt = C.DT;
         // Título grande de entrada al nivel y animación de corazones del HUD.
         if (tituloNivelT < TITULO_NIVEL_HOLD + TITULO_NIVEL_FADE + 1) tituloNivelT += dt;
+        if (ganado) ganadoT += dt;
         if (corazonesGolpe > 0) corazonesGolpe = Math.max(0, corazonesGolpe - dt * 2.2);
         if (lives < vidasHudPrev) corazonesGolpe = 1;
         vidasHudPrev = lives;
@@ -1906,17 +1961,22 @@
         if (!ganado) {
             tiempo += dt;
             if (Math.hypot(p.x - META.x, p.y - META.y) < 28) {
-                ganado = true; shake = 6; freeze = Math.max(freeze, 2); Sonido.metaGanada();
+                ganado = true; ganadoT = 0; shake = 6; freeze = Math.max(freeze, 2); Sonido.metaGanada();
                 const rec = records[nivelIdx];
-                if (!rec || tiempo < rec) { records[nivelIdx] = +tiempo.toFixed(2); guardarRecords(); }
-                finTimer = usaBanderas ? 4.5 : 2.0;
+                nuevoRecord = tiempo >= RECORD_MINIMO && (!rec || tiempo < rec);
+                if (nuevoRecord) { records[nivelIdx] = +tiempo.toFixed(2); guardarRecords(); }
+                finTimer = usaBanderas ? 6.5 : 6.0;
+                // Celebración en el mundo: caen estrellitas de colores alrededor de la meta/puerta.
+                const coloresFiesta = ['255,230,110', '255,180,90', '170,235,110', '150,220,255', '255,150,170'];
+                for (let k = 0; k < 32; k++) particles.push({
+                    x: META.x + (Math.random() - 0.5) * 150, y: META.y - 18 - Math.random() * 120,
+                    vx: (Math.random() - 0.5) * 80, vy: 18 + Math.random() * 70,
+                    life: 1.1 + Math.random() * 0.95, color: coloresFiesta[k % coloresFiesta.length]
+                });
             }
         } else if (nivel.jefe || nivelIdx + 1 < NIVELES.length) {
             finTimer -= dt;
-            if (finTimer <= 0) {
-                if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); return; }
-                siguienteNivel(); return;
-            }
+            if (finTimer <= 0) { accionSiguienteResultado(); return; }
         }
         const limiteCaida = nivel.caidaY || H + 80;
         if (p.y > limiteCaida) {
@@ -1966,7 +2026,7 @@
         c.restore();
     }
 
-    function dibujarPuertaCastillo(c, x, y, ahora) {
+    function dibujarPuertaCastillo(c, x, y, ahora, apertura = 0) {
         const piedra = '#87859c', osc = '#3e3b55', clara = '#aaa7bd', puerta = '#221c2d';
         // torres
         for (const tx of [x - 72, x + 42]) {
@@ -2005,6 +2065,35 @@
             c.fillStyle = '#f0c85e'; c.beginPath(); c.arc(lx + 8, y - 74, 3, 0, Math.PI * 2); c.fill();
         }
         for (let bx = x - 42; bx < x + 42; bx += 12) { c.fillStyle = piedra; c.fillRect(bx, y - 114, 7, 9); c.strokeStyle = osc; c.strokeRect(bx, y - 114, 7, 9); }
+        // Portal iluminado al ganar el nivel: la puerta se abre con luz dorada antes de mostrar el panel.
+        if (apertura > 0) {
+            const k = Math.max(0, Math.min(1, apertura));
+            const ease = 1 - Math.pow(1 - k, 3);
+            c.save();
+            c.beginPath();
+            c.moveTo(x - 25 * ease, y);
+            c.lineTo(x - 25 * ease, y - 52 * ease);
+            c.quadraticCurveTo(x, y - 98 * ease, x + 25 * ease, y - 52 * ease);
+            c.lineTo(x + 25 * ease, y);
+            c.closePath();
+            c.clip();
+            const g = c.createLinearGradient(0, y - 100, 0, y);
+            g.addColorStop(0, `rgba(255,252,214,${(0.95 * ease).toFixed(3)})`);
+            g.addColorStop(0.55, `rgba(255,224,102,${(0.9 * ease).toFixed(3)})`);
+            g.addColorStop(1, `rgba(255,170,48,${(0.82 * ease).toFixed(3)})`);
+            c.fillStyle = g;
+            c.fillRect(x - 30, y - 104, 60, 106);
+            c.strokeStyle = `rgba(255,255,255,${(0.45 * ease).toFixed(3)})`; c.lineWidth = 1.5;
+            for (let i = 0; i < 5; i++) {
+                const rx = x - 18 + i * 9;
+                c.beginPath(); c.moveTo(rx, y); c.lineTo(x, y - 76); c.stroke();
+            }
+            c.restore();
+            const gg = c.createRadialGradient(x, y - 46, 4, x, y - 46, 70 * ease + 12);
+            gg.addColorStop(0, `rgba(255,238,150,${(0.5 * ease).toFixed(3)})`);
+            gg.addColorStop(1, 'rgba(255,220,90,0)');
+            c.fillStyle = gg; c.beginPath(); c.arc(x, y - 46, 82, 0, Math.PI * 2); c.fill();
+        }
     }
 
     function dibujarLetrero(c, x, y, lineas) {
@@ -3348,6 +3437,263 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
 
+    function trazarEstrella(c, cx, cy, r, rot = 0) {
+        c.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const rr = i % 2 === 0 ? r : r * 0.45;
+            const a = rot + i * Math.PI / 5 - Math.PI / 2;
+            const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+    }
+
+    function dibujarIconoReloj(cx, cy, r) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = 'rgba(170,215,255,0.18)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#bfe6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fff4c2'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r * 0.55); ctx.moveTo(0, 0); ctx.lineTo(r * 0.42, r * 0.18); ctx.stroke();
+        ctx.restore();
+    }
+
+    function dibujarIconoEstrella(cx, cy, r) {
+        ctx.save();
+        trazarEstrella(ctx, cx, cy + 0.6, r, 0);
+        ctx.fillStyle = 'rgba(10, 16, 30, 0.35)'; ctx.fill();
+        trazarEstrella(ctx, cx, cy, r, 0);
+        const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+        g.addColorStop(0, '#fff3a8'); g.addColorStop(0.55, '#ffd23f'); g.addColorStop(1, '#f09c1c');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = '#5a390d'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.restore();
+    }
+
+    // Momento de la estrella grande (20+ estrellitas): aparece con rebote, brillo, rayos y destellos.
+    function dibujarEstrellaGrandeMomento() {
+        if (!ganado || !Array.isArray(nivel.estrellas) || estrellasRecogidas < 20) return;
+        const t = ganadoT;
+        if (t < 0.12) return;
+        const k = Math.max(0, Math.min(1, (t - 0.12) / 0.55));
+        const c1 = 1.70158, c3 = c1 + 1;
+        const pop = k <= 0 ? 0 : 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+        const cx = W * 0.72, cy = 126;
+        const r = 45 * pop * (1 + 0.035 * Math.sin(t * 4.2));
+        if (r <= 0.5) return;
+        const alpha = Math.min(1, k * 2.5);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const pulso = 1 + 0.08 * Math.sin(t * 5.0);
+        const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 118 * pulso);
+        rg.addColorStop(0, 'rgba(255,246,180,0.72)'); rg.addColorStop(0.38, 'rgba(255,214,90,0.38)'); rg.addColorStop(1, 'rgba(255,190,60,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, 122 * pulso, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.45);
+        ctx.strokeStyle = 'rgba(255,238,160,0.78)'; ctx.lineCap = 'round';
+        for (let i = 0; i < 12; i++) {
+            const a = i * Math.PI / 6;
+            const r0 = 58, r1 = i % 2 === 0 ? 82 : 70;
+            ctx.lineWidth = i % 2 === 0 ? 4 : 2.5;
+            ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(t * 1.4) * 0.08);
+        trazarEstrella(ctx, 0, 0, r, 0);
+        const sg = ctx.createLinearGradient(0, -r, 0, r);
+        sg.addColorStop(0, '#fffbe2'); sg.addColorStop(0.48, '#ffe25c'); sg.addColorStop(1, '#f29f1f');
+        ctx.fillStyle = sg; ctx.fill();
+        ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#5b3508'; ctx.stroke();
+        ctx.save(); ctx.scale(0.48, 0.48); trazarEstrella(ctx, -3, -4, r, 0); ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.fill(); ctx.restore();
+        const hl = ctx.createLinearGradient(-r * 0.45, -r * 0.65, r * 0.1, 0);
+        hl.addColorStop(0, 'rgba(255,255,255,0.9)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 0.44, r * 0.25, r * 0.12, -0.65, 0, Math.PI * 2); ctx.fillStyle = hl; ctx.fill();
+        ctx.restore();
+        for (let i = 0; i < 6; i++) {
+            const a = i * 1.05 + t * 0.7;
+            const d = 72 + Math.sin(t * 3 + i) * 10;
+            const sx = cx + Math.cos(a) * d, sy = cy + Math.sin(a) * d * 0.72;
+            const sr = 3.5 + 2.5 * (0.5 + 0.5 * Math.sin(t * 6 + i * 1.7));
+            const st = Math.sin(t * 5 + i);
+            ctx.save(); ctx.globalAlpha = alpha * (0.55 + 0.45 * st * st);
+            ctx.fillStyle = '#fff7c8';
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - sr); ctx.quadraticCurveTo(sx + sr * 0.22, sy - sr * 0.22, sx + sr, sy);
+            ctx.quadraticCurveTo(sx + sr * 0.22, sy + sr * 0.22, sx, sy + sr);
+            ctx.quadraticCurveTo(sx - sr * 0.22, sy + sr * 0.22, sx - sr, sy);
+            ctx.quadraticCurveTo(sx - sr * 0.22, sy - sr * 0.22, sx, sy - sr);
+            ctx.fill();
+            ctx.restore();
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.font = '900 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        const labelY = cy + 76;
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20, 24, 20, 0.9)'; ctx.strokeText('¡ESTRELLA GRANDE!', cx, labelY);
+        ctx.fillStyle = '#ffe066'; ctx.fillText('¡ESTRELLA GRANDE!', cx, labelY);
+        ctx.font = '700 11px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12, 18, 32, 0.86)'; ctx.strokeText('Desbloquea protagonistas', cx, labelY + 16);
+        ctx.fillStyle = '#fff7d8'; ctx.fillText('Desbloquea protagonistas', cx, labelY + 16);
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    function dibujarBotonResultado(r, texto, primario, hover) {
+        ctx.save();
+        ctx.fillStyle = primario ? '#7a4a0c' : '#0b1224';
+        rectRedondeado(ctx, r.x, r.y + 3, r.w, r.h, 10); ctx.fill();
+        const grad = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+        if (primario) {
+            grad.addColorStop(0, hover ? '#fff6ba' : '#ffe88c');
+            grad.addColorStop(0.52, hover ? '#ffdb63' : '#ffd052');
+            grad.addColorStop(1, hover ? '#ffbf3d' : '#f3a921');
+        } else {
+            grad.addColorStop(0, hover ? '#49609c' : '#344572');
+            grad.addColorStop(1, hover ? '#30457a' : '#26355a');
+        }
+        ctx.fillStyle = grad;
+        rectRedondeado(ctx, r.x, r.y, r.w, r.h, 10); ctx.fill();
+        ctx.lineWidth = primario ? 2 : 1.5;
+        ctx.strokeStyle = primario ? (hover ? '#fffbe0' : 'rgba(255,246,206,0.9)') : (hover ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.26)');
+        rectRedondeado(ctx, r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5, 9.5); ctx.stroke();
+        ctx.font = '800 15px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = primario ? '#2c2410' : '#f2f6ff';
+        ctx.fillText(texto, r.x + r.w / 2, r.y + r.h / 2 + 1, r.w - 12);
+        ctx.restore();
+    }
+
+    // Panel compacto de fin de nivel: entra después de la celebración, a la izquierda y semitransparente.
+    function dibujarPanelResultado() {
+        if (!resultadoVisible()) { botonesResultado = { siguiente: null, repetir: null }; return; }
+        const esUltimo = nivelIdx === NIVELES.length - 1;
+        const conEstrellas = Array.isArray(nivel.estrellas);
+        const total = conEstrellas ? nivel.estrellas.length : 0;
+        const granEstrella = conEstrellas && estrellasRecogidas >= 20;
+        const rescates = [];
+        if (nivel.rescate && brisaRescatada) rescates.push('¡Brisa rescatada!');
+        if (nivel.lago && rupertoRescatado) rescates.push('¡Ruperto rescatado!');
+        if (nivel.tula && tulaRescatada) rescates.push('¡Tula rescatada!');
+        const x0 = 18, ancho = 332, pad = 16, inner = ancho - pad * 2;
+        const hint = conEstrellas && !granEstrella;
+        let alto = 14 + 26 + 8 + 24 + 18;
+        if (hint) alto += 16 + 10;
+        if (granEstrella) alto += 17;
+        if (estrellaGrandeRecogida) alto += 15;
+        alto += rescates.length * 15;
+        alto += 8 + 20 + 8 + 38 + 14;
+        const y0 = 74;
+        const ta = Math.max(0, Math.min(1, (ganadoT - PANEL_RESULTADO_RETARDO) / PANEL_RESULTADO_ENTRADA));
+        const ease = 1 - Math.pow(1 - ta, 3);
+        ctx.save();
+        ctx.globalAlpha = ta;
+        ctx.translate(-(1 - ease) * 26, 0);
+        ctx.fillStyle = 'rgba(4, 8, 18, 0.28)';
+        rectRedondeado(ctx, x0 + 4, y0 + 6, ancho, alto, 16); ctx.fill();
+        const bg = ctx.createLinearGradient(0, y0, 0, y0 + alto);
+        bg.addColorStop(0, 'rgba(20, 32, 58, 0.88)'); bg.addColorStop(1, 'rgba(12, 20, 38, 0.86)');
+        ctx.fillStyle = bg; rectRedondeado(ctx, x0, y0, ancho, alto, 16); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.82)'; ctx.lineWidth = 2;
+        rectRedondeado(ctx, x0 + 1, y0 + 1, ancho - 2, alto - 2, 15); ctx.stroke();
+        const cx = x0 + ancho / 2;
+        let y = y0 + 14;
+        const titulo = esUltimo ? '¡Juego completado!' : `¡Nivel ${nivelIdx + 1} superado!`;
+        let fsTitulo = 23;
+        ctx.font = `900 ${fsTitulo}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        while (ctx.measureText(titulo).width > inner && fsTitulo > 16) {
+            fsTitulo -= 1;
+            ctx.font = `900 ${fsTitulo}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12, 18, 32, 0.9)'; ctx.strokeText(titulo, cx, y + 13);
+        const tg = ctx.createLinearGradient(0, y - 1, 0, y + 27);
+        tg.addColorStop(0, '#fff8d0'); tg.addColorStop(0.55, '#ffe066'); tg.addColorStop(1, '#f4b334');
+        ctx.fillStyle = tg; ctx.fillText(titulo, cx, y + 13);
+        y += 26 + 8;
+        const datos = [];
+        if (conEstrellas) datos.push(['estrella', `${estrellasRecogidas}/${total}`]);
+        datos.push(['corazon', `${lives}/3`]);
+        datos.push(['reloj', `${tiempo.toFixed(1)} s`]);
+        const celdas = datos.length;
+        const celdaW = inner / celdas;
+        ctx.font = '800 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        for (let i = 0; i < celdas; i++) {
+            const [tipo, valor] = datos[i];
+            const cxc = x0 + pad + celdaW * (i + 0.5);
+            const tw = ctx.measureText(valor).width;
+            const iconW = 18, gap = 5;
+            const totalW = iconW + gap + tw;
+            const ix = cxc - totalW / 2 + iconW / 2;
+            const tx = cxc - totalW / 2 + iconW + gap;
+            const yy = y + 12;
+            if (tipo === 'estrella') dibujarIconoEstrella(ix, yy, 9);
+            else if (tipo === 'corazon') dibujarCorazonHUD(ix, yy + 0.5, 7, true);
+            else dibujarIconoReloj(ix, yy, 8.5);
+            ctx.font = '800 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#f5f8ff'; ctx.fillText(valor, tx, yy + 1);
+        }
+        y += 24;
+        let meta = intentos === 1 ? '1 intento' : `${intentos} intentos`;
+        if (nuevoRecord) meta += '  ·  ¡Nuevo récord!';
+        else if (records[nivelIdx] !== undefined) meta += `  ·  récord ${records[nivelIdx].toFixed(1)} s`;
+        ctx.font = '700 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = nuevoRecord ? '#ffe58a' : '#c9d8f2';
+        ctx.fillText(meta, cx, y + 8, inner);
+        y += 18;
+        if (hint) {
+            ctx.font = '600 11px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.fillStyle = '#b9c9e6';
+            ctx.fillText(`Reúne 20 estrellitas para la estrella grande (${Math.min(20, estrellasRecogidas)}/20)`, cx, y + 8, inner);
+            y += 16;
+            const barW = 188, barH = 5, barX = cx - barW / 2;
+            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            rectRedondeado(ctx, barX, y, barW, barH, 2.5); ctx.fill();
+            const pct = Math.max(0, Math.min(1, estrellasRecogidas / 20));
+            if (pct > 0) {
+                const bg2 = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+                bg2.addColorStop(0, '#a8e65c'); bg2.addColorStop(1, '#ffe066');
+                ctx.fillStyle = bg2;
+                rectRedondeado(ctx, barX, y, Math.max(4, barW * pct), barH, 2.5); ctx.fill();
+            }
+            y += 10;
+        } else if (granEstrella) {
+            ctx.font = '700 11px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.fillStyle = '#ffe066';
+            ctx.fillText('¡Estrella grande conseguida!', cx, y + 8, inner);
+            y += 17;
+        }
+        if (estrellaGrandeRecogida) {
+            ctx.font = '600 11px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.fillStyle = '#f4e7ff';
+            ctx.fillText('✦ Secreto encontrado', cx, y + 7, inner);
+            y += 15;
+        }
+        for (const r of rescates) {
+            ctx.font = '700 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.fillStyle = '#b8ef9a';
+            ctx.fillText(`✦ ${r}`, cx, y + 7, inner);
+            y += 15;
+        }
+        y += 8;
+        const siguiente = esUltimo ? 'Fin de la aventura' : (nivel.jefe ? `Te espera ${JEFES_NIVEL[nivel.jefe]}` : `Siguiente: ${NIVELES[nivelIdx + 1].nombre}`);
+        let fsSig = 14;
+        ctx.font = `800 ${fsSig}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        while (ctx.measureText(siguiente).width > inner && fsSig > 11) {
+            fsSig -= 1;
+            ctx.font = `800 ${fsSig}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        }
+        ctx.fillStyle = '#fff4c2';
+        ctx.fillText(siguiente, cx, y + 9);
+        y += 20 + 8;
+        const btnH = 38, gapBtn = 10, btnW = (inner - gapBtn) / 2;
+        const rSig = { x: x0 + pad, y, w: btnW, h: btnH };
+        const rRep = { x: x0 + pad + btnW + gapBtn, y, w: btnW, h: btnH };
+        botonesResultado = { siguiente: rSig, repetir: rRep };
+        dibujarBotonResultado(rSig, esUltimo ? 'Inicio ▶' : 'Siguiente ▶', true, botonHover === 'siguiente');
+        dibujarBotonResultado(rRep, 'Repetir', false, botonHover === 'repetir');
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
     function draw() {
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
         const oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -3986,7 +4332,8 @@
         const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer', 'fortaleza', 'tejado'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
         if (cascadaX !== null) dibujarCascada(ctx, cascadaX, ahora, false);
         // puerta del castillo al final del nivel del castillo
-        if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
+        const aperturaPortal = ganado ? Math.max(0, Math.min(1, ganadoT / 0.75)) : 0;
+        if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora, aperturaPortal);
         // boca de la cueva grande (meta de Colinas de la Pradera)
         if (nivel.bocaCueva) dibujarBocaCueva(ctx, META.x, META.y + 13, ahora);
         if (nivel.bocaTorre) dibujarPuertaTorre(ctx, META.x, META.y + 13, ahora);
@@ -4318,6 +4665,15 @@
             else { rg.addColorStop(0, 'rgba(255,224,102,0.55)'); rg.addColorStop(1, 'rgba(255,224,102,0)'); }
             ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(META.x, META.y, 48, 0, Math.PI * 2); ctx.fill();
         }
+        if (ganado) {
+            const k = Math.max(0, Math.min(1, ganadoT / 0.6));
+            if (k > 0) {
+                const rg = ctx.createRadialGradient(META.x, META.y, 2, META.x, META.y, 22 + 46 * k);
+                rg.addColorStop(0, `rgba(255, 246, 180, ${(0.72 * k).toFixed(3)})`);
+                rg.addColorStop(1, 'rgba(255, 220, 100, 0)');
+                ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(META.x, META.y, 22 + 46 * k, 0, Math.PI * 2); ctx.fill();
+            }
+        }
         ctx.fillStyle = ganado ? '#ffe066' : '#f2a93b';
         ctx.beginPath();
         ctx.moveTo(META.x, META.y - 13 + bob);
@@ -4330,62 +4686,14 @@
         ctx.fillRect(META.x - 2, META.y - 5 + bob, 4, 5);
         ctx.restore();
 
-        // HUD limpio de niveles: título de entrada, corazones a la izquierda e intentos a la derecha.
-        dibujarTituloNivel();
+        // HUD limpio de niveles: corazones, reloj e intentos; celebración y panel compacto al ganar.
+        if (!ganado) dibujarTituloNivel();
         dibujarHUDNivel();
         if (ganado) {
-            const esUltimo = nivelIdx === NIVELES.length - 1;
-            const rec = records[nivelIdx];
-            const conEstrellas = Array.isArray(nivel.estrellas);
-            const base = esUltimo ? '¡Juego completado!' : `¡Nivel ${nivelIdx + 1} superado!`;
-            const lineas = [`${base}  ·  ${tiempo.toFixed(1)} s  ·  ${intentos} intentos${rec !== undefined ? `  ·  récord ${rec.toFixed(1)} s` : ''}`];
-            if (conEstrellas) {
-                const total = nivel.estrellas.length;
-                const granEstrella = estrellasRecogidas >= 20;
-                lineas.push(`★ ${estrellasRecogidas}/${total} estrellitas  ·  vidas ${lives}/3${estrellaGrandeRecogida ? '  ·  ✦ secreto encontrado' : ''}`);
-                lineas.push(granEstrella
-                    ? '★ ¡Estrella grande del nivel! Desbloquea protagonistas'
-                    : `Reúne 20 estrellitas para la estrella grande (${estrellasRecogidas}/20)`);
-            }
-            if (nivel.rescate && brisaRescatada) {
-                lineas.push('¡Brisa rescatada! Su planeo te acompañará en la Cueva de la Marea Ácida.');
-            }
-            if (nivel.lago && rupertoRescatado) {
-                lineas.push('¡Ruperto rescatado! Su lengua-gancho (E) te acompañará en la aventura.');
-            }
-            if (nivel.tula && tulaRescatada) {
-                lineas.push('¡Tula rescatada! Su caparazón rebotará los dardos en la fortaleza.');
-            }
-            if (esUltimo) {
-                lineas.push('Has vencido a Rey Lancero, Madre Lanzarrocas, Saltarín Mayor y Guardián del Ácido.');
-                lineas.push('Próximamente: Capitán Cerbatana.');
-                lineas.push('Enter: volver al inicio · R: repetir nivel');
-            } else if (nivel.jefe) {
-                lineas.push(nivel.jefeAviso || `Te espera ${JEFES_NIVEL[nivel.jefe]}.`);
-                lineas.push(`Enter: entrar a la sala de ${JEFES_NIVEL[nivel.jefe]} · R: repetir nivel`);
-            } else {
-                lineas.push(`Siguiente: ${NIVELES[nivelIdx + 1].nombre} · Enter para saltar`);
-            }
-            let maxW = 0;
-            ctx.font = 'bold 18px system-ui';
-            maxW = Math.max(maxW, ctx.measureText(lineas[0]).width);
-            ctx.font = 'bold 13px system-ui';
-            for (let i = 1; i < lineas.length; i++) maxW = Math.max(maxW, ctx.measureText(lineas[i]).width);
-            const ancho = Math.min(W - 20, maxW + 40), bxP = (W - ancho) / 2, byP = 50;
-            const alto = 16 + 22 + (lineas.length - 1) * 22;
-            ctx.fillStyle = 'rgba(20,32,28,0.9)'; ctx.fillRect(bxP, byP, ancho, alto);
-            ctx.strokeStyle = conEstrellas && estrellasRecogidas >= 20 ? '#ffe066' : 'rgba(255,255,255,0.18)';
-            ctx.lineWidth = 2; ctx.strokeRect(bxP + 1, byP + 1, ancho - 2, alto - 2);
-            ctx.textAlign = 'center';
-            let yy = byP + 27;
-            ctx.fillStyle = '#ffe066'; ctx.font = 'bold 18px system-ui';
-            ctx.fillText(lineas[0], W / 2, yy, ancho - 16); yy += 22;
-            ctx.font = 'bold 13px system-ui';
-            for (let i = 1; i < lineas.length; i++) {
-                ctx.fillStyle = i === lineas.length - 1 ? '#dfe9e2' : (conEstrellas && estrellasRecogidas >= 20 && i === 2 ? '#ffe98a' : '#d7e4dd');
-                ctx.fillText(lineas[i], W / 2, yy, ancho - 16); yy += 21;
-            }
-            ctx.textAlign = 'left';
+            dibujarEstrellaGrandeMomento();
+            dibujarPanelResultado();
+        } else {
+            botonesResultado = { siguiente: null, repetir: null };
         }
     }
 
