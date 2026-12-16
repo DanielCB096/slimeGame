@@ -2096,6 +2096,45 @@
         }
     }
 
+    // Portal dorado de meta para todos los niveles (en Pradera la puerta del castillo tiene su apertura propia).
+    function dibujarPortalMeta(ahora) {
+        if (!ganado) return;
+        const k = Math.max(0, Math.min(1, ganadoT / 0.75));
+        if (k <= 0) return;
+        const ease = 1 - Math.pow(1 - k, 3);
+        const x = META.x, y = META.y + 13;
+        ctx.save();
+        const w = 25 * ease, h = 46 * ease;
+        ctx.beginPath();
+        ctx.moveTo(x - w, y);
+        ctx.lineTo(x - w, y - h);
+        ctx.quadraticCurveTo(x, y - h * 1.9, x + w, y - h);
+        ctx.lineTo(x + w, y);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(0, y - h * 1.9, 0, y);
+        g.addColorStop(0, `rgba(255,252,214,${(0.82 * ease).toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(255,224,102,${(0.68 * ease).toFixed(3)})`);
+        g.addColorStop(1, `rgba(255,170,48,${(0.45 * ease).toFixed(3)})`);
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = `rgba(255,246,190,${(0.75 * ease).toFixed(3)})`; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.strokeStyle = `rgba(255,248,200,${(0.8 * ease).toFixed(3)})`; ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+            const a = -Math.PI * 0.9 + i * Math.PI * 0.18;
+            const r0 = 30 + 6 * Math.sin(ahora / 180 + i);
+            const r1 = (46 + 10 * Math.sin(ahora / 150 + i * 1.3)) * ease;
+            ctx.lineWidth = i % 2 === 0 ? 3 : 2;
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(a) * r0 * ease, y - 26 + Math.sin(a) * r0 * ease);
+            ctx.lineTo(x + Math.cos(a) * r1, y - 26 + Math.sin(a) * r1);
+            ctx.stroke();
+        }
+        const rg = ctx.createRadialGradient(x, y - 30, 4, x, y - 30, 46 + 36 * ease);
+        rg.addColorStop(0, `rgba(255,238,150,${(0.55 * ease).toFixed(3)})`);
+        rg.addColorStop(1, 'rgba(255,220,90,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y - 30, 46 + 36 * ease, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
     function dibujarLetrero(c, x, y, lineas) {
         c.font = 'bold 8px system-ui';
         const wTexto = Math.max(...lineas.map((l) => c.measureText(l).width));
@@ -4343,6 +4382,7 @@
         if (nivel.bocaFortaleza) dibujarPuertaFortaleza(ctx, META.x, META.y + 13, ahora);
         if (nivel.bocaTorres) dibujarPuertaTorres(ctx, META.x, META.y + 13, ahora);
         if (nivel.bocaCapitan) dibujarBocaCapitan(ctx, META.x, META.y + 13, ahora);
+        if (!nivel.castillo) dibujarPortalMeta(ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
         if (rafagas.length) dibujarRafagas(ahora);

@@ -16,6 +16,9 @@ test('celebración antes del panel: el título de entrada se oculta al ganar y e
     assert.match(src, /const aperturaPortal = ganado \? Math\.max\(0, Math\.min\(1, ganadoT \/ 0\.75\)\) : 0;/);
     assert.match(src, /dibujarPuertaCastillo\(ctx, META\.x, META\.y \+ 13, ahora, aperturaPortal\)/);
     assert.match(src, /Portal iluminado al ganar el nivel/);
+    // el resto de niveles (todos menos el castillo) usan el portal dorado genérico de meta
+    assert.match(src, /function dibujarPortalMeta\(ahora\)/);
+    assert.match(src, /if \(!nivel\.castillo\) dibujarPortalMeta\(ahora\);/);
     // caen estrellitas de colores al ganar
     assert.match(src, /Celebración en el mundo: caen estrellitas de colores/);
     // margen para leer y poder pulsar botones
