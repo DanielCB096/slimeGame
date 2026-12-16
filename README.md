@@ -22,6 +22,8 @@ Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc
 
 ## Controles
 
+Los controles completos están en el botón **Controles** de la pantalla de inicio (`inicio.html`); la página del juego ya no muestra la barra larga bajo el canvas para no abrumar al jugador nuevo (los letreros del nivel 1 enseñan lo básico).
+
 - `←` `→` moverse
 - `Espacio`, `Z` o `↑` saltar (mantén para saltar más alto; con Ruperto `↑` apunta la lengua y se salta con `Espacio`/`Z`)
 - `X` dash; con flechas, en 8 direcciones

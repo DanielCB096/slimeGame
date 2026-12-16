@@ -36,4 +36,7 @@ test('flujo: index.html sin parámetros redirige a inicio.html, pero los niveles
     // los niveles directos (?nivel=N) no redirigen y el juego sigue cargando sus scripts
     assert.ok(index.includes('src="escena.js"'));
     assert.ok(index.includes('id="personajes"'));
+    // la barra larga de controles ya no está bajo el canvas: vive solo en la pantalla de Controles
+    assert.equal(index.includes('<p><kbd>'), false);
+    assert.ok(inicio.includes('Lengua-gancho de Ruperto'));
 });

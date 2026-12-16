@@ -200,6 +200,7 @@ test('Ruperto: cableado en index, escena, controlador y desbloqueo al rescate', 
     const base = __dirname;
     const escena = fs.readFileSync(path.join(base, 'escena.js'), 'utf8');
     const html = fs.readFileSync(path.join(base, 'index.html'), 'utf8');
+    const inicio = fs.readFileSync(path.join(base, 'inicio.html'), 'utf8');
     const ctrl = fs.readFileSync(path.join(base, 'controller.js'), 'utf8');
     assert.match(escena, /window\.Ruperto/);
     assert.match(escena, /CLAVE_RUPERTO/);
@@ -208,6 +209,6 @@ test('Ruperto: cableado en index, escena, controlador y desbloqueo al rescate', 
     assert.match(escena, /window\.__nj/);
     assert.ok(html.includes('src="ruperto.js"'), 'index carga ruperto.js');
     assert.ok(html.indexOf('src="ruperto.js"') < html.indexOf('src="escena.js"'), 'ruperto.js va antes de escena.js');
-    assert.ok(html.includes('lengua-gancho'), 'los controles mencionan la lengua-gancho');
+    assert.ok(inicio.includes('Lengua-gancho'), 'la pantalla de Controles menciona la lengua-gancho');
     assert.ok(ctrl.includes('RUPERTO_RUN') && ctrl.includes('RUPERTO_JUMP'), 'estadisticas de Ruperto en el controlador');
 });
