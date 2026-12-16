@@ -82,3 +82,22 @@ test('controles táctiles: botones para mover, saltar, dash, abajo, arriba y len
     assert.match(touch, /addEventListener\('blur', \(\) => \{/);
     assert.ok(touch.includes('▶') && touch.includes('◀') && touch.includes('Saltar') && touch.includes('Dash'));
 });
+
+test('paquete de publicación: licencias, créditos, privacidad, ficha de itch.io y capturas', () => {
+    const leer = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+    const licencia = leer('LICENSE');
+    assert.match(licencia, /MIT License/);
+    assert.match(licencia, /Creative Commons Attribution 4\.0/);
+    assert.match(leer('CREDITOS.md'), /Daniel Bernal/);
+    assert.match(leer('PRIVACIDAD.md'), /no recoge, transmite ni comparte datos personales/i);
+    assert.match(leer('PRIVACIDAD.md'), /slime-progreso/);
+    const ficha = leer('FICHA_ITCH.md');
+    assert.ok(ficha.includes('SlimeRun') && ficha.includes('Capitán Cerbatana') && ficha.includes('SlimeRun-itch.zip'));
+    assert.ok(fs.existsSync(path.join(__dirname, 'publicacion', 'portada_itch_630x500.png')));
+    assert.ok(fs.existsSync(path.join(__dirname, 'publicacion', 'icono_512.png')));
+    const capturas = fs.readdirSync(path.join(__dirname, 'publicacion', 'capturas')).filter((f) => /^\d\d_.*\.png$/.test(f));
+    assert.ok(capturas.length >= 6, 'al menos 6 capturas: ' + capturas.length);
+    for (const nombre of ['01_portada.png', '08_controles_tactiles.png', '09_final.png']) {
+        assert.ok(capturas.includes(nombre), 'captura ' + nombre);
+    }
+});

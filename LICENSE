@@ -1,0 +1,60 @@
+SlimeRun — Licencias
+====================
+
+Copyright (c) 2026 Daniel Bernal
+
+SlimeRun se publica bajo dos licencias según el tipo de material.
+
+------------------------------------------------------------------------
+1. CÓDIGO — Licencia MIT
+------------------------------------------------------------------------
+Se aplica a todo el código fuente del juego y del proyecto: archivos HTML,
+CSS y JavaScript (escena.js, escenaJefe.js, jefes.js, sonido.js,
+controles_touch.js, progreso.js, etc.), los scripts de generación de arte
+(generar_*.py), los scripts de empaquetado y las pruebas (*.test.js).
+
+MIT License
+
+Copyright (c) 2026 Daniel Bernal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+2. ARTE ORIGINAL Y SONIDO — CC BY 4.0
+------------------------------------------------------------------------
+Se aplica al arte original creado para SlimeRun: hojas de sprites, tiles,
+fondos, jefes, iconos, las ilustraciones de portada y final
+(pantalla_inicio.webp y final_juego.webp) y el sonido procedural generado por
+sonido.js.
+
+Licencia: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Eres libre de:
+- Compartir: copiar y redistribuir el material en cualquier medio o formato.
+- Adaptar: remezclar, transformar y construir sobre el material para
+  cualquier propósito, incluso comercial.
+
+Bajo las siguientes condiciones:
+- Atribución: debes dar crédito de manera adecuada, proporcionar un enlace a
+  la licencia e indicar si se han hecho cambios.
+
+Esta licencia no se aplica a marcas, nombres ni materiales de terceros.
+"Celeste" es una obra de Maddy Makes Games; SlimeRun no está afiliado a ella
+ni incluye material suyo.

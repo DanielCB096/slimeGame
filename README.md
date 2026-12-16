@@ -26,6 +26,13 @@ La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla compl
 
 `controles_touch.js` se carga en niveles y jefes y muestra controles táctiles cuando el dispositivo tiene puntero grueso (`pointer: coarse`), es táctil sin ratón o es la app Android (`SlimeRunApp`); en portátiles con ratón no se muestran, y se puede forzar con `?touch=1` (o desactivar con `?touch=0`). A la izquierda hay un **joystick** para las 4 direcciones (mover, apuntar, caparazón de Tula con abajo y lengua de Ruperto); a la derecha, botones **E**, **Dash** y **Saltar**, separados un poco de los bordes. Envían los mismos eventos de teclado que los controles normales, soportan varios dedos a la vez, el canvas ocupa todo el alto posible y los controles flotan encima. La idea es que el juego funcione en navegador móvil y en la app Android (WebView offline, APK en `PUBLICAR.md`).
 
+## Publicación
+
+- [`PUBLICAR.md`](PUBLICAR.md): checklist de lanzamiento, empaquetado web, APK Android y decisiones legales.
+- [`FICHA_ITCH.md`](FICHA_ITCH.md): textos, etiquetas, capturas y pasos para la página de itch.io.
+- [`LICENSE`](LICENSE), [`CREDITOS.md`](CREDITOS.md) y [`PRIVACIDAD.md`](PRIVACIDAD.md): licencias (MIT para código, CC BY 4.0 para arte y sonido), créditos y política de privacidad.
+- `publicacion/`: portada 630×500 para itch.io, icono 512×512 y 9 capturas 1280×720 en `publicacion/capturas/`.
+
 ## HUD de los niveles
 
 Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc.) que se mantiene 1 segundo y se desvanece suavemente durante el siguiente. Durante la partida el HUD queda limpio: solo **corazones animados** (vectoriales, con latido y rebote al perder una vida) arriba a la izquierda, el **tiempo transcurrido** (`mm:ss`) arriba en el centro e **intentos** arriba a la derecha. Se quitó la barra de estado con dashes/velocidad/coyote/tiempo y la barra de progreso inferior. `hudNivel.test.js` — 3 pruebas.

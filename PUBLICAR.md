@@ -1,4 +1,4 @@
-# SlimeRun — lista para publicar
+﻿# SlimeRun — lista para publicar
 
 ## Estado
 - Nombre de trabajo: **SlimeRun** — «La aventura de Slime, Brisa, Ruperto y Tula».
@@ -7,7 +7,7 @@
 - Guardado de avance (`slime-progreso`) con **Continuar** y **Nueva partida** en la portada.
 - Flujo final: niveles 1→11 y después **Capitán Cerbatana** (jefe final) → `final.html`.
 - Controles táctiles para móvil/tablet (`controles_touch.js`).
-- Pruebas: `node --test` sobre todos los `*.test.js` (224 pruebas).
+- Pruebas: `node --test` sobre todos los `*.test.js` (225 pruebas).
 
 ## Empaquetar para itch.io / web
 ```powershell
@@ -39,8 +39,15 @@ APK generado fuera del repo (no se versiona el binario): `C:\proyectos\InboxAll\
 - [ ] Pase rápido en Chrome, Firefox y Edge/Safari.
 - [ ] Revisar textos y que no se corten en ventanas estrechas.
 
+## Paquete de publicación
+- `LICENSE`: código con licencia MIT y arte original/sonido con CC BY 4.0 (mismo criterio que el resto del repo Granja).
+- `CREDITOS.md`: autoría, herramientas, inspiración y licencias.
+- `PRIVACIDAD.md`: política de privacidad en español (con resumen en inglés); no se recogen datos personales y todo el avance vive en `localStorage`/almacenamiento de la app.
+- `FICHA_ITCH.md`: textos listos para la página de itch.io (descripción corta y larga en español e inglés, etiquetas, controles, capturas, pasos de subida y ficha de referencia para Google Play).
+- `publicacion/portada_itch_630x500.png`, `publicacion/icono_512.png` y `publicacion/capturas/*.png` (9 capturas 1280×720).
+
 ## Decisiones editoriales / legales
-- **Título:** SlimeRun es un título de trabajo; comprobar que no choca con otro juego en itch.io antes de publicarlo.
-- **Créditos y licencia:** decidir licencia (por ejemplo, código MIT y arte con derechos reservados, o la que se prefiera) y añadir un archivo `LICENSE`/`CREDITOS.md` con autoría del código y de las ilustraciones generadas.
+- **Título:** «SlimeRun» coincide con un juego de navegador ya publicado en itch.io («Slime Run By Zebbie») y hay nombres parecidos («Slimerun», «Slime Run»). Antes de publicar, decidir si se mantiene con subtítulo («SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula»), si se usa una URL distinta o si se cambia el nombre.
+- **Ilustraciones de portada y final:** confirmar que la herramienta con la que se generaron permite su distribución comercial (y la licencia CC BY 4.0 del proyecto) antes de publicar.
 - **Hooks de desarrollo:** `window.__nj*` (`__njGanar`, `__njNivel`, etc.) siguen disponibles en la build pública como atajos de prueba; si se quiere una build más limpia, gatearlos con `?dev=1` o eliminarlos en el empaquetado.
 - **Accesibilidad pendiente opcional:** opción de reducir sacudida/destellos, remapeo de teclas y botón visible de silencio en pantalla (ahora `M`).
