@@ -17,7 +17,7 @@ const LAGO_GUARDIAN = ['valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoResc
 const FORTALEZA = ['redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate'];
 const BARRILES = ['barrilAviso', 'barrilLanza', 'barrilRompe'];
 const VIENTO = ['vientoAviso', 'vientoRacha'];
-const CAPITAN = ['capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanDerrota'];
+const CAPITAN = ['capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanPalanca', 'capitanJaula', 'capitanDerrota'];
 
 function crearCtxFalso() {
     const stats = { osc: 0, ruido: 0, gains: 0 };

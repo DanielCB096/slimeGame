@@ -4,7 +4,7 @@
 (() => {
     'use strict';
     const { C, createPlayer, step } = window.Controlador;
-    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, ARENA_SALTARIN, CFG_SALTARIN, ARENA_GUARDIAN, CFG_GUARDIAN, ARENA_CAPITAN, CFG_CAPITAN, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena, solidAtEscalones, dardoGolpea } = window.Jefes;
+    const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, ARENA_SALTARIN, CFG_SALTARIN, ARENA_GUARDIAN, CFG_GUARDIAN, ARENA_CAPITAN, CFG_CAPITAN, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena, solidAtEscalones, solidoJugadorCapitan, dardoGolpea, dardoGruesoGolpea, astillaGolpea, barrilGolpea, respawnCapitan, posEscalonCapitan } = window.Jefes;
     const Sonido = window.Sonido || {};
     const Particulas = window.Particulas;
     const azar = (a, b) => a + Math.random() * (b - a);
@@ -31,6 +31,9 @@
     const valvulaImg = new Image(); valvulaImg.src = 'valvula.png';         // 4 frames de 48x48
     const capitanImg = new Image(); capitanImg.src = 'jefe_capitan.png';    // Jefe 5: 5 col x 7 filas de 96x96
     const dardosJefeImg = new Image(); dardosJefeImg.src = 'dardos_jefe.png'; // 6 frames de 48x48
+    const brisaImg = new Image(); brisaImg.src = 'brisa.png';       // 10 frames de 48x48
+    const rupertoImg = new Image(); rupertoImg.src = 'ruperto.png'; // 12 frames de 48x48
+    const tulaImg = new Image(); tulaImg.src = 'tula.png';          // 13 frames de 48x48
 
     // Hoja jefe_lancero.png: espejo de jefe_lancero.json (4 columnas x 6 filas, cuadros 320x240).
     const REY = {
@@ -77,7 +80,7 @@
 
     // Jefe 5: hoja jefe_capitan.png (5 columnas x 7 filas, cuadros 96x96, ancla pies (48, 90)).
     const CAPITAN = {
-        cuadro: 96, ancla: { x: 48, y: 90 }, escala: 1.3,
+        cuadro: 96, ancla: { x: 48, y: 90 }, escala: 1.42,
         anim: {
             guardia: { fila: 0, n: 4, fps: 6, bucle: true },
             rafaga: { fila: 1, n: 3, fps: 12, bucle: true },
@@ -109,6 +112,9 @@
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
     let saltAturdido = 0; // T3-07: segundos que el Saltarín Mayor se ve mareado tras soltarse de los pinchos
     let acidSndT = 0, ambSndT = 0; // Jefe 4: temporizadores de los sonidos del ácido y del Guardián
+    // Jefe 5: rampa/trampilla de retorno (sin teletransporte), sacudida de la jaula y reacción de los compañeros
+    let capRampa = null, capShake = 0, capHurT = 0;
+    let pausa = false; // hook de consola __njPausar para verificación y capturas
 
     // --- Piso de los jefes (T0-04) ----------------------------------------
     const leerPiso = () => { try { const d = JSON.parse(localStorage.getItem(CLAVE_PISO) || '{}'); return Array.isArray(d.derrotados) ? d.derrotados.filter((t) => CADENA.includes(t)) : []; } catch (e) { return []; } };
@@ -159,24 +165,40 @@
         arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : (tipo === 'saltarin' ? ARENA_SALTARIN : (tipo === 'guardian' ? ARENA_GUARDIAN : (tipo === 'capitan' ? ARENA_CAPITAN : ARENA_PRUEBA))));
         jefe = crearJefe(tipo, arena);
         const baseSolido = solidAtArena(arena);
-        solido = (x, y) => baseSolido(x, y) || solidAtEscalones(jefe, x, y);
+        solido = tipo === 'capitan'
+            ? (x, y) => solidoJugadorCapitan(jefe, x, y, Boolean(p && p.vy < 0), p && p.y)
+            : (x, y) => baseSolido(x, y) || solidAtEscalones(jefe, x, y);
         p = createPlayer(arena.spawn.x, arena.spawn.y);
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
-        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false; saltAturdido = 0; acidSndT = 0; ambSndT = 0;
+        capRampa = null; capShake = 0; capHurT = 0; acidSndT = 0; ambSndT = 0;
+        Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false; saltAturdido = 0;
         mensaje = ''; msgT = 0;
+        // Jefe 5: HUD mínimo para el jugador y sin controles/parámetros permanentes en pantalla
+        document.body.classList.toggle('modo-capitan', tipo === 'capitan');
+        const controles = document.getElementById('controles');
+        if (controles) controles.style.display = tipo === 'capitan' ? 'none' : '';
         if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
         else if (tipo === 'lanzarrocas') ponerMensaje('Ponte junto a un pilar para que las rocas lo golpeen.', 4.8);
         else if (tipo === 'saltarin') ponerMensaje('Copia tus saltos: llévalo bajo los pinchos del techo y salta allí.', 4.8);
         else if (tipo === 'guardian') ponerMensaje('Cae encima de las 3 válvulas con el movimiento hacia abajo; el ácido sube.', 5.2);
-        else if (tipo === 'capitan') ponerMensaje('Esquiva sus dardos y, cuando se quede sin aire (morado), sube por los dardos escalón hasta la salida.', 5.6);
+        else if (tipo === 'capitan') {
+            document.title = 'Slime Game — El Capitán Cerbatana';
+            ponerMensaje('¡El Capitán se ríe! Cuando se quede sin aire, sube por los dardos y tira de la palanca.', CFG_CAPITAN.INTRO);
+        }
     }
     function repetirArena() {
         const tipo = jefe.tipo;
         intentos += 1;
         reiniciar(tipo);
+    }
+    // Devuelve al slime al suelo por la trampilla/rampa (movimiento continuo, nunca teletransporte)
+    function iniciarRampaCapitan() {
+        const destinoX = Math.max(185, Math.min(285, p.x - 55));
+        capRampa = { t: 0, dur: 0.65, x0: p.x, y0: p.y, x1: destinoX, y1: arena.suelo.y };
+        p.vx = 165; p.vy = 130; p.dashTime = 0; p.squashed = false;
     }
 
     // Arranque: sin parámetros, Rey Lancero libre; ?piso=1, Piso de los jefes; ?dummy=1, jefe de prueba.
@@ -206,11 +228,20 @@
     window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
     window.__njEstado = () => ({
-        jugador: { x: p.x, y: p.y, vidas: lives, onGround: p.onGround },
+        jugador: { x: p.x, y: p.y, vx: p.vx, vy: p.vy, vidas: lives, onGround: p.onGround, squashed: Boolean(p.squashed), invuln: Math.round(invuln * 100) / 100, dashTime: p.dashTime },
         jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y, n: jefe.n || 0, acidY: jefe.acidY != null ? Math.round(jefe.acidY * 10) / 10 : null, valvulas: jefe.valvulas ? jefe.valvulas.map((v) => v.estado) : null, prensadas: jefe.prensadas || 0,
             avances: jefe.avances || 0, cicloT: jefe.cicloT != null ? Math.round(jefe.cicloT * 100) / 100 : null,
+            estadoT: jefe.estadoT != null ? Math.round(jefe.estadoT * 100) / 100 : null,
+            lane: jefe.lane != null ? jefe.lane : null, laneAlto: jefe.laneAlto != null ? jefe.laneAlto : null, laneBajo: jefe.laneBajo != null ? jefe.laneBajo : null,
+            rafagaFase: jefe.rafagaFase || 0, espera: jefe.espera || null, orden: jefe.orden || null,
+            cajaViva: jefe.tipo === 'capitan' ? jefe.cajaViva !== false : null, cajaVida: jefe.cajaVida != null ? jefe.cajaVida : null,
+            jaulaEstado: jefe.jaulaEstado || null, guiaCebo: Boolean(jefe.guiaCebo), escalonDisparos: jefe.escalonDisparos || 0,
+            ceboFueraT: jefe.ceboFueraT != null ? Math.round(jefe.ceboFueraT * 100) / 100 : null, capRampa: Boolean(capRampa),
+            ticsAire: Boolean(jefe.ticsAire), derrotaT: jefe.derrotaT != null ? Math.round(jefe.derrotaT * 100) / 100 : null,
             dardos: (jefe.dardos || []).map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), tipo: d.tipo })),
-            escalones: (jefe.escalones || []).map((e) => ({ x: e.x, y: e.y, estado: e.estado, vida: Math.round(e.vida * 100) / 100, aviso: Boolean(e.aviso) })) },
+            escalones: (jefe.escalones || []).map((e) => ({ idx: e.idx, x: e.x, y: e.y, estado: e.estado, vida: Math.round(e.vida * 100) / 100, aviso: Boolean(e.aviso) })),
+            astillas: (jefe.astillas || []).map((a) => ({ x: Math.round(a.x), y: Math.round(a.y), estado: a.estado })),
+            barriles: (jefe.barriles || []).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), estado: b.estado, radio: b.radio })) },
         pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
         intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver
@@ -221,6 +252,7 @@
         for (let k = 0; k < n; k++) update();
         return window.__njEstado();
     };
+    window.__njPausar = (v) => { pausa = v == null ? !pausa : Boolean(v); return pausa; };
 
     // --- Entrada -------------------------------------------------------------
     const keys = new Set();
@@ -412,63 +444,126 @@
                 Particulas.polvo(fx, 400, 436, { n: 12, escala: 1.6 });
                 Particulas.estrellasOrbitales(fx, 400, 400, { n: 5, rx: 110, ry: 22, dur: 1.4 });
                 break;
-            // --- Jefe 5: El Capitán Cerbatana ---
+            // --- Jefe 5: El Capitán Cerbatana (spec v1.0) ---
+            case 'telegrafiaAimed':
+            case 'telegrafiaReaim':
+            case 'telegrafiaDoble':
+            case 'telegrafiaCorta':
+                if (Sonido.dardoAviso) Sonido.dardoAviso();
+                break;
             case 'capitanRafaga':
-                if (Sonido.capitanRafaga) Sonido.capitanRafaga();
-                if (intentos === 1 && tiempo < 7) ponerMensaje('¡Ráfaga! Agáchate con abajo para que pase por encima.', 1.9);
+                break;
+            case 'dardoSale':
+                if (Sonido.dardoDisparo) Sonido.dardoDisparo();
                 break;
             case 'capitanDoble':
                 if (Sonido.capitanDoble) Sonido.capitanDoble();
-                shake = Math.max(shake, 2);
-                if (intentos === 1 && tiempo < 7) ponerMensaje('¡Ráfaga doble! Agáchate en los altos y salta en los bajos.', 2.0);
+                break;
+            case 'capitanDoble2':
+                if (Sonido.dardoAviso) Sonido.dardoAviso();
                 break;
             case 'capitanEscalon':
                 if (Sonido.capitanEscalon) Sonido.capitanEscalon();
-                shake = Math.max(shake, 2.5);
-                Particulas.polvo(fx, jefe.x - 24, jefe.y - 40, { n: 3, vx: -40, escala: 0.9 });
+                Particulas.polvo(fx, 650, 150, { n: 2, vx: -40, escala: 0.8 });
                 break;
             case 'escalonClava':
                 shake = Math.max(shake, 2);
                 if (Sonido.dardoImpacto) Sonido.dardoImpacto();
                 Particulas.astillas(fx, e.x, e.y, 4, { dir: 1 });
-                Particulas.polvo(fx, e.x + 6, e.y + 2, { n: 2, escala: 0.7, vx: -16 });
+                Particulas.polvo(fx, e.x, e.y + 2, { n: 2, escala: 0.8, vx: 16 });
                 break;
             case 'dardoEscalonAviso':
                 if (Sonido.dardoEscalonAviso) Sonido.dardoEscalonAviso();
-                shake = Math.max(shake, 1.2);
                 break;
             case 'dardoEscalonRoto':
                 if (Sonido.dardoEscalonRoto) Sonido.dardoEscalonRoto();
-                shake = Math.max(shake, 2.2);
+                shake = Math.max(shake, 2);
                 Particulas.astillas(fx, e.x, e.y, 5, { dir: -1 });
-                Particulas.polvo(fx, e.x, e.y + 2, { n: 2, escala: 0.7 });
+                Particulas.polvo(fx, e.x, e.y + 4, { n: 2, escala: 0.75 });
                 break;
             case 'capitanSinAire':
                 if (Sonido.capitanSinAire) Sonido.capitanSinAire();
-                ponerMensaje('¡Sin aire! Sube por los dardos escalón hasta la salida.', 2.6);
                 break;
             case 'capitanRecupera':
                 if (Sonido.capitanRecupera) Sonido.capitanRecupera();
                 break;
-            case 'avance':
-                shake = Math.max(shake, 7); flash = Math.max(flash, 0.45); freeze = Math.max(freeze, 2);
-                if (e.avances < CFG_CAPITAN.AVANCES) {
-                    ponerMensaje(`¡Avance ${e.avances}/${CFG_CAPITAN.AVANCES}! Vuelve abajo y repite.`, 2.8);
-                    particulasAvance();
-                    // de vuelta al suelo de la arena para el siguiente avance
-                    p.x = arena.spawn.x; p.y = arena.spawn.y; p.vx = 0; p.vy = 0; p.onGround = true;
-                    invuln = Math.max(invuln, 1.2);
-                } else {
-                    ponerMensaje('¡Tercer avance! El Capitán se queda sin aire...', 2.8);
-                    particulasAvance();
-                }
+            case 'escalonesCaen':
+                if (Sonido.dardoEscalonAviso) Sonido.dardoEscalonAviso();
+                break;
+            case 'nuevoCiclo':
+                break;
+            case 'capitanCebo':
+                break;
+            case 'ceboFallo':
+                shake = Math.max(shake, 3);
+                break;
+            case 'astillaAviso':
+                break;
+            case 'astillaCae':
+                break;
+            case 'astillaRompe':
+                Particulas.polvo(fx, e.x, e.y - 2, { n: 3, escala: 0.7 });
+                if (Sonido.dardoImpacto) Sonido.dardoImpacto();
+                break;
+            case 'barrilAviso':
+                if (Sonido.barrilAviso) Sonido.barrilAviso();
+                break;
+            case 'barrilSuelta':
+                if (Sonido.barrilLanza) Sonido.barrilLanza();
+                Particulas.polvo(fx, e.x, e.y + 14, { n: 4, vx: -30, escala: 1.0 });
+                break;
+            case 'barrilRompe':
+                if (Sonido.barrilRompe) Sonido.barrilRompe();
+                shake = Math.max(shake, 5);
+                Particulas.astillas(fx, e.x, e.y, 7, { dir: -1 });
+                Particulas.polvo(fx, e.x, e.y + 10, { n: 5, escala: 1.1 });
+                break;
+            case 'dardoCaja':
+                if (Sonido.dardoImpacto) Sonido.dardoImpacto();
+                Particulas.astillas(fx, e.x, e.y, 3, { dir: -1 });
+                break;
+            case 'cajaRompe':
+                if (Sonido.barrilRompe) Sonido.barrilRompe();
+                shake = Math.max(shake, 4);
+                Particulas.astillas(fx, e.x, e.y, 8, { dir: -1 });
+                Particulas.astillas(fx, e.x, e.y, 5, { dir: 1 });
+                Particulas.polvo(fx, e.x, e.y + 14, { n: 6, escala: 1.2 });
+                break;
+            case 'dardoPared':
+                if (Sonido.dardoImpacto) Sonido.dardoImpacto();
+                Particulas.astillas(fx, e.x - 4, e.y, 3, { dir: 1 });
+                break;
+            case 'palanca':
+                if (Sonido.capitanPalanca) Sonido.capitanPalanca();
+                break;
+            case 'jaulaSuelta':
+                if (Sonido.capitanPalanca) Sonido.capitanPalanca();
+                break;
+            case 'jaulaImpacto':
+                if (Sonido.capitanJaula) Sonido.capitanJaula();
+                capShake = 0.18; flash = Math.max(flash, 0.3);
+                Particulas.polvo(fx, 720, 190, { n: 8, vx: -30, escala: 1.2 });
+                Particulas.polvo(fx, 720, 190, { n: 8, vx: 30, escala: 1.2 });
+                Particulas.estrellasOrbitales(fx, 720, 130, { n: 3, rx: 46, ry: 10, dur: 0.6 });
+                if (e.fase < 3 && e.avances < CFG_CAPITAN.AVANCES) iniciarRampaCapitan();
+                break;
+            case 'curar':
+                lives = Math.min(3, lives + (e.cantidad || 1));
+                break;
+            case 'jaulaRompe':
+                if (Sonido.barrilRompe) Sonido.barrilRompe();
+                shake = Math.max(shake, 5);
+                Particulas.astillas(fx, 720, 150, 8, { dir: -1 });
+                Particulas.polvo(fx, 720, 185, { n: 6, escala: 1.2 });
+                break;
+            case 'nuevaFase':
                 break;
             case 'capitanDerrota':
                 if (Sonido.capitanDerrota) Sonido.capitanDerrota();
-                flash = Math.max(flash, 0.55); shake = Math.max(shake, 10);
-                Particulas.polvo(fx, jefe.x, jefe.y - 2, { n: 10, escala: 1.5 });
-                Particulas.polvo(fx, 400, 386, { n: 8, escala: 1.2 });
-                Particulas.estrellasOrbitales(fx, jefe.x, jefe.y - 46, { n: 5, rx: 46, ry: 13, dur: 1.3 });
+                flash = Math.max(flash, 0.55); shake = Math.max(shake, 9);
+                Particulas.polvo(fx, 720, 190, { n: 10, vx: -34, escala: 1.5 });
+                Particulas.polvo(fx, 720, 190, { n: 10, vx: 34, escala: 1.5 });
+                Particulas.estrellasOrbitales(fx, 720, 136, { n: 5, rx: 52, ry: 13, dur: 1.3 });
                 break;
             default:
                 break;
@@ -476,23 +571,29 @@
         }
     }
 
-    function particulasAvance() {
-        for (let k = 0; k < 14; k++) {
-            Particulas.polvo(fx, 390 + azar(-50, 50), 226 + azar(-8, 6), { n: 1, escala: 0.9, vy: -azar(10, 34) });
-        }
-        Particulas.estrellasOrbitales(fx, 405, 196, { n: 4, rx: 52, ry: 12, dur: 0.8 });
-    }
-
     function danar(dir, porPinchos) {
         if (invuln > 0) return;
-        lives -= 1; invuln = 1.2; shake = 8; freeze = 3;
-        p.vx = dir * 200; p.vy = -160;
+        const esCap = jefe.tipo === 'capitan';
+        lives -= 1; invuln = 1.2; shake = Math.max(shake, 8); freeze = 3;
+        if (esCap) capHurT = 1.0;
+        p.vx = dir * (esCap ? 180 : 200); p.vy = -160;
         if (Sonido.slimeDano) Sonido.slimeDano();
         if (lives <= 0) {
-            const tipo = jefe.tipo;
-            reiniciar(tipo);
-            intentos += 1;
-            ponerMensaje('El jefe te venció. Arena reiniciada.', 2.6);
+            if (esCap) {
+                // Muerte del slime en el Capitán: reaparece en el spawn con 3 corazones, conserva avances y fase;
+                // se limpian dardos/astillas/barriles/escalones y la jaula vuelve a colgar (sin reiniciar la fase).
+                lives = 3; invuln = 1.4; freeze = 4; capRampa = null; capShake = 0;
+                p = createPlayer(arena.spawn.x, arena.spawn.y);
+                respawnCapitan(jefe, p);
+                Particulas.polvo(fx, arena.spawn.x, arena.spawn.y - 2, { n: 5, escala: 1.0 });
+                if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
+                jefe.eventos = [];
+            } else {
+                const tipo = jefe.tipo;
+                reiniciar(tipo);
+                intentos += 1;
+                ponerMensaje('El jefe te venció. Arena reiniciada.', 2.6);
+            }
         } else if (porPinchos) {
             ponerMensaje('¡Cuidado con los pinchos de las paredes!', 1.8);
         }
@@ -503,6 +604,8 @@
         if (saliendo) return;
         if (invuln > 0) invuln -= C.DT;
         if (saltAturdido > 0) saltAturdido -= C.DT;
+        if (capShake > 0) capShake = Math.max(0, capShake - C.DT);
+        if (capHurT > 0) capHurT = Math.max(0, capHurT - C.DT);
         tiempo += C.DT;
         if (msgT > 0) msgT -= C.DT;
         const input = {
@@ -513,14 +616,81 @@
             jump: keys.has('Space') || keys.has('KeyZ'),
             dash: keys.has('KeyX')
         };
-        const vyAntes = p.vy, dashAntes = p.dashTime;
-        step(p, input, solido);
-        if (Sonido.slimeSalto && vyAntes >= -30 && p.vy < -150) Sonido.slimeSalto();
-        if (Sonido.slimeDash && dashAntes <= 0 && p.dashTime > 0) Sonido.slimeDash();
+        // --- Movimiento del jugador (Jefe 5: tirón de palanca y rampa de retorno sin teletransporte) ---
+        let pasoJugador = true;
+        if (jefe.tipo === 'capitan' && capRampa) {
+            pasoJugador = false;
+            capRampa.t = Math.min(capRampa.dur, capRampa.t + C.DT);
+            const k = capRampa.t / capRampa.dur;
+            const easeY = k * k * (3 - 2 * k);
+            p.x = capRampa.x0 + (capRampa.x1 - capRampa.x0) * k;
+            p.y = capRampa.y0 + (capRampa.y1 - capRampa.y0) * easeY;
+            p.vx = (capRampa.x1 - capRampa.x0) / capRampa.dur;
+            p.vy = ((capRampa.y1 - capRampa.y0) / capRampa.dur) * (1.2 * k);
+            p.dashTime = 0; p.squashed = false;
+            const fin = capRampa.t >= capRampa.dur;
+            p.onGround = fin;
+            if (fin) { p.x = capRampa.x1; p.y = capRampa.y1; p.vx = 0; p.vy = 0; capRampa = null; }
+        } else if (jefe.tipo === 'capitan' && jefe.estado === 'palanca') {
+            // la palanca bloquea al slime 0,35 s y lo jala hasta el mecanismo
+            pasoJugador = false;
+            p.vx = 0; p.vy = 0; p.dashTime = 0; p.squashed = false;
+            p.x = appr(p.x, 258, 90 * C.DT);
+            p.y = appr(p.y, 175, 120 * C.DT);
+            p.onGround = true;
+        }
+        if (pasoJugador) {
+            const vyAntes = p.vy, dashAntes = p.dashTime;
+            step(p, input, solido);
+            if (Sonido.slimeSalto && vyAntes >= -30 && p.vy < -150) Sonido.slimeSalto();
+            if (Sonido.slimeDash && dashAntes <= 0 && p.dashTime > 0) Sonido.slimeDash();
+        }
         actualizarJefe(jefe, p, C.DT, solido);
         if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
-        // Daño por contacto: cuerpo del rey (T1-05) o rocas de la Madre (Jefe 2)
-        if (jefe.tipo === 'lanzarrocas') {
+
+        // --- Daño y peligros de cada jefe ---
+        if (jefe.tipo === 'capitan') {
+            const protegido = Boolean(capRampa) || jefe.estado === 'palanca';
+            if (!protegido) {
+                // cuerpo del Capitán (único que daña por contacto; su plataforma no)
+                if (tocaJefe(jefe, p) && invuln <= 0) danar(p.x < jefe.x ? -1 : 1, false);
+                // dardos normales: se rompen al tocar; durante la invulnerabilidad no dañan
+                const golpeD = dardoGolpea(jefe, p);
+                if (golpeD) {
+                    golpeD.alive = false;
+                    Particulas.astillas(fx, golpeD.x, golpeD.y, 3, { dir: 1 });
+                    if (Sonido.dardoImpacto) Sonido.dardoImpacto();
+                    if (invuln <= 0) {
+                        if (Sonido.dardoGolpe) Sonido.dardoGolpe();
+                        danar(p.x < jefe.x ? -1 : 1, false);
+                    }
+                }
+                // dardos gruesos en vuelo: también se rompen al tocar; durante la invulnerabilidad no dañan
+                const golpeG = dardoGruesoGolpea(jefe, p);
+                if (golpeG) {
+                    const idxG = jefe.escalones.indexOf(golpeG);
+                    if (idxG >= 0) jefe.escalones.splice(idxG, 1);
+                    Particulas.astillas(fx, golpeG.cx, golpeG.cy, 4, { dir: -1 });
+                    if (Sonido.dardoImpacto) Sonido.dardoImpacto();
+                    if (invuln <= 0) {
+                        if (Sonido.dardoGolpe) Sonido.dardoGolpe();
+                        danar(p.x < jefe.x ? -1 : 1, false);
+                    }
+                }
+                // astillas que caen
+                const golpeA = astillaGolpea(jefe, p);
+                if (golpeA && invuln <= 0) {
+                    if (Sonido.dardoGolpe) Sonido.dardoGolpe();
+                    danar(p.x < jefe.x ? -1 : 1, false);
+                }
+                // barriles que ruedan
+                const golpeB = barrilGolpea(jefe, p);
+                if (golpeB && invuln <= 0) {
+                    if (Sonido.barrilRompe) Sonido.barrilRompe();
+                    danar(p.x < golpeB.x ? -1 : 1, false);
+                }
+            }
+        } else if (jefe.tipo === 'lanzarrocas') {
             const roca = tocaRoca(jefe, p);
             if (roca && invuln <= 0 && p.dashTime <= 0) {
                 const dirRetro = roca.estado === 'rueda' ? (roca.dir || 1) : (p.x < roca.x ? -1 : 1);
@@ -530,36 +700,24 @@
                 if (Sonido.rocaGolpe) Sonido.rocaGolpe();
                 danar(dirRetro, false);
             }
-        } else if (tocaJefe(jefe, p) && invuln <= 0 && p.dashTime <= 0) {
-            danar(p.x < jefe.x ? -1 : 1, false);
-        }
-        // Jefe 5: los dardos normales del Capitán dañan al tocarlos (el aplastado pasa bajo los normales)
-        if (jefe.tipo === 'capitan' && invuln <= 0) {
-            const golpe = dardoGolpea(jefe, p);
-            if (golpe) {
-                golpe.alive = false;
-                Particulas.astillas(fx, golpe.x, golpe.y, 3, { dir: 1 });
-                if (Sonido.dardoGolpe) Sonido.dardoGolpe();
-                danar(p.x < jefe.x ? -1 : 1, false);
+        } else if (jefe.tipo === 'guardian') {
+            // el ácido del Guardián daña al tocarlo, empuja hacia arriba (vy=-200) y da 1,2 s de invulnerabilidad
+            if (invuln <= 0 && tocaAcido(jefe, p)) {
+                lives -= 1; invuln = 1.2; shake = 8; freeze = 3;
+                p.vx = 0; p.vy = -200;
+                if (Sonido.slimeDano) Sonido.slimeDano();
+                if (Sonido.acidoGolpe) Sonido.acidoGolpe();
+                Particulas.polvo(fx, p.x, jefe.acidY + 2, { n: 4, escala: 0.9 });
+                if (lives <= 0) { const tipo = jefe.tipo; reiniciar(tipo); intentos += 1; ponerMensaje('El ácido te alcanzó. Arena reiniciada.', 2.6); }
+                else ponerMensaje('¡Cuidado con el ácido!', 1.4);
             }
-        }
-        // Jefe 4: el ácido del Guardián daña al tocarlo, empuja hacia arriba (vy=-200) y da 1,2 s de invulnerabilidad
-        if (jefe.tipo === 'guardian' && invuln <= 0 && tocaAcido(jefe, p)) {
-            lives -= 1; invuln = 1.2; shake = 8; freeze = 3;
-            p.vx = 0; p.vy = -200;
-            if (Sonido.slimeDano) Sonido.slimeDano();
-            if (Sonido.acidoGolpe) Sonido.acidoGolpe();
-            Particulas.polvo(fx, p.x, jefe.acidY + 2, { n: 4, escala: 0.9 });
-            if (lives <= 0) { const tipo = jefe.tipo; reiniciar(tipo); intentos += 1; ponerMensaje('El ácido te alcanzó. Arena reiniciada.', 2.6); }
-            else ponerMensaje('¡Cuidado con el ácido!', 1.4);
-        }
-        // Pinchos laterales de la arena del Rey Lancero
-        if (jefe.tipo === 'lancero' && invuln <= 0 && p.dashTime <= 0 && tocaPinchos(arena, p.x, p.y)) {
+        } else if (jefe.tipo === 'lancero' && invuln <= 0 && p.dashTime <= 0 && tocaPinchos(arena, p.x, p.y)) {
             const izq = p.x < 400;
             p.x = izq ? 38 + 16 : 762 - 16;
             danar(izq ? 1 : -1, true);
+        } else if (tocaJefe(jefe, p) && invuln <= 0 && p.dashTime <= 0) {
+            danar(p.x < jefe.x ? -1 : 1, false);
         }
-        // T1-07: efectos continuos del Rey Lancero (polvo de pisadas, líneas de velocidad)
         if (jefe.tipo === 'lancero') {
             polvoT -= C.DT; lineaT -= C.DT;
             if (jefe.estado === 'embestida') {
@@ -773,6 +931,7 @@
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(p.facing < 0 ? -1 : 1, 1);
+        if (p.squashed && p.dashTime <= 0) ctx.scale(1.38, 0.48);
         // parpadeo translúcido durante la invulnerabilidad
         if (invuln > 0 && Math.floor(tiempo * 20) % 2 === 0) ctx.globalAlpha = 0.4;
         if (slimeImg.complete && slimeImg.naturalWidth) {
@@ -1154,167 +1313,396 @@
         }
     }
 
-    // ---- Jefe 5: El Capitán Cerbatana (sala de escalada, pared de madera y dardos escalón) ----
+    // ---- Jefe 5: El Capitán Cerbatana (spec v1.0: torre al atardecer, pared izquierda, palanca -> jaula) ----
+    function rectJaulaCapitan() {
+        if (!jefe || jefe.tipo !== 'capitan') return { x: 650, y: 15, w: 140, h: 70 };
+        const base = ARENA_CAPITAN.jaula;
+        const est = jefe.jaulaEstado || 'colgando';
+        if (est === 'cayendo') {
+            const k = Math.max(0, Math.min(1, (jefe.estadoT || 0) / CFG_CAPITAN.DUR_JAULA_CAE));
+            const top = base.y + (92 - base.y) * (k * k);
+            return { x: base.x, y: top, w: base.w, h: base.h + (98 - base.h) * k };
+        }
+        if (est === 'atrapada') return { x: base.x, y: 92, w: base.w, h: 98 };
+        if (est === 'reponiendo') {
+            const k = Math.max(0, Math.min(1, (jefe.estadoT || 0) / CFG_CAPITAN.DUR_REPONE));
+            return { x: base.x, y: 92 + (base.y - 92) * k, w: base.w, h: 98 + (base.h - 98) * k };
+        }
+        return { x: base.x, y: base.y, w: base.w, h: base.h };
+    }
+
+    function palancaPulsada() {
+        const e = jefe && jefe.estado;
+        return e === 'palanca' || e === 'jaulaCae' || e === 'atrapado' || e === 'reponiendo' || e === 'derrota';
+    }
+
+    function puntasPalanca() {
+        const L = ARENA_CAPITAN.palanca;
+        const pul = palancaPulsada();
+        const ang = pul ? Math.PI * 0.70 : -Math.PI * 0.72;
+        const largo = 23;
+        const pivotX = L.x, pivotY = L.y + 4;
+        return { pivotX, pivotY, x: pivotX + Math.cos(ang) * largo, y: pivotY + Math.sin(ang) * largo };
+    }
+
     function dibujarArenaCapitan(t) {
-        // techo de la torre al atardecer: ventanal grande con sol bajo y torres lejanas
+        // muro de torre oscuro con ventanal arqueado al atardecer (atardecer oscurecido/desaturado)
         const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, '#221e44'); g.addColorStop(0.5, '#4b3568'); g.addColorStop(1, '#2a2038');
+        g.addColorStop(0, '#141828'); g.addColorStop(0.55, '#221f30'); g.addColorStop(1, '#1b1822');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        // ventanal en arco
+        // juntas de piedra tenues en los muros laterales
+        ctx.strokeStyle = 'rgba(126,112,132,0.10)'; ctx.lineWidth = 1.5;
+        for (let y = 38; y < 390; y += 36) {
+            ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(120, y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(590, y); ctx.lineTo(W - 10, y); ctx.stroke();
+            for (let x = (Math.floor(y / 36) % 2 ? 34 : 58); x < 118; x += 46) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 36); ctx.stroke(); }
+            for (let x = (Math.floor(y / 36) % 2 ? 626 : 650); x < W - 12; x += 46) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 36); ctx.stroke(); }
+        }
+        // ventanal arqueado
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(120, 390); ctx.lineTo(120, 150); ctx.quadraticCurveTo(120, 54, 250, 44);
-        ctx.quadraticCurveTo(380, 54, 380, 150); ctx.lineTo(380, 390); ctx.closePath();
-        ctx.clip();
-        const vg = ctx.createLinearGradient(0, 40, 0, 390);
-        vg.addColorStop(0, '#2c2f6a'); vg.addColorStop(0.45, '#a85a7e'); vg.addColorStop(0.78, '#f09a5c'); vg.addColorStop(1, '#ffd486');
-        ctx.fillStyle = vg; ctx.fillRect(110, 34, 280, 360);
-        ctx.fillStyle = 'rgba(255,228,160,0.4)'; ctx.beginPath(); ctx.arc(270, 280, 78, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffe3a2'; ctx.beginPath(); ctx.arc(270, 280, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.moveTo(205, 390); ctx.lineTo(205, 165);
+        ctx.quadraticCurveTo(205, 26, 395, 26);
+        ctx.quadraticCurveTo(585, 26, 585, 165);
+        ctx.lineTo(585, 390); ctx.closePath(); ctx.clip();
+        const vg = ctx.createLinearGradient(0, 26, 0, 390);
+        vg.addColorStop(0, '#1e2348'); vg.addColorStop(0.42, '#68435c'); vg.addColorStop(0.72, '#99654e'); vg.addColorStop(1, '#b59362');
+        ctx.fillStyle = vg; ctx.fillRect(200, 20, 392, 374);
+        // sol bajo apagado
+        ctx.fillStyle = 'rgba(222,192,138,0.32)'; ctx.beginPath(); ctx.arc(455, 265, 82, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c9b082'; ctx.beginPath(); ctx.arc(455, 265, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(238,224,184,0.32)'; ctx.beginPath(); ctx.arc(443, 250, 14, 0, Math.PI * 2); ctx.fill();
         // torres lejanas
-        for (const [tx, tw, th] of [[150, 34, 110], [205, 26, 150], [320, 38, 130], [350, 24, 90]]) {
-            ctx.fillStyle = '#3d315c'; ctx.fillRect(tx, 390 - th, tw, th);
-            ctx.fillStyle = '#5e3a58'; ctx.beginPath(); ctx.moveTo(tx - 5, 390 - th); ctx.lineTo(tx + tw / 2, 390 - th - tw * 0.75); ctx.lineTo(tx + tw + 5, 390 - th); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#ffd27a'; ctx.fillRect(tx + tw / 2 - 2, 390 - th + 18, 4, 8);
+        for (const [tx, tw, th] of [[226, 36, 128], [276, 28, 166], [326, 40, 142], [506, 34, 120], [550, 26, 156], [390, 20, 102]]) {
+            ctx.fillStyle = '#302945'; ctx.fillRect(tx, 390 - th, tw, th);
+            ctx.fillStyle = '#402e4e'; ctx.beginPath(); ctx.moveTo(tx - 5, 390 - th); ctx.lineTo(tx + tw / 2, 390 - th - tw * 0.72); ctx.lineTo(tx + tw + 5, 390 - th); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#c9a665'; ctx.fillRect(tx + tw / 2 - 2, 390 - th + 16, 4, 7);
         }
-        // nubes rosadas
-        for (const [nx, ny, ns] of [[170, 130, 1], [320, 170, 0.7], [240, 108, 0.5]]) {
-            ctx.fillStyle = 'rgba(255,206,190,0.5)';
-            ctx.beginPath(); ctx.ellipse(nx + Math.sin(t / 4 + nx) * 6, ny, 34 * ns, 8 * ns, 0, 0, Math.PI * 2); ctx.fill();
+        // nubes apagadas
+        for (const [nx, ny, ns] of [[260, 120, 1.0], [500, 150, 0.75], [430, 100, 0.55]]) {
+            ctx.fillStyle = 'rgba(196,172,176,0.32)';
+            ctx.beginPath(); ctx.ellipse(nx + Math.sin(t / 4 + nx) * 5, ny, 34 * ns, 8 * ns, 0, 0, Math.PI * 2); ctx.fill();
         }
-        // marco y parteluces del ventanal
-        ctx.strokeStyle = '#2e2644'; ctx.lineWidth = 10;
-        ctx.beginPath(); ctx.moveTo(250, 44); ctx.lineTo(250, 390); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(120, 200); ctx.lineTo(380, 200); ctx.moveTo(120, 300); ctx.lineTo(380, 300); ctx.stroke();
+        // parteluces finos del ventanal (no son plataformas)
+        ctx.strokeStyle = '#231d32'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(395, 30); ctx.lineTo(395, 390); ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(205, 190); ctx.lineTo(585, 190); ctx.moveTo(205, 290); ctx.lineTo(585, 290); ctx.stroke();
         ctx.restore();
-        ctx.strokeStyle = '#3a3054'; ctx.lineWidth = 10;
+        // marco del arco
+        ctx.strokeStyle = '#2a2338'; ctx.lineWidth = 10;
         ctx.beginPath();
-        ctx.moveTo(120, 390); ctx.lineTo(120, 150); ctx.quadraticCurveTo(120, 54, 250, 44);
-        ctx.quadraticCurveTo(380, 54, 380, 150); ctx.lineTo(380, 390); ctx.stroke();
-        // paredes de piedra oscuras a los lados y vigas
-        ctx.fillStyle = 'rgba(26, 20, 40, 0.5)';
-        for (let y = 50; y < 390; y += 34) { ctx.fillRect(0, y, 116, 2); ctx.fillRect(384, y, W - 384, 2); }
-        ctx.fillStyle = '#2e2444'; ctx.fillRect(0, 0, W, 26); ctx.fillStyle = '#46335c'; ctx.fillRect(0, 24, W, 5);
-        for (const bx of [40, 430, 600, 786]) { ctx.fillStyle = '#2a203c'; ctx.fillRect(bx, 0, 16, 390); ctx.fillStyle = '#3e2e56'; ctx.fillRect(bx + 2, 0, 4, 390); }
+        ctx.moveTo(205, 390); ctx.lineTo(205, 165); ctx.quadraticCurveTo(205, 26, 395, 26);
+        ctx.quadraticCurveTo(585, 26, 585, 165); ctx.lineTo(585, 390); ctx.stroke();
+        // travesaños del techo (vigas de madera oscuras, no repisas)
+        ctx.fillStyle = '#1b141c'; ctx.fillRect(0, 0, W, 16);
+        ctx.fillStyle = '#342633'; ctx.fillRect(0, 15, W, 4);
+        ctx.fillStyle = '#241a24';
+        ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(0, 76); ctx.lineTo(56, 20); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(W, 20); ctx.lineTo(W, 76); ctx.lineTo(W - 56, 20); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(112,86,98,0.35)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(40, 20); ctx.moveTo(W, 40); ctx.lineTo(W - 40, 20); ctx.stroke();
+        // postes oscuros laterales
+        ctx.fillStyle = '#17121b'; ctx.fillRect(0, 16, 10, 374); ctx.fillRect(W - 10, 16, 10, 374);
         // suelo de tablones
-        ctx.fillStyle = '#4e3428'; ctx.fillRect(0, 390, W, 60);
-        ctx.fillStyle = '#6d4a34'; ctx.fillRect(0, 390, W, 7);
-        ctx.fillStyle = '#8a6244'; ctx.fillRect(0, 390, W, 2);
-        ctx.strokeStyle = 'rgba(30, 18, 14, 0.5)'; ctx.lineWidth = 2;
-        for (let x = 0; x < W; x += 44) { ctx.beginPath(); ctx.moveTo(x, 397); ctx.lineTo(x, 450); ctx.stroke(); }
-        // farolillos laterales
-        for (const lx of [86, 474]) {
-            const fl = Math.sin(t * 7 + lx) * 1.6;
-            ctx.fillStyle = 'rgba(255, 190, 96, 0.2)'; ctx.beginPath(); ctx.arc(lx, 120, 34, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#3a2a2a'; ctx.fillRect(lx - 2, 70, 4, 16);
-            ctx.fillStyle = '#ffcf6e'; ctx.fillRect(lx - 6, 86 + fl * 0.3, 12, 14);
-            ctx.fillStyle = '#fff0b8'; ctx.fillRect(lx - 2, 89 + fl * 0.3, 4, 7);
+        ctx.fillStyle = '#39271f'; ctx.fillRect(0, 390, W, 60);
+        const sg = ctx.createLinearGradient(0, 390, 0, 450);
+        sg.addColorStop(0, 'rgba(92,64,45,0.55)'); sg.addColorStop(1, 'rgba(18,12,14,0.5)');
+        ctx.fillStyle = sg; ctx.fillRect(0, 390, W, 60);
+        ctx.fillStyle = '#5b3d2c'; ctx.fillRect(0, 390, W, 6);
+        ctx.fillStyle = '#7b5740'; ctx.fillRect(0, 390, W, 2);
+        ctx.strokeStyle = 'rgba(22,14,12,0.6)'; ctx.lineWidth = 2;
+        for (let x = 8; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 396); ctx.lineTo(x, 450); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(18,12,14,0.5)'; ctx.fillRect(0, 393, W, 3);
+    }
+
+    function dibujarCompaneroCapitan(img, x, pieY, frame, escala, salto) {
+        const y = pieY - salto;
+        if (img && img.complete && img.naturalWidth) {
+            ctx.drawImage(img, frame * 48, 0, 48, 48, x - 24 * escala, y - 44 * escala, 48 * escala, 48 * escala);
+        } else {
+            ctx.fillStyle = 'rgba(20,14,28,0.6)';
+            ctx.beginPath(); ctx.ellipse(x, y - 18, 12, 16, 0, 0, Math.PI * 2); ctx.fill();
         }
     }
 
-    function dibujarParedCapitan(t) {
-        const A = ARENA_CAPITAN;
-        const w = A.paredMadera, pc = A.plataformaCapitan;
-        // pared de madera vertical a la derecha (tablones, vetas y refuerzos)
-        ctx.fillStyle = '#6b4531'; ctx.fillRect(w.x, w.y, w.w, w.h + 0); // x 620..700, y 110..390
-        ctx.fillStyle = '#8a5c3e'; ctx.fillRect(w.x, w.y, 7, w.h);
-        ctx.fillStyle = '#4a2e20'; ctx.fillRect(w.x + w.w - 8, w.y, 8, w.h);
-        for (let x = w.x + 20; x < w.x + w.w; x += 20) {
-            ctx.fillStyle = 'rgba(46, 28, 18, 0.55)'; ctx.fillRect(x, w.y, 2, w.h);
-            ctx.fillStyle = 'rgba(210, 160, 110, 0.2)'; ctx.fillRect(x + 2, w.y, 2, w.h);
-        }
-        for (let y = w.y + 42; y < 390; y += 56) {
-            ctx.fillStyle = '#3b261c'; ctx.fillRect(w.x, y, w.w, 6);
-            ctx.fillStyle = '#7d5338'; ctx.fillRect(w.x, y, w.w, 2);
-            ctx.fillStyle = '#c7ccd8';
-            for (const nx of [w.x + 9, w.x + w.w - 12]) { ctx.beginPath(); ctx.arc(nx, y + 3, 2, 0, Math.PI * 2); ctx.fill(); }
-        }
-        // marcas de dardos clavados en la pared
-        ctx.strokeStyle = 'rgba(40, 24, 16, 0.45)'; ctx.lineWidth = 2;
-        for (const [mx, my] of [[w.x + 14, 180], [w.x + 28, 224], [w.x + 20, 300], [w.x + 40, 348]]) {
-            ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, Math.PI * 2); ctx.moveTo(mx - 6, my); ctx.lineTo(mx + 6, my); ctx.moveTo(mx, my - 6); ctx.lineTo(mx, my + 6); ctx.stroke();
-        }
-        // emblema pirata en la pared
-        ctx.fillStyle = 'rgba(30, 18, 14, 0.55)'; ctx.beginPath(); ctx.arc(w.x + w.w / 2, w.y + 88, 17, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.arc(w.x + w.w / 2, w.y + 86, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#26202a'; ctx.beginPath(); ctx.arc(w.x + w.w / 2 - 4, w.y + 84, 2.6, 0, Math.PI * 2); ctx.arc(w.x + w.w / 2 + 4, w.y + 84, 2.6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillRect(w.x + w.w / 2 - 4, w.y + 91, 8, 2.6);
-        // plataforma alta del Capitán (x 700..800, y 110)
-        ctx.fillStyle = '#5a3a28'; ctx.fillRect(pc.x, pc.y, pc.w, pc.h + 8);
-        ctx.fillStyle = '#8a5c3e'; ctx.fillRect(pc.x, pc.y, pc.w, 4);
-        ctx.fillStyle = '#3a241a'; ctx.fillRect(pc.x, pc.y + pc.h, pc.w, 5);
-        ctx.fillStyle = '#4a2e20'; for (let x = pc.x + 14; x < pc.x + pc.w; x += 22) ctx.fillRect(x, pc.y + 5, 2, pc.h + 2);
-        // barandilla tras el Capitán (decorativa)
-        ctx.fillStyle = '#3a261c'; ctx.fillRect(pc.x + pc.w - 10, pc.y - 34, 4, 34);
-        ctx.fillRect(pc.x + pc.w - 54, pc.y - 34, 4, 34); ctx.fillRect(pc.x + pc.w - 56, pc.y - 34, 50, 4);
-        ctx.fillStyle = '#7a2a34'; ctx.beginPath(); ctx.moveTo(pc.x + pc.w - 6, pc.y - 30); ctx.lineTo(pc.x + pc.w - 36, pc.y - 26 + Math.sin(t * 3) * 2); ctx.lineTo(pc.x + pc.w - 6, pc.y - 16); ctx.closePath(); ctx.fill();
+    function dibujarBalconCapitan(t) {
+        const bx = 350, by = 136, bw = 226;
+        // hueco del balcón bajo el ventanal
+        ctx.fillStyle = 'rgba(18,14,28,0.58)';
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 44); ctx.quadraticCurveTo(bx + bw / 2, by - 78, bx + bw, by - 44); ctx.lineTo(bx + bw, by); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(70,54,82,0.7)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 44); ctx.quadraticCurveTo(bx + bw / 2, by - 78, bx + bw, by - 44); ctx.lineTo(bx + bw, by); ctx.stroke();
+        // losa
+        ctx.fillStyle = '#2a2030'; ctx.fillRect(bx - 8, by, bw + 16, 10);
+        ctx.fillStyle = '#57445b'; ctx.fillRect(bx - 8, by, bw + 16, 3);
+        // reacción de Brisa, Ruperto y Tula
+        const e = jefe.estado;
+        let animo = 'idle';
+        if (capHurT > 0 || e === 'intro') animo = 'preocupado';
+        else if (e === 'sinAire' || e === 'stepBarrage' || e === 'palanca' || e === 'jaulaCae' || e === 'atrapado' || e === 'reponiendo' || e === 'derrota' || jefe.victoria) animo = 'animo';
+        const idle = Math.floor(t * 2.2) % 2;
+        let fB = idle, fR = idle, fT = idle;
+        if (animo === 'animo') { fB = [6, 8][Math.floor(t * 5) % 2]; fR = 6; fT = 12; }
+        else if (animo === 'preocupado') { fB = 7; fR = 11; fT = 11; }
+        const salto = animo === 'animo' ? Math.abs(Math.sin(t * 7)) * 4 : (animo === 'preocupado' ? Math.sin(t * 5) * 0.7 : 0);
+        const esc = 1.12;
+        dibujarCompaneroCapitan(brisaImg, 404, by, fB, esc, salto + Math.sin(t * 2.2) * 0.8);
+        dibujarCompaneroCapitan(rupertoImg, 462, by, fR, esc, salto * 0.8 + Math.sin(t * 2.2 + 1) * 0.8);
+        dibujarCompaneroCapitan(tulaImg, 524, by, fT, esc, salto * 0.6 + Math.sin(t * 2.2 + 2) * 0.6);
+        // barandilla delantera del balcón
+        ctx.fillStyle = '#3b2d3e'; ctx.fillRect(bx - 6, by - 17, bw + 12, 4);
+        for (let k = bx + 4; k < bx + bw; k += 24) ctx.fillRect(k, by - 17, 3, 25);
+        ctx.fillStyle = '#5f4b61'; ctx.fillRect(bx - 6, by - 18, bw + 12, 1.5);
     }
 
-    function dibujarPlataformasCapitan(t) {
-        const A = ARENA_CAPITAN;
-        for (const pl of A.plataformas) {
-            const x = Math.round(pl.x), y = Math.round(pl.y), w = pl.w, h = pl.h;
-            // repisa de madera con soportes de piedra
-            ctx.fillStyle = '#3c2b3e'; ctx.fillRect(x + 8, y + h, w - 16, 8);
-            ctx.fillStyle = '#5a3a28'; ctx.fillRect(x, y, w, h);
-            ctx.fillStyle = '#8a5c3e'; ctx.fillRect(x, y, w, 4);
-            ctx.fillStyle = '#3a241a'; ctx.fillRect(x, y + h - 3, w, 3);
-            ctx.fillStyle = 'rgba(40, 24, 16, 0.5)';
-            for (let k = x + 22; k < x + w - 6; k += 26) ctx.fillRect(k, y + 4, 2, h - 4);
-            // tornapuntas
-            ctx.fillStyle = '#33263e';
-            ctx.beginPath(); ctx.moveTo(x + 12, y + h + 8); ctx.lineTo(x + 26, y + h + 8); ctx.lineTo(x + 26, y + h + 24); ctx.closePath(); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(x + w - 12, y + h + 8); ctx.lineTo(x + w - 26, y + h + 8); ctx.lineTo(x + w - 26, y + h + 24); ctx.closePath(); ctx.fill();
+    function dibujarCuerdaCapitan(t) {
+        const jr = rectJaulaCapitan();
+        const tip = puntasPalanca();
+        const poleaX = tip.x, nudoX = 720, techoY = 9;
+        const tensa = jefe.estado === 'palanca' || jefe.estado === 'jaulaCae';
+        const ruta = () => {
+            ctx.beginPath();
+            ctx.moveTo(tip.x, tip.y);
+            ctx.lineTo(poleaX, techoY);
+            ctx.lineTo(nudoX, techoY);
+            ctx.lineTo(nudoX, jr.y);
+            ctx.stroke();
+        };
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(22,15,18,0.8)'; ctx.lineWidth = 4.6; ruta();
+        ctx.strokeStyle = tensa ? '#f1d694' : '#b99969'; ctx.lineWidth = 2.4; ruta();
+        if (tensa) {
+            ctx.strokeStyle = 'rgba(255,238,178,0.55)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(tip.x - 1, tip.y - 3); ctx.lineTo(poleaX - 1, techoY); ctx.lineTo(nudoX - 1, techoY); ctx.stroke();
         }
-        // zona de salida/meta sobre la plataforma alta (portal dorado con flecha)
-        const z = A.salida;
-        const pul = 0.5 + 0.5 * Math.sin(t * 4);
-        const gl = ctx.createLinearGradient(0, z.y, 0, z.y + z.h + 6);
-        gl.addColorStop(0, `rgba(255, 224, 120, ${(0.06 + 0.08 * pul).toFixed(3)})`);
-        gl.addColorStop(1, `rgba(255, 224, 120, ${(0.28 + 0.12 * pul).toFixed(3)})`);
-        ctx.fillStyle = gl; ctx.fillRect(z.x, z.y, z.w, z.h);
-        ctx.strokeStyle = `rgba(255, 228, 140, ${(0.55 + 0.3 * pul).toFixed(3)})`; ctx.lineWidth = 2;
-        ctx.setLineDash([6, 5]); ctx.strokeRect(z.x + 1, z.y + 2, z.w - 2, z.h - 4); ctx.setLineDash([]);
-        // flecha hacia arriba y banderín
-        const ax = z.x + z.w / 2, ay = z.y + 20 - Math.sin(t * 4) * 3;
-        ctx.fillStyle = '#ffe066';
-        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 8, ay + 12); ctx.lineTo(ax - 2.5, ay + 12); ctx.lineTo(ax - 2.5, ay + 24); ctx.lineTo(ax + 2.5, ay + 24); ctx.lineTo(ax + 2.5, ay + 12); ctx.lineTo(ax + 8, ay + 12); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#7a4c14'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('SALIDA', ax, z.y + z.h - 8);
-        ctx.textAlign = 'left';
+        // poleas
+        for (const px of [poleaX, nudoX]) {
+            ctx.fillStyle = '#4d3d33'; ctx.beginPath(); ctx.arc(px, techoY, 6.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#c9b07c'; ctx.beginPath(); ctx.arc(px, techoY, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#3a2c28'; ctx.beginPath(); ctx.arc(px, techoY, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function dibujarParedYPalancaCapitan(t) {
+        const A = ARENA_CAPITAN, w = A.paredMadera, pl = A.plataformaPalanca;
+        // pared de madera izquierda x=90..170, y=175..390
+        ctx.fillStyle = '#4a3024'; ctx.fillRect(w.x, w.y, w.w, w.h);
+        for (let x = w.x; x < w.x + w.w; x += 16) {
+            ctx.fillStyle = (((x - w.x) / 16) % 2) ? '#54382a' : '#472d22'; ctx.fillRect(x, w.y, 16, w.h);
+            ctx.fillStyle = 'rgba(26,16,12,0.55)'; ctx.fillRect(x, w.y, 2, w.h);
+            ctx.fillStyle = 'rgba(190,140,96,0.16)'; ctx.fillRect(x + 3, w.y, 2, w.h);
+        }
+        for (let y = w.y + 46; y < 390; y += 64) {
+            ctx.fillStyle = '#33211a'; ctx.fillRect(w.x, y, w.w, 5);
+            ctx.fillStyle = '#6a4833'; ctx.fillRect(w.x, y, w.w, 1.5);
+        }
+        ctx.fillStyle = '#6c4832'; ctx.fillRect(w.x - 4, w.y - 5, w.w + 8, 6);
+        ctx.fillStyle = '#99704d'; ctx.fillRect(w.x - 4, w.y - 6, w.w + 8, 2);
+        // plataforma de la palanca x=170..300, y=175..193
+        ctx.fillStyle = '#5a3b29'; ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+        ctx.fillStyle = '#8a6041'; ctx.fillRect(pl.x, pl.y, pl.w, 4);
+        ctx.fillStyle = '#a67b52'; ctx.fillRect(pl.x, pl.y, pl.w, 1.5);
+        ctx.fillStyle = '#37231a'; ctx.fillRect(pl.x, pl.y + pl.h - 4, pl.w, 4);
+        for (let x = pl.x + 18; x < pl.x + pl.w; x += 26) { ctx.fillStyle = 'rgba(38,24,16,0.5)'; ctx.fillRect(x, pl.y + 5, 2, pl.h - 8); }
+        // soporte bajo la plataforma
+        ctx.fillStyle = '#2f1e18'; ctx.beginPath(); ctx.moveTo(pl.x + 8, pl.y + pl.h); ctx.lineTo(pl.x + 28, pl.y + pl.h); ctx.lineTo(pl.x + 28, pl.y + pl.h + 36); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#241713'; ctx.fillRect(pl.x + 28, pl.y + pl.h, 6, 70);
+        // trampilla abierta y rampa de retorno (sin teletransporte)
+        const abierta = jefe.estado === 'atrapado' || jefe.estado === 'reponiendo' || jefe.estado === 'derrota' || Boolean(capRampa);
+        if (abierta) {
+            ctx.fillStyle = '#110b0f'; ctx.fillRect(232, pl.y - 2, 54, 7);
+            ctx.fillStyle = '#3a2418'; ctx.fillRect(232, pl.y, 3, 7); ctx.fillRect(283, pl.y, 3, 7);
+        }
+        if (capRampa) {
+            const y0 = Math.max(capRampa.y0 + 6, 178);
+            ctx.save();
+            ctx.strokeStyle = '#2a1812'; ctx.lineWidth = 15; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(capRampa.x0, y0); ctx.lineTo(capRampa.x1, capRampa.y1 - 2); ctx.stroke();
+            ctx.strokeStyle = '#7b5538'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(capRampa.x0, y0); ctx.lineTo(capRampa.x1, capRampa.y1 - 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(214,170,116,0.55)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(capRampa.x0 - 3, y0 - 2); ctx.lineTo(capRampa.x1 - 3, capRampa.y1 - 6); ctx.stroke();
+            ctx.restore();
+        }
+        // palanca metálica con brazo rojo arriba-izquierda
+        const L = A.palanca, tip = puntasPalanca();
+        ctx.fillStyle = '#242a36'; ctx.fillRect(L.x - 12, pl.y - 7, 24, 7);
+        ctx.fillStyle = '#6f7a8d'; ctx.fillRect(L.x - 12, pl.y - 7, 24, 2);
+        ctx.fillStyle = '#3a4252'; ctx.fillRect(L.x - 3, tip.pivotY, 6, pl.y - tip.pivotY);
+        ctx.fillStyle = '#a8b3c6'; ctx.fillRect(L.x - 3, tip.pivotY, 2, pl.y - tip.pivotY);
+        ctx.fillStyle = '#1f2530'; ctx.beginPath(); ctx.arc(tip.pivotX, tip.pivotY, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#9aa6ba'; ctx.beginPath(); ctx.arc(tip.pivotX, tip.pivotY, 3.4, 0, Math.PI * 2); ctx.fill();
+        // brazo rojo
+        ctx.strokeStyle = '#35161c'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tip.pivotX, tip.pivotY); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+        ctx.strokeStyle = '#c8323a'; ctx.lineWidth = 5.2;
+        ctx.beginPath(); ctx.moveTo(tip.pivotX, tip.pivotY); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,130,120,0.65)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(tip.pivotX - 1, tip.pivotY - 1); ctx.lineTo(tip.x - 1, tip.y - 1); ctx.stroke();
+        // empuñadura roja
+        ctx.fillStyle = '#8d1f2a'; ctx.beginPath(); ctx.arc(tip.x, tip.y, 7.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e04a4f'; ctx.beginPath(); ctx.arc(tip.x - 0.5, tip.y - 0.8, 5.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,180,166,0.65)'; ctx.beginPath(); ctx.arc(tip.x - 2.2, tip.y - 2.4, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function dibujarCeboCapitan(t) {
+        const Z = ARENA_CAPITAN.zonaCebo, suelo = arena.suelo.y;
+        const enAviso = jefe.estado === 'baitTele' || jefe.estado === 'stepBarrage';
+        const pul = 0.5 + 0.5 * Math.sin(t * 5);
+        const rep = enAviso ? 0.85 : 0.42;
+        const gl = ctx.createLinearGradient(0, suelo - 14, 0, suelo + 8);
+        gl.addColorStop(0, 'rgba(255,214,120,0)');
+        gl.addColorStop(0.75, `rgba(255,214,120,${(rep * (0.28 + 0.25 * pul)).toFixed(3)})`);
+        gl.addColorStop(1, 'rgba(255,214,120,0)');
+        ctx.fillStyle = gl; ctx.fillRect(Z.x0, suelo - 14, Z.x1 - Z.x0, 22);
+        // huellas luminosas: solo durante el primer ciclo (guiaCebo)
+        if (jefe.guiaCebo) {
+            const xs = [238, 255, 272, 289];
+            for (let k = 0; k < xs.length; k++) {
+                const x = xs[k], y = suelo - 4 + (k % 2 ? 1 : 0);
+                ctx.save(); ctx.translate(x, y); ctx.rotate(k % 2 ? -0.35 : 0.25);
+                ctx.fillStyle = `rgba(255,232,150,${(0.55 + 0.3 * pul).toFixed(3)})`;
+                ctx.beginPath(); ctx.ellipse(0, 0, 4.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = `rgba(255,246,200,${(0.35 + 0.2 * pul).toFixed(3)})`;
+                ctx.beginPath(); ctx.ellipse(-1, -1.5, 2.6, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
+        if (enAviso) {
+            ctx.strokeStyle = `rgba(255,224,130,${(0.4 + 0.35 * pul).toFixed(3)})`; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(Z.x0, suelo - 1); ctx.lineTo(Z.x1, suelo - 1); ctx.stroke(); ctx.setLineDash([]);
+        }
+    }
+
+    function dibujarCajaCapitan(t) {
+        const c = ARENA_CAPITAN.caja;
+        if (jefe.cajaViva !== false) {
+            ctx.fillStyle = 'rgba(12,9,14,0.35)'; ctx.beginPath(); ctx.ellipse(c.x + c.w / 2, c.y + c.h + 2, c.w / 2 + 4, 5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#6b452e'; ctx.fillRect(c.x, c.y, c.w, c.h);
+            ctx.fillStyle = '#8a5d3c'; ctx.fillRect(c.x, c.y, c.w, 4);
+            ctx.fillStyle = '#4a2d1e'; ctx.fillRect(c.x, c.y + c.h - 4, c.w, 4);
+            ctx.strokeStyle = 'rgba(46,27,18,0.65)'; ctx.lineWidth = 1.5;
+            for (let y = c.y + 10; y < c.y + c.h; y += 10) { ctx.beginPath(); ctx.moveTo(c.x, y); ctx.lineTo(c.x + c.w, y); ctx.stroke(); }
+            ctx.strokeStyle = '#3a2217'; ctx.lineWidth = 3; ctx.strokeRect(c.x + 1.5, c.y + 1.5, c.w - 3, c.h - 3);
+            ctx.strokeStyle = 'rgba(58,34,23,0.75)'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(c.x + 4, c.y + 4); ctx.lineTo(c.x + c.w - 4, c.y + c.h - 4); ctx.moveTo(c.x + c.w - 4, c.y + 4); ctx.lineTo(c.x + 4, c.y + c.h - 4); ctx.stroke();
+            ctx.fillStyle = '#8f96a4';
+            for (const [nx, ny] of [[c.x + 4, c.y + 4], [c.x + c.w - 4, c.y + 4], [c.x + 4, c.y + c.h - 4], [c.x + c.w - 4, c.y + c.h - 4]]) { ctx.beginPath(); ctx.arc(nx, ny, 1.8, 0, Math.PI * 2); ctx.fill(); }
+            const dano = CFG_CAPITAN.CAJA_VIDA - (jefe.cajaVida != null ? jefe.cajaVida : CFG_CAPITAN.CAJA_VIDA);
+            if (dano > 0) {
+                ctx.strokeStyle = 'rgba(22,12,10,0.8)'; ctx.lineWidth = 1.4;
+                for (let k = 0; k < dano; k++) {
+                    const sx = c.x + 6 + ((k * 13) % 28), sy = c.y + 6 + ((k * 17) % 24);
+                    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 5, sy + 6); ctx.lineTo(sx + 2, sy + 11); ctx.stroke();
+                }
+            }
+        } else {
+            // restos de la caja rota (no sólidos)
+            ctx.fillStyle = '#4a2d1e'; ctx.fillRect(c.x + 2, c.y + c.h - 5, 16, 4); ctx.fillRect(c.x + 18, c.y + c.h - 4, 18, 3);
+            ctx.fillStyle = '#755038'; ctx.fillRect(c.x + 8, c.y + c.h - 8, 12, 2);
+            ctx.save(); ctx.translate(c.x + 30, c.y + c.h - 6); ctx.rotate(-0.35); ctx.fillRect(-8, -2, 16, 3); ctx.restore();
+        }
+    }
+
+    function dibujarPlataformaCapitan(t) {
+        const pc = ARENA_CAPITAN.plataformaCapitan;
+        ctx.fillStyle = '#221a26'; ctx.fillRect(pc.x + 10, pc.y + pc.h, pc.w - 20, 10);
+        ctx.fillStyle = '#2e2020'; ctx.fillRect(pc.x + 12, pc.y + pc.h, 8, 60);
+        ctx.fillStyle = '#4a3024'; ctx.fillRect(pc.x, pc.y, pc.w, pc.h);
+        ctx.fillStyle = '#7a5438'; ctx.fillRect(pc.x, pc.y, pc.w, 4);
+        ctx.fillStyle = '#9a704b'; ctx.fillRect(pc.x, pc.y, pc.w, 1.5);
+        ctx.fillStyle = '#2c1c16'; ctx.fillRect(pc.x, pc.y + pc.h - 4, pc.w, 4);
+        for (let x = pc.x + 20; x < pc.x + pc.w; x += 26) { ctx.fillStyle = 'rgba(34,20,16,0.45)'; ctx.fillRect(x, pc.y + 5, 2, pc.h - 9); }
+        ctx.fillStyle = '#2a1c18'; ctx.beginPath(); ctx.moveTo(pc.x, pc.y + pc.h); ctx.lineTo(pc.x + 14, pc.y + pc.h); ctx.lineTo(pc.x, pc.y + pc.h + 34); ctx.closePath(); ctx.fill();
+    }
+
+    function dibujarJaulaCapitan(t) {
+        const r = rectJaulaCapitan();
+        const x = r.x, y = r.y, w = r.w, h = r.h;
+        const atrapada = jefe.jaulaEstado === 'atrapada';
+        ctx.save();
+        ctx.fillStyle = '#3b2c26'; ctx.fillRect(x, y, w, 10); ctx.fillRect(x, y + h - 10, w, 10);
+        ctx.fillStyle = '#7c6548'; ctx.fillRect(x + 2, y + 2, w - 4, 3); ctx.fillRect(x + 2, y + h - 9, w - 4, 3);
+        for (let k = 1; k < 8; k++) {
+            const bx = x + (w * k) / 8;
+            ctx.fillStyle = 'rgba(26,18,22,0.85)'; ctx.fillRect(bx - 2, y + 8, 4, h - 16);
+            ctx.fillStyle = atrapada ? '#f2cc74' : '#927e5d'; ctx.fillRect(bx - 1, y + 8, 2, h - 16);
+        }
+        ctx.fillStyle = 'rgba(40,28,24,0.75)';
+        ctx.fillRect(x + 3, y + h * 0.34, w - 6, 3);
+        ctx.fillRect(x + 3, y + h * 0.68, w - 6, 3);
+        ctx.fillStyle = '#c9b07a';
+        for (const px of [x + 8, x + w - 8]) {
+            ctx.beginPath(); ctx.arc(px, y + 5, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(px, y + h - 5, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = '#9b855a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x + w / 2, y - 2, 5, Math.PI, 0); ctx.stroke();
+        if (atrapada) {
+            const pul = 0.5 + 0.5 * Math.sin(t * 10);
+            ctx.fillStyle = `rgba(255,214,110,${(0.35 + 0.3 * pul).toFixed(3)})`;
+            ctx.fillRect(x + 8, y + h - 22, w - 16, 4);
+        }
+        ctx.restore();
     }
 
     function dibujarEscalonesCapitan(t) {
         if (!jefe || jefe.tipo !== 'capitan') return;
         for (const e of (jefe.escalones || [])) {
             if (e.estado === 'vuelo') {
-                const k = Math.max(0, Math.min(1, e.t / CFG_CAPITAN.ESCALON_VUELO));
-                const px = e.x0 + (e.x + e.w / 2 - e.x0) * k, py = e.y0 + (e.y + e.h / 2 - e.y0) * k;
-                if (dardosJefeImg.complete && dardosJefeImg.naturalWidth) ctx.drawImage(dardosJefeImg, 3 * 48, 0, 48, 48, px - 24, py - 24, 48, 48);
-                else { ctx.fillStyle = '#96683e'; ctx.fillRect(px - 14, py - 2, 28, 4); }
+                const pos = posEscalonCapitan(e);
+                const ang = Math.atan2(pos.y - e.y0, pos.x - e.x0);
+                ctx.strokeStyle = 'rgba(255,214,140,0.35)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(pos.x + Math.cos(ang) * 20, pos.y + Math.sin(ang) * 20); ctx.stroke();
+                ctx.save(); ctx.translate(pos.x, pos.y); ctx.rotate(ang);
+                // dardo grueso en vuelo (vectorial: forma distinta, plumas naranjas y banda blanca)
+                ctx.fillStyle = '#2a1610'; ctx.fillRect(-18, -4.5, 35, 9);
+                ctx.fillStyle = '#a96c3d'; ctx.fillRect(-17, -3.5, 33, 7);
+                ctx.fillStyle = '#d19a62'; ctx.fillRect(-17, -3.5, 33, 2);
+                ctx.fillStyle = '#f4f1e8'; ctx.fillRect(7, -5, 4, 10);
+                ctx.fillStyle = '#d96a22'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(25, -9); ctx.lineTo(20, 0); ctx.lineTo(25, 9); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#f28c3a'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(23, -6); ctx.lineTo(20, 0); ctx.lineTo(23, 6); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#d6dde8'; ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(-13, -5); ctx.lineTo(-13, 5); ctx.closePath(); ctx.fill();
+                ctx.restore();
                 continue;
             }
-            if (e.estado !== 'clavado') continue;
+            if (e.estado !== 'clavado' && e.estado !== 'temblando') continue;
+            const temblando = e.estado === 'temblando';
+            const jx = temblando ? Math.sin(t * 65 + e.idx * 1.7) * 1.6 : 0;
+            const jy = temblando ? Math.cos(t * 53 + e.idx) * 1.0 : 0;
             const parpadea = e.aviso && Math.floor(t * 12) % 2 === 0;
             ctx.save();
-            if (parpadea) ctx.globalAlpha = 0.5;
-            // escalón de madera + dardo clavado en la pared
-            ctx.fillStyle = e.aviso ? '#b08050' : '#8f6040';
-            ctx.fillRect(e.x, e.y, e.w, e.h);
-            ctx.fillStyle = 'rgba(255, 226, 186, 0.4)'; ctx.fillRect(e.x, e.y, e.w, 2.5);
-            ctx.strokeStyle = '#44291a'; ctx.lineWidth = 1.6; ctx.strokeRect(e.x + 0.5, e.y + 0.5, e.w - 1, e.h - 1);
-            if (dardosJefeImg.complete && dardosJefeImg.naturalWidth) {
-                ctx.drawImage(dardosJefeImg, (e.aviso ? 5 : 4) * 48, 0, 48, 48, e.x - 12, e.y - 20, 48, 48);
-            } else {
-                ctx.fillStyle = '#d8dee8'; ctx.fillRect(e.x - 8, e.y + 2, 10, 3);
-            }
-            // chispita de aviso si va a desaparecer
+            ctx.translate(jx, jy);
+            if (parpadea) ctx.globalAlpha = 0.55;
             if (e.aviso) {
-                const pul = 0.5 + 0.5 * Math.sin(t * 14);
-                ctx.fillStyle = `rgba(255, 224, 120, ${(0.4 + 0.5 * pul).toFixed(3)})`;
-                ctx.beginPath(); ctx.arc(e.x + e.w / 2, e.y - 12 - pul * 3, 2.6, 0, Math.PI * 2); ctx.fill();
+                const pul = 0.5 + 0.5 * Math.sin(t * 14 + e.idx);
+                ctx.fillStyle = `rgba(255,150,70,${(0.18 + 0.22 * pul).toFixed(3)})`;
+                ctx.fillRect(e.x - 4, e.y - 4, e.w + 8, e.h + 8);
+                ctx.strokeStyle = `rgba(255,226,150,${(0.5 + 0.4 * pul).toFixed(3)})`; ctx.lineWidth = 1.5;
+                ctx.strokeRect(e.x - 2.5, e.y - 2.5, e.w + 5, e.h + 5);
             }
+            const cy = e.y + e.h / 2;
+            // asta de madera dentro del rectángulo sólido
+            ctx.fillStyle = '#2a1610'; ctx.fillRect(e.x + 2, cy - 4.5, e.w - 2, 9);
+            ctx.fillStyle = '#9a6238'; ctx.fillRect(e.x + 2, cy - 3.5, e.w - 2, 7);
+            ctx.fillStyle = '#c79158'; ctx.fillRect(e.x + 2, cy - 3.5, e.w - 2, 2);
+            // punta metálica clavada en la pared izquierda
+            ctx.fillStyle = '#1f1414'; ctx.beginPath(); ctx.moveTo(e.x - 5, cy); ctx.lineTo(e.x + 8, cy - 6); ctx.lineTo(e.x + 8, cy + 6); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#cfd7e3'; ctx.beginPath(); ctx.moveTo(e.x - 3, cy); ctx.lineTo(e.x + 7, cy - 4.5); ctx.lineTo(e.x + 7, cy + 4.5); ctx.closePath(); ctx.fill();
+            // banda blanca
+            ctx.fillStyle = '#f4f1e8'; ctx.fillRect(e.x + e.w - 20, cy - 5.5, 5, 11);
+            ctx.fillStyle = '#c9c4b6'; ctx.fillRect(e.x + e.w - 20, cy + 2, 5, 2);
+            // plumas naranjas grandes a la derecha
+            ctx.fillStyle = '#d96a22'; ctx.beginPath(); ctx.moveTo(e.x + e.w - 15, cy); ctx.lineTo(e.x + e.w + 4, cy - 10); ctx.lineTo(e.x + e.w - 1, cy); ctx.lineTo(e.x + e.w + 4, cy + 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#f28c3a'; ctx.beginPath(); ctx.moveTo(e.x + e.w - 15, cy); ctx.lineTo(e.x + e.w + 1, cy - 7); ctx.lineTo(e.x + e.w - 1, cy); ctx.lineTo(e.x + e.w + 1, cy + 7); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#5c2c12'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(e.x + e.w - 13, cy); ctx.lineTo(e.x + e.w + 2, cy - 6); ctx.moveTo(e.x + e.w - 13, cy); ctx.lineTo(e.x + e.w + 2, cy + 6); ctx.stroke();
+            ctx.strokeStyle = '#2a1610'; ctx.lineWidth = 1.4; ctx.strokeRect(e.x + 2, cy - 4.5, e.w - 2, 9);
+            // cara superior sólida
+            ctx.fillStyle = 'rgba(255,236,196,0.55)'; ctx.fillRect(e.x + 3, e.y, e.w - 5, 1.6);
             ctx.restore();
         }
     }
@@ -1324,52 +1712,213 @@
         for (const d of (jefe.dardos || [])) {
             if (!d.alive) continue;
             const f = d.tipo === 'alto' ? 1 : d.tipo === 'bajo' ? 2 : 0;
-            // estela
-            ctx.fillStyle = 'rgba(255,255,255,0.28)';
-            ctx.fillRect(d.x + 16, d.y - 1, 16, 2);
+            // estela clara
+            const grad = ctx.createLinearGradient(d.x + 6, d.y, d.x + 42, d.y);
+            grad.addColorStop(0, 'rgba(236,246,255,0.68)');
+            grad.addColorStop(1, 'rgba(236,246,255,0)');
+            ctx.strokeStyle = grad; ctx.lineWidth = 3; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(d.x + 6, d.y); ctx.lineTo(d.x + 42, d.y); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(d.x + 9, d.y - 3); ctx.lineTo(d.x + 30, d.y - 3); ctx.stroke();
             if (dardosJefeImg.complete && dardosJefeImg.naturalWidth) {
                 ctx.drawImage(dardosJefeImg, f * 48, 0, 48, 48, Math.round(d.x) - 24, Math.round(d.y) - 24, 48, 48);
             } else {
-                ctx.fillStyle = f === 1 ? '#7db8e8' : f === 2 ? '#ef9a5a' : '#d8c8a0';
-                ctx.fillRect(Math.round(d.x) - 14, Math.round(d.y) - 2, 26, 4);
+                ctx.strokeStyle = '#2a1610'; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(d.x - 12, d.y); ctx.lineTo(d.x + 12, d.y); ctx.stroke();
+                ctx.strokeStyle = f === 1 ? '#8bc4f0' : f === 2 ? '#e8a060' : '#d8c8a0'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(d.x - 12, d.y); ctx.lineTo(d.x + 12, d.y); ctx.stroke();
+                ctx.fillStyle = '#d6dde8'; ctx.beginPath(); ctx.moveTo(d.x - 18, d.y); ctx.lineTo(d.x - 11, d.y - 3.5); ctx.lineTo(d.x - 11, d.y + 3.5); ctx.closePath(); ctx.fill();
             }
+        }
+    }
+
+    function dibujarAstillasCapitan(t) {
+        if (!jefe || jefe.tipo !== 'capitan') return;
+        for (const s of (jefe.astillas || [])) {
+            if (s.estado === 'sombra') {
+                const k = Math.min(1, (s.t || 0) / CFG_CAPITAN.ASTILLA_AVISO);
+                const pul = 0.5 + 0.5 * Math.sin(t * 16);
+                ctx.fillStyle = `rgba(14,10,12,${(0.25 + 0.35 * k).toFixed(3)})`;
+                ctx.beginPath(); ctx.ellipse(s.x, 389, 4 + 8 * k, 2 + 3 * k, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = `rgba(255,170,90,${(0.4 + 0.4 * pul).toFixed(3)})`; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.ellipse(s.x, 389, 4 + 8 * k, 2 + 3 * k, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = `rgba(255,214,130,${(0.35 + 0.35 * pul).toFixed(3)})`;
+                const ty = 346 - 6 * Math.sin(k * Math.PI);
+                ctx.beginPath(); ctx.moveTo(s.x, ty); ctx.lineTo(s.x - 5, ty + 10); ctx.lineTo(s.x + 5, ty + 10); ctx.closePath(); ctx.fill();
+            } else if (s.estado === 'cae') {
+                ctx.fillStyle = 'rgba(14,10,12,0.3)'; ctx.beginPath(); ctx.ellipse(s.x, 389, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(255,220,170,0.25)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(s.x, s.y - 22); ctx.lineTo(s.x, s.y - 8); ctx.stroke();
+                ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(t * 18 + s.x);
+                ctx.fillStyle = '#2a1610'; ctx.fillRect(-5.5, -9.5, 11, 19);
+                ctx.fillStyle = '#a36a3c'; ctx.fillRect(-4.5, -8.5, 9, 17);
+                ctx.fillStyle = '#d6a066'; ctx.fillRect(-4.5, -8.5, 3, 17);
+                ctx.fillStyle = '#f0e6d2'; ctx.fillRect(-4.5, -1, 9, 2.2);
+                ctx.strokeStyle = '#2a1610'; ctx.lineWidth = 1.2; ctx.strokeRect(-4.5, -8.5, 9, 17);
+                ctx.restore();
+            }
+        }
+    }
+
+    function dibujarBarrilCapitan(x, y, r, rot) {
+        ctx.save(); ctx.translate(x, y);
+        ctx.fillStyle = '#24161a'; ctx.beginPath(); ctx.arc(0, 0, r + 2, 0, Math.PI * 2); ctx.fill();
+        ctx.rotate(rot);
+        ctx.fillStyle = '#7a5130'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#3d2516'; ctx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+            const a = k * Math.PI / 4;
+            ctx.beginPath(); ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(-Math.cos(a) * r, -Math.sin(a) * r); ctx.stroke();
+        }
+        ctx.strokeStyle = '#9aa4b4'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#5d6675'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, r - 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,220,170,0.25)'; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.35, r * 0.18, -0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e2c58a'; ctx.beginPath(); ctx.arc(r * 0.55, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    function dibujarBarrilesCapitan(t) {
+        if (!jefe || jefe.tipo !== 'capitan') return;
+        for (const b of (jefe.barriles || [])) {
+            if (b.estado === 'aviso') {
+                const k = Math.min(1, (b.t || 0) / CFG_CAPITAN.BARRIL_AVISO);
+                const pul = 0.5 + 0.5 * Math.sin(t * 18);
+                ctx.fillStyle = `rgba(12,9,12,${(0.28 + 0.3 * k).toFixed(3)})`;
+                ctx.beginPath(); ctx.ellipse(b.x, 389, 10 + 10 * k, 4 + 3 * k, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = `rgba(255,150,80,${(0.35 + 0.4 * pul).toFixed(3)})`; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.ellipse(b.x, 389, 10 + 10 * k, 4 + 3 * k, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.save(); ctx.globalAlpha = 0.32 + 0.3 * k;
+                dibujarBarrilCapitan(b.x, 390 - b.radio - (1 - k) * 18, b.radio, 0);
+                ctx.restore();
+            } else if (b.estado === 'rueda') {
+                ctx.fillStyle = 'rgba(12,9,12,0.32)'; ctx.beginPath(); ctx.ellipse(b.x, 389, b.radio, 5, 0, 0, Math.PI * 2); ctx.fill();
+                dibujarBarrilCapitan(b.x, b.y, b.radio, -b.x / b.radio);
+            }
+        }
+    }
+
+    function dibujarTelegrafiasCapitan(t) {
+        if (!jefe || jefe.tipo !== 'capitan') return;
+        const drawLane = (y, color, prog) => {
+            if (y == null) return;
+            const alpha = 0.26 + 0.36 * (0.5 + 0.5 * Math.sin(t * 26));
+            ctx.save();
+            ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2.2; ctx.setLineDash([7, 5]);
+            ctx.beginPath(); ctx.moveTo(176, y); ctx.lineTo(648, y); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = Math.min(1, alpha + 0.2); ctx.fillStyle = color;
+            ctx.beginPath(); ctx.moveTo(176, y); ctx.lineTo(188, y - 5); ctx.lineTo(188, y + 5); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.arc(648, y, 3.2, 0, Math.PI * 2); ctx.fill();
+            const p = Math.max(0, Math.min(1, prog || 0));
+            ctx.globalAlpha = 0.85; ctx.fillRect(654, y - 1.5, 22 * p, 3);
+            ctx.strokeStyle = 'rgba(10,8,14,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(654, y - 1.5, 22, 3);
+            ctx.restore();
+        };
+        const e = jefe.estado;
+        if (e === 'aimedTele') drawLane(jefe.lane, '#ffd166', (jefe.estadoT || 0) / CFG_CAPITAN.TELEGRAFIA);
+        else if (e === 'aimedBurst' && jefe.rafagaFase === 1) drawLane(jefe.lane, '#ff9f5a', (jefe.reaimT || 0) / CFG_CAPITAN.REAIM_TELEGRAFIA);
+        else if (e === 'doubleTele') {
+            drawLane(jefe.laneAlto, '#ffd166', (jefe.estadoT || 0) / CFG_CAPITAN.TELEGRAFIA);
+            drawLane(jefe.laneBajo, '#ff9f5a', (jefe.estadoT || 0) / CFG_CAPITAN.TELEGRAFIA);
+        } else if (e === 'punishTele') drawLane(jefe.lane, '#ff7c7c', (jefe.estadoT || 0) / CFG_CAPITAN.TELEGRAFIA_CORTA);
+        else if (e === 'special' && (jefe.fase === 1 || jefe.fase === 3) && jefe.estadoT < CFG_CAPITAN.TELEGRAFIA_CORTA) {
+            drawLane(jefe.especialLane, '#ff7c7c', (jefe.estadoT || 0) / CFG_CAPITAN.TELEGRAFIA_CORTA);
         }
     }
 
     function frameCapitan(t) {
         const A = CAPITAN.anim;
-        const clave = A[jefe.estado] ? jefe.estado : 'guardia';
-        const a = A[clave];
+        const F = CFG_CAPITAN.FASES[(jefe.fase || 1) - 1] || CFG_CAPITAN.FASES[0];
+        const e = jefe.estado;
+        let clave = 'guardia';
+        if (e === 'aimedBurst' || e === 'punishBurst') clave = 'rafaga';
+        else if (e === 'doubleLane1' || e === 'doubleGap' || e === 'doubleLane2') clave = 'doble';
+        else if (e === 'special') clave = F.especial === 'rafagaCorta' ? 'rafaga' : 'doble';
+        else if (e === 'stepBarrage') clave = 'escalon';
+        else if (e === 'sinAire') clave = 'sinAire';
+        else if (e === 'recover') clave = 'recupera';
+        else if (e === 'derrota') clave = 'derrota';
+        const a = A[clave] || A.guardia;
         let col;
-        if (jefe.estado === 'derrota') col = Math.min(a.n - 1, Math.floor((jefe.derrotaT || 0) * a.fps));
-        else if (jefe.estado === 'recupera') col = Math.min(a.n - 1, Math.floor((jefe.estadoT || 0) / CFG_CAPITAN.RECUPERA * a.n));
-        else if (jefe.estado === 'guardia' || jefe.estado === 'sinAire') col = Math.floor(t * a.fps) % a.n;
-        else col = Math.floor((jefe.estadoT || 0) * a.fps) % a.n;
+        if (e === 'derrota') col = Math.min(a.n - 1, Math.floor(Math.min(1, (jefe.derrotaT || 0) / CFG_CAPITAN.DERROTA) * a.n));
+        else if (e === 'recover') col = Math.min(a.n - 1, Math.floor(Math.min(1, (jefe.estadoT || 0) / CFG_CAPITAN.DUR_RECUPERA) * a.n));
+        else if (e === 'palanca' || e === 'jaulaCae' || e === 'atrapado' || e === 'reponiendo') col = 0;
+        else if (e === 'intro') col = Math.floor((jefe.estadoT || t) * 4) % a.n;
+        else col = Math.floor(Math.max(0, jefe.estadoT || 0) * a.fps) % a.n;
         return { fila: a.fila, col };
     }
 
     function dibujarCapitan(t) {
         if (!jefe || jefe.tipo !== 'capitan') return;
         const { fila, col } = frameCapitan(t);
-        // halo cuando está sin aire (ventana para escalar)
+        const bx = Math.round(jefe.x), by = Math.round(jefe.y);
+        ctx.fillStyle = 'rgba(10,8,14,0.3)';
+        ctx.beginPath(); ctx.ellipse(bx, by + 1, 48, 7, 0, 0, Math.PI * 2); ctx.fill();
         if (jefe.estado === 'sinAire') {
             const pul = 0.5 + 0.5 * Math.sin(t * 7);
-            ctx.fillStyle = `rgba(176, 124, 242, ${(0.10 + 0.10 * pul).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(jefe.x, jefe.y - 46, 62, 58, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = `rgba(170,116,238,${(0.12 + 0.10 * pul).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(bx, by - 52, 64, 58, 0, 0, Math.PI * 2); ctx.fill();
         }
+        let mx = 0, my = 0;
+        if (jefe.estado === 'intro') { mx = Math.sin(t * 23) * 1.6; my = -Math.abs(Math.sin(t * 12)) * 2.2; }
+        if (jefe.estado === 'atrapado' && jefe.estadoT > 1.1) { mx = Math.sin(t * 55) * 1.5; }
         ctx.save();
-        ctx.translate(Math.round(jefe.x), Math.round(jefe.y));
+        ctx.translate(bx + mx, by + my);
         ctx.scale(CAPITAN.escala, CAPITAN.escala);
         if (capitanImg.complete && capitanImg.naturalWidth) {
             ctx.drawImage(capitanImg, col * 96, fila * 96, 96, 96, -48, -90, 96, 96);
         } else {
             const colBody = jefe.estado === 'sinAire' || jefe.estado === 'derrota' ? '#9666c4' : '#4abeb0';
             ctx.fillStyle = colBody; ctx.beginPath(); ctx.ellipse(0, -28, 24, 26, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#345c9e'; ctx.fillRect(-22, -48, 44, 9);
+            ctx.fillStyle = '#c8323a'; ctx.beginPath(); ctx.moveTo(-24, -42); ctx.lineTo(22, -48); ctx.lineTo(28, -32); ctx.lineTo(-22, -26); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#8d1f2a'; ctx.beginPath(); ctx.moveTo(-24, -34); ctx.lineTo(-38, -22); ctx.lineTo(-28, -20); ctx.closePath(); ctx.fill();
             ctx.fillStyle = '#9c6a40'; ctx.fillRect(-46, -34, 36, 7);
             ctx.fillStyle = '#fcf8f0'; ctx.beginPath(); ctx.arc(-9, -30, 5, 0, Math.PI * 2); ctx.arc(8, -30, 5, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#1e1824'; ctx.beginPath(); ctx.arc(-9, -30, 2.3, 0, Math.PI * 2); ctx.arc(8, -30, 2.3, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.restore();
+        // jadeo en Sin aire
+        if (jefe.estado === 'sinAire') {
+            const pul = (t * 1.6) % 1;
+            ctx.fillStyle = `rgba(214,190,246,${(0.5 * (1 - pul)).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(bx - 44 - pul * 14, by - 54 - pul * 8, 4 + pul * 3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(bx - 54 - pul * 16, by - 62 - pul * 10, 2.6 + pul * 2, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+
+    function dibujarIntroCapitan(t) {
+        if (!jefe || jefe.tipo !== 'capitan' || jefe.estado !== 'intro') return;
+        const pul = 0.5 + 0.5 * Math.sin(t * 7);
+        const jr = rectJaulaCapitan();
+        const L = ARENA_CAPITAN.palanca;
+        ctx.save();
+        // destaca la jaula
+        ctx.strokeStyle = `rgba(255,220,120,${(0.55 + 0.35 * pul).toFixed(3)})`; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+        ctx.strokeRect(jr.x - 6, jr.y - 6, jr.w + 12, jr.h + 12);
+        ctx.setLineDash([]);
+        const fy = jr.y - 22 - Math.sin(t * 6) * 3;
+        ctx.fillStyle = `rgba(255,224,132,${(0.7 + 0.25 * pul).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(jr.x + jr.w / 2, fy + 12); ctx.lineTo(jr.x + jr.w / 2 - 8, fy); ctx.lineTo(jr.x + jr.w / 2 + 8, fy); ctx.closePath(); ctx.fill();
+        // destaca la palanca
+        ctx.strokeStyle = `rgba(255,220,120,${(0.5 + 0.35 * pul).toFixed(3)})`; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+        ctx.strokeRect(L.x - 26, 136, 52, 44);
+        ctx.setLineDash([]);
+        const fy2 = 122 - Math.sin(t * 6 + 1) * 3;
+        ctx.fillStyle = `rgba(255,224,132,${(0.7 + 0.25 * pul).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(L.x, fy2 + 12); ctx.lineTo(L.x - 8, fy2); ctx.lineTo(L.x + 8, fy2); ctx.closePath(); ctx.fill();
+        // bocadillo de risa del Capitán
+        const bx = 548, by = 56 + Math.sin(t * 9) * 2;
+        ctx.fillStyle = 'rgba(20,14,26,0.86)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, 90, 32, 8); else ctx.rect(bx, by, 90, 32);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffd166'; ctx.font = 'italic bold 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('¡JA JA JA!', bx + 45, by + 16);
+        ctx.beginPath(); ctx.moveTo(bx + 72, by + 31); ctx.lineTo(bx + 84, by + 45); ctx.lineTo(bx + 58, by + 31); ctx.closePath();
+        ctx.fillStyle = 'rgba(20,14,26,0.86)'; ctx.fill(); ctx.strokeStyle = '#ffd166'; ctx.stroke();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.restore();
     }
 
@@ -1381,7 +1930,108 @@
         ctx.fillStyle = '#8cc4a8'; ctx.beginPath(); ctx.ellipse(120, 440, 260, 110, 0, Math.PI, Math.PI * 2); ctx.fill();
     }
 
+    // HUD mínimo del Jefe 5: solo corazones, 3 iconos de jaula (avances) y barra de aire del Capitán.
+    function dibujarCorazonHUD(cx, cy, s, lleno) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.38);
+        ctx.bezierCurveTo(-s * 1.25, -s * 0.25, -s * 0.55, -s * 1.15, 0, -s * 0.45);
+        ctx.bezierCurveTo(s * 0.55, -s * 1.15, s * 1.25, -s * 0.25, 0, s * 0.38);
+        ctx.closePath();
+        ctx.fillStyle = lleno ? '#ff5f6d' : 'rgba(20,16,28,0.68)';
+        ctx.fill();
+        ctx.strokeStyle = lleno ? '#5a1720' : 'rgba(230,230,245,0.42)';
+        ctx.lineWidth = 2; ctx.stroke();
+        if (lleno) {
+            ctx.fillStyle = 'rgba(255,214,214,0.55)';
+            ctx.beginPath(); ctx.ellipse(-s * 0.38, -s * 0.42, s * 0.2, s * 0.13, -0.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function dibujarIconoJaulaHUD(cx, cy, s, lleno, t) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.strokeStyle = lleno ? '#ffe08a' : 'rgba(230,230,245,0.45)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -s * 1.02, s * 0.28, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = lleno ? 'rgba(255,209,102,0.95)' : 'rgba(20,16,28,0.68)';
+        ctx.fillRect(-s * 0.82, -s * 0.78, s * 1.64, s * 1.55);
+        ctx.strokeStyle = lleno ? '#8a4b12' : 'rgba(230,230,245,0.45)'; ctx.lineWidth = 2;
+        ctx.strokeRect(-s * 0.82, -s * 0.78, s * 1.64, s * 1.55);
+        ctx.strokeStyle = lleno ? '#6b3a10' : 'rgba(230,230,245,0.4)'; ctx.lineWidth = 1.4;
+        for (const px of [-s * 0.34, 0, s * 0.34]) { ctx.beginPath(); ctx.moveTo(px, -s * 0.72); ctx.lineTo(px, s * 0.7); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(-s * 0.76, -s * 0.12); ctx.lineTo(s * 0.76, -s * 0.12); ctx.moveTo(-s * 0.76, s * 0.32); ctx.lineTo(s * 0.76, s * 0.32); ctx.stroke();
+        if (lleno) {
+            const pul = 0.5 + 0.5 * Math.sin(t * 6 + cx);
+            ctx.fillStyle = `rgba(255,246,200,${(0.5 + 0.4 * pul).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(0, -s * 0.1, s * 0.16, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function dibujarHUDCapitan() {
+        const t = tiempo;
+        for (let k = 0; k < 3; k++) dibujarCorazonHUD(30 + k * 32, 26, 11, k < lives);
+        for (let k = 0; k < 3; k++) dibujarIconoJaulaHUD(132 + k * 34, 26, 10, k < (jefe.avances || 0), t);
+        // barra de aire del Capitán (se vacía en Sin aire y se rellena al recuperarse)
+        const F = CFG_CAPITAN.FASES[(jefe.fase || 1) - 1] || CFG_CAPITAN.FASES[0];
+        let aire = 1, colBar = '#63d8c8', borde = 'rgba(230,246,244,0.55)';
+        if (jefe.estado === 'sinAire') {
+            aire = Math.max(0, Math.min(1, 1 - (jefe.estadoT || 0) / F.sinAire));
+            colBar = '#b47cf2'; borde = '#ecd6ff';
+        } else if (jefe.estado === 'recover') {
+            aire = Math.max(0, Math.min(1, (jefe.estadoT || 0) / CFG_CAPITAN.DUR_RECUPERA));
+            colBar = '#7fd6ff'; borde = 'rgba(220,240,255,0.6)';
+        }
+        const bw = 132, bh = 12, bx = Math.round(W / 2 - bw / 2), by = 18;
+        const pul = 0.5 + 0.5 * Math.sin(t * 10);
+        if (jefe.estado === 'sinAire') {
+            ctx.fillStyle = `rgba(180,124,242,${(0.16 + 0.14 * pul).toFixed(3)})`;
+            ctx.fillRect(bx - 10, by - 8, bw + 20, bh + 16);
+        }
+        // icono de aire (tres trazos ondulados)
+        ctx.save();
+        ctx.strokeStyle = jefe.estado === 'sinAire' ? '#e0c4ff' : '#a8e8dd'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+            const yy = by + 2 + k * 3.5, x0 = bx - 24;
+            ctx.beginPath(); ctx.moveTo(x0, yy); ctx.quadraticCurveTo(x0 + 5, yy - 3, x0 + 10, yy); ctx.quadraticCurveTo(x0 + 14, yy + 2.5, x0 + 17, yy - 1); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(14,12,22,0.72)'; ctx.fillRect(bx, by, bw, bh);
+        const aw = Math.max(0, bw * aire);
+        if (aw > 0) {
+            const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+            grad.addColorStop(0, colBar); grad.addColorStop(1, jefe.estado === 'sinAire' ? '#7a4cc4' : '#3a9d9a');
+            ctx.fillStyle = grad; ctx.fillRect(bx, by, aw, bh);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(bx, by, aw, 3);
+        }
+        ctx.strokeStyle = borde; ctx.lineWidth = jefe.estado === 'sinAire' ? 2 : 1.2;
+        ctx.strokeRect(bx, by, bw, bh);
+        // mensaje transitorio (intro) y banner de victoria; nunca parámetros debug ni controles permanentes
+        if (mensaje && msgT > 0) {
+            ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const tw = ctx.measureText(mensaje).width;
+            const mx = W / 2 - tw / 2 - 14, my = H - 58;
+            ctx.fillStyle = 'rgba(16,14,26,0.78)'; ctx.fillRect(mx, my, tw + 28, 26);
+            ctx.fillStyle = '#f4f1e8'; ctx.fillText(mensaje, W / 2, my + 14);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        }
+        if (jefe.victoria) {
+            let texto;
+            if (pisoCompletado) texto = '¡PISO DE LOS JEFES COMPLETADO! Pulsa Enter para volver a los niveles.';
+            else if (enPiso) texto = `¡${nombreDerrotado('capitan')}!`;
+            else if (modoHistoria && nivelVolver > 0) texto = '¡Capitán Cerbatana derrotado! Volviendo a los niveles...';
+            else texto = `¡${nombreDerrotado('capitan')}! Pulsa R para repetir.`;
+            ctx.font = 'bold 18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const tw = ctx.measureText(texto).width;
+            ctx.fillStyle = 'rgba(16,14,26,0.82)'; ctx.fillRect(W / 2 - tw / 2 - 18, H / 2 - 44, tw + 36, 36);
+            ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - tw / 2 - 18, H / 2 - 44, tw + 36, 36);
+            ctx.fillStyle = '#ffe9a8'; ctx.fillText(texto, W / 2, H / 2 - 26);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        }
+    }
+
     function dibujarHUD() {
+        if (jefe.tipo === 'capitan') { dibujarHUDCapitan(); return; }
         const info = infoJefe(jefe);
         const esRey = jefe.tipo === 'lancero';
         const esMadre = jefe.tipo === 'lanzarrocas';
@@ -1566,8 +2216,9 @@
 
     function draw() {
         ctx.clearRect(0, 0, W, H);
-        const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
-        const oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
+        let ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
+        let oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
+        if (capShake > 0) { ox += (Math.random() - 0.5) * 8; oy += (Math.random() - 0.5) * 8; }
         ctx.save(); ctx.translate(ox, oy);
         if (jefe.tipo === 'lancero') {
             dibujarArena(tiempo);
@@ -1585,11 +2236,20 @@
             dibujarAcidoGuardian(tiempo);
         } else if (jefe.tipo === 'capitan') {
             dibujarArenaCapitan(tiempo);
-            dibujarParedCapitan(tiempo);
-            dibujarPlataformasCapitan(tiempo);
-            dibujarEscalonesCapitan(tiempo);
+            dibujarBalconCapitan(tiempo);
+            dibujarCuerdaCapitan(tiempo);
+            dibujarCeboCapitan(tiempo);
+            dibujarParedYPalancaCapitan(tiempo);
+            dibujarCajaCapitan(tiempo);
+            dibujarPlataformaCapitan(tiempo);
             dibujarCapitan(tiempo);
+            dibujarJaulaCapitan(tiempo);
+            dibujarTelegrafiasCapitan(tiempo);
+            dibujarEscalonesCapitan(tiempo);
+            dibujarAstillasCapitan(tiempo);
+            dibujarBarrilesCapitan(tiempo);
             dibujarDardosCapitan(tiempo);
+            dibujarIntroCapitan(tiempo);
         } else {
             dibujarFondoPrueba();
             bloqueRect(arena.suelo);
@@ -1611,7 +2271,7 @@
     let acc = 0, last = performance.now();
     function loop(now) {
         acc += Math.min(0.1, (now - last) / 1000); last = now;
-        while (acc >= C.DT) { acc -= C.DT; if (freeze > 0) { freeze -= 1; continue; } update(); }
+        while (acc >= C.DT) { acc -= C.DT; if (pausa) { acc = 0; break; } if (freeze > 0) { freeze -= 1; continue; } update(); }
         draw();
         requestAnimationFrame(loop);
     }

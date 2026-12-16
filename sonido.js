@@ -833,6 +833,21 @@
             osc({ f0: 240, f1: 520, dur: 0.3, tipo: 'sine', vol: 0.055, ataque: 0.1 });
         }
 
+        function capitanPalanca() {
+            // chirrido de polea y cuerda que se tensa
+            osc({ f0: 260, f1: 520, dur: 0.18, tipo: 'square', vol: 0.04, ataque: 0.004 });
+            ruido({ dur: 0.16, vol: 0.05, tipo: 'bandpass', f0: 1400, f1: 800, q: 2.0, ataque: 0.01 });
+            osc({ f0: 90, f1: 70, dur: 0.12, tipo: 'sine', vol: 0.07, cuando: 0.03, ataque: 0.004 });
+        }
+
+        function capitanJaula() {
+            // impacto metálico grave de la jaula con eco de cadena
+            osc({ f0: 120, f1: 48, dur: 0.35, tipo: 'sine', vol: 0.16, ataque: 0.002 });
+            osc({ f0: 310, f1: 180, dur: 0.22, tipo: 'triangle', vol: 0.08, ataque: 0.002 });
+            ruido({ dur: 0.25, vol: 0.09, tipo: 'bandpass', f0: 1900, f1: 500, q: 1.6, cuando: 0.01 });
+            osc({ f0: 640, f1: 480, dur: 0.08, tipo: 'triangle', vol: 0.035, cuando: 0.06 });
+        }
+
         function capitanDerrota() {
             // caída cómica + jingle de victoria
             osc({ f0: 520, f1: 110, dur: 0.3, tipo: 'sawtooth', vol: 0.07, ataque: 0.01 });
@@ -1094,7 +1109,7 @@
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
             redAtrapa, redSuelta, tulaRebote, tulaRescate, barrilAviso, barrilLanza, barrilRompe, vientoAviso, vientoRacha,
-            capitanRafaga, capitanDoble, capitanEscalon, dardoEscalonAviso, dardoEscalonRoto, capitanSinAire, capitanRecupera, capitanDerrota,
+            capitanRafaga, capitanDoble, capitanEscalon, dardoEscalonAviso, dardoEscalonRoto, capitanSinAire, capitanRecupera, capitanPalanca, capitanJaula, capitanDerrota,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -1143,7 +1158,7 @@
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
         'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate', 'barrilAviso', 'barrilLanza', 'barrilRompe', 'vientoAviso', 'vientoRacha',
-        'capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanDerrota',
+        'capitanRafaga', 'capitanDoble', 'capitanEscalon', 'dardoEscalonAviso', 'dardoEscalonRoto', 'capitanSinAire', 'capitanRecupera', 'capitanPalanca', 'capitanJaula', 'capitanDerrota',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

@@ -368,101 +368,67 @@ Cada jefe se termina (arte + lógica + escena + sonido + pruebas + pulido) antes
 
 ---
 
-## Jefe 5 — El Capitán Cerbatana
+## Jefe 5 — El Capitán Cerbatana (spec v1.0)
 
-**Idea (de la guía):** jefe de plataformas; evítalo sin golpear, usa el entorno para vencer. El slime solo salta y esquiva, no puede atacar. Ataca con ráfagas de dardos que siguen la altura del slime, dardos escalón que se clavan en la pared de madera y sirven de escalones por 6 segundos, ráfaga doble (5 altos y 5 bajos), y cada 10 segundos se cansa: se pone morado y deja de disparar 3 segundos. Estrategia: esperar «Sin aire» y usar los dardos escalón para subir plataformas y avanzar sin golpearlo.
+**Idea:** jefe de plataformas y puzle ambiental. El slime no puede dañarlo: esquiva ráfagas y especiales, espera «Sin aire», sube por los 4 dardos escalón y tira de la palanca para dejar caer la jaula sobre el Capitán. Tres avances (uno por fase) y victoria.
 
-### Arena propuesta (pantalla fija 800×450)
+### Arena v1.0 (pantalla fija 800×450, suelo y=390, spawn (330,390))
 
-- Sala de escalada con **pared de madera** vertical a la derecha (por ejemplo x=620..700, y=90..450, con tablones y textura de madera) donde se clavan los dardos escalón, y **tres niveles** de avance:
-  - Nivel 0: suelo y plataformas bajas (izquierda/centro).
-  - Nivel 1: plataforma media (izquierda/centro) a la que solo se sube con dardos escalón.
-  - Nivel 2: plataforma alta con la salida/meta (arriba a la izquierda o centro).
-- El Capitán está sobre una plataforma alta a la derecha (x≈700, y≈90) con su cerbatana apuntando a la izquierda; no se le alcanza con saltos normales.
-- **Condición de victoria propuesta (confirmar):** completar **3 avances** (uno por nivel) llegando a la zona de salida/meta superior usando los dardos escalón durante las ventanas «Sin aire». Tras el tercer avance, el Capitán se queda sin aire y se rinde/desploma (derrota). Alternativa más simple: llegar una sola vez a la salida superior. Se implementará con un contador `avances` de 3 fases.
-- **El jugador no puede dañar al jefe:** dash y pisotón no le hacen nada; tocar su cuerpo o su plataforma alta daña al jugador.
+- **Pared de madera izquierda** x=90..170, y=175..390; **plataforma de la palanca** x=170..300, y=175..193; **palanca** (258,160) por contacto; **zona de cebo** x=225..305 sobre el suelo (huellas/luz, no sólida).
+- **Caja de cobertura** x=365..405, y=350..390: sólida, bloquea dardos bajos y se restaura al iniciar ciclo si se rompe.
+- **Plataforma del Capitán** x=650..800, y=190..208 **sin daño**; **cuerpo** x=665..780, y=95..190 único que daña; **jaula** x=650..790, y=15..85 colgando sobre él con cuerda visible a la palanca.
+- Se eliminan las plataformas flotantes y=282/228, la pared derecha x=620..700 y la zona dorada SALIDA; nunca se teletransporta al spawn como recompensa.
+- **4 dardos escalón obligatorios** (abajo→arriba, one-way): [170..222,341..351], [170..214,297..307], [170..222,253..263], [170..214,209..219]; vida 7,0 s, aviso/parpadeo/crujido últimos 1,5 s; al recuperarse el Capitán tiemblan 0,5 s y caen. Visual de dardo grueso con plumas naranjas y banda blanca.
 
-### Movimiento y estados del Capitán
+### Ciclo y fases
 
-| Estado | Duración | Acción | Sale a |
-|---|---|---|---|
-| `guardia` | variable según patrón | Apunta con la cerbatana; ejecuta el patrón de ataques del ciclo | `sinAire` al llegar a 10 s de ciclo activo, o `escalon`/`rafaga` según agenda |
-| `rafaga` | 1.4 s | Dispara **5 dardos** separados 0.16 s; cada dardo fija su `y` en la altura del slime en el momento de salir (clamp al área jugable) y vuela horizontal a 250 px/s | `guardia` |
-| `doble` | 2.2 s | Dispara **5 dardos altos y 5 dardos bajos** alternados (o en dos tandas): los altos a la altura de la cabeza del slime y los bajos a la altura de los pies/plataforma; deja un hueco central para saltar/esquivar | `guardia` |
-| `escalon` | 1.6 s | Dispara 4–5 dardos especiales hacia la pared de madera; al impactar a distintas alturas quedan clavados como **escalones sólidos durante 6 s** | `guardia` |
-| `sinAire` | **3.0 s** | Se cansa: cambia a paleta morada, baja el arma, jadea con gotas de sudor; **no dispara** | `recupera` |
-| `recupera` | 0.5 s | Inhalación profunda, vuelve al color turquesa | `guardia` (nuevo ciclo de 10 s) |
-| `derrota` | 2.0 s | Se desploma sin aire, la cerbatana y el carcaj caen, estrellas y polvo | fin (victoria) |
+- 0,0 → telegrafía **aimed** 0,6 s (carril a pies−26 sobre la superficie bajo el slime) → ráfaga.
+- 2,3 → telegrafía **doble** 0,6 s (carriles pies−28 y pies−5 fijados al telegrafiar) → 2,9 tanda 1 → pausa → tanda 2.
+- 5,4 → **especial**; 7,4 → telegrafía de **cebo** 0,6 s → 8,0 ráfaga de **escalones** de abajo arriba.
+- Si el slime permanece en la zona de cebo (tolera 0,35 s fuera acumulados) se clavan los 4 y al clavarse el 4.º empieza **«Sin aire»**. Si falla al empezar o sale >0,35 s se cancelan los escalones restantes, dispara una ráfaga aimed corta de 3 y vuelve a la telegrafía de cebo (no reinicia el ciclo completo).
+- **«Sin aire»:** 4,2 / 4,0 / 3,6 s; Capitán morado, sin disparar, jadeando; al terminar, recuperación 0,6 s y los escalones restantes tiemblan 0,5 s y caen. La subida completa (~2,4–2,7 s) cabe con ≥0,9 s de margen en F3.
 
-- **Ciclo de ataque (10 s activo + 3 s Sin aire):** el cronómetro de 10 s corre mientras está despierto; cada 10 s entra obligatoriamente en `sinAire` durante 3 s. Patrón sugerido dentro de los 10 s (repetible/alternable):
-  - 0.0 s → `rafaga` (5 dardos)
-  - 2.2 s → pausa breve
-  - 2.8 s → `doble` (5 altos + 5 bajos)
-  - 5.6 s → pausa
-  - 6.2 s → `rafaga` (5 dardos)
-  - 8.0 s → `escalon` (dardos a la pared; quedan clavados ~8.4 s → 14.4 s, cubriendo la ventana Sin aire de 10..13 s)
-  - 10.0 s → `sinAire` (hasta 13.0 s)
-  - 13.0 s → `recupera` y nuevo ciclo.
-- **Dardos normales:** salen de la boca de la cerbatana hacia la izquierda; colisionan con sólidos (desaparecen con astilla/impacto) y con el jugador (−1 corazón, retroceso, invulnerabilidad 1 s). Se pueden esquivar saltando, agachándose en plataformas o cambiando de altura.
-- **Ráfaga doble:** los 5 altos siguen la altura de la cabeza del slime y los 5 bajos la altura de los pies en el momento de cada disparo (o alturas fijas: alta y=150, baja y=330; a ajustar para que siempre exista una rendija esquivabla).
-- **Dardos escalón:** 4–5 proyectiles especiales dirigidos a puntos concretos de la pared de madera; al impactar (sonido de madera, astillas) crean **plataformas sólidas** de ≈28×8 px en ese punto durante **6.0 s**. Parpadean en los últimos 1.5 s y desaparecen con astillas. Sirven de escalones para subir entre niveles.
-- **Sin aire:** cuenta atrás visible (3 s) en el HUD; el Capitán se pone morado (paleta morada) y deja de disparar; es la ventana para trepar por los dardos escalón y avanzar al siguiente nivel.
-- **Avances:** al llegar el slime a la zona de salida de cada nivel se suma `avances` (1→2→3); si es el tercero, `derrota`. Reiniciar con `R` reinicia el jefe completo.
-- **Contacto:** el cuerpo del Capitán o su plataforma alta dañan al jugador si los toca (no se puede subir a golpearlo).
+| Fase | Vel. | Intervalo | Sin aire | Pausa doble | Intervalo escalón | Aimed | Doble | Especial | Astillas |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 330 | 0,20 | 4,2 | 0,50 | 0,40 | 5 | 4+4 altos→bajos | ráfaga corta 3 | impactos 2 y 4 |
+| 2 | 360 | 0,19 | 4,0 | 0,55 | 0,36 | 5 | 4+4 bajos→altos | barril | cada impacto |
+| 3 | 390 | 0,18 | 3,6 | 0,45 | 0,32 | 3 + reapuntado 0,35 + 3 | 5+5 altos→bajos | barril + ráfaga corta 3 | cada impacto |
 
-### Animaciones
+- **Barril:** sombra de aviso 0,6 s, rueda de derecha a izquierda a 190 px/s (radio ≈18), 1 corazón, se esquiva saltando o con dash, se rompe contra la pared izquierda o la caja; nunca durante la subida/Sin aire.
+- **Astillas:** sombra de aviso 0,45 s, caída a 520 px/s, hitbox 10×18, 1 corazón; obligan a moverse dentro de la zona de cebo.
+- **Slime:** hitbox 28×30 de pie y 36×16 aplastado; salto real ≥64 px (~65–69 px con el controlador); daño 1 corazón, empuje 180 px/s horizontal y −160 vertical, invulnerabilidad 1,2 s; los dardos que tocan durante la invulnerabilidad se rompen sin dañar.
+- **Palanca → jaula:** bloquea al slime 0,35 s y lo jala; cuerda tensa; la jaula cae en 0,4 s con sacudida de 4 px durante 0,18 s, polvo y sonido metálico grave; suma 1 avance y cura 1 corazón (máx. 3). En F1/F2 el Capitán queda atrapado 1,6 s, rompe la jaula, la trampilla/rampa devuelve al slime al suelo sin daño (sin teletransporte) y la jaula se repone en 1,0 s antes de la fase siguiente. En F3 la jaula no se rompe: derrota 2,0 s y victoria.
+- **Intro:** máximo 2,0 s, sin daño, el Capitán se ríe, se destacan jaula y palanca y Brisa/Ruperto/Tula reaccionan desde el balcón; el jugador tiene control antes de la primera telegrafía.
+- **Muerte del slime:** reaparece en el spawn con 3 corazones conservando avances y fase; limpia dardos, astillas, barriles y escalones; la jaula vuelve a colgar.
+- **HUD del jugador:** solo corazones, 3 iconos de jaula que se llenan con los avances y barra de aire del Capitán (destacada en «Sin aire»); ocultos «Jefe 1/1», intentos, cronómetro, controles permanentes y parámetros debug.
 
-**Capitán (`jefe_capitan.png`, frames 96×96, ancla pies (48, 90)):**
+### Arte y sonido
 
-| Animación | Frames | Reproducción | Detalle |
-|---|---|---|---|
-| `guardia` | 4 | loop 6 fps | Slime turquesa musculoso gigante con pañuelo azul y pin de calavera, carcaj lleno de dardos a la espalda, cinturón de calavera, cerbatana de madera enorme apuntando a la izquierda; respira y acomoda el arma |
-| `rafaga` | 3 | loop 12 fps durante el disparo | Retroceso corto por cada dardo, mejillas infladas, fogonazo/humo en la boca de la cerbatana, gotas de sudor |
-| `doble` | 3 | loop 12 fps | Alterna inclinación arriba/abajo del arma entre dardos altos y bajos, cejas concentradas |
-| `escalon` | 2 | one-shot 1.6 s | Gira/inclina la cerbatana hacia la pared, dispara dardos más gruesos con plumas grandes |
-| `sinAire` | 4 | loop 6 fps | **Paleta morada**, ojos cerrados/cansados, lengua fuera, gotas de sudor, cerbatana baja, hombros caídos; tres puntitos suspirando |
-| `recupera` | 2 | one-shot 0.5 s | Inhala profundo, pecho inflado, vuelve el color turquesa |
-| `derrota` | 5 | one-shot 12 fps | Se desploma de lado, la cerbatana rueda, los dardos del carcaj salen volando, polvo y estrellas |
-
-**Hojas auxiliares:**
-
-- `dardos_jefe.png`: dardos 48×48 con plumas azules/naranjas (normal, alto, bajo y dardo escalón más grande) + frames de dardo clavado en la pared (2: normal y parpadeo de aviso).
-- `pared_madera.png`: pared de tablones con vetas y marcas de dardos (fondo).
-- `plataformas_capitan.png`: plataformas de los 3 niveles y salida/meta.
-- Efectos: fogonazo en la boca, astillas al clavarse/salir los dardos escalón, sudor en `sinAire`.
-
-### Sonidos
-
-- `capitanRafaga`: ráfaga de 5 «thwip» rápidos con tono ligeramente distinto por dardo.
-- `capitanDoble`: ráfaga más grave y alternada (altos/bajos).
-- `capitanEscalon`: disparo más grueso + «thock» de madera al clavarse cada dardo.
-- `dardoEscalonAviso`: tic metálico cuando el escalón va a desaparecer.
-- `dardoEscalonRoto`: astilla/madera al desaparecer.
-- `capitanSinAire`: resoplido/jadeo que baja de tono (inicio de los 3 s).
-- `capitanRecupera`: inhalación profunda.
-- `capitanDerrota`: caída cómica + jingle de victoria.
+- Capitán turquesa con **pañoleta roja grande** (~115×95 px), sprite `jefe_capitan.png` (5×7 de 96×96, ancla pies (48,90)), paleta morada en «Sin aire»/derrota.
+- Fondo de torre al atardecer oscurecido/desaturado ~20 %, ventanal arqueado con torres lejanas, travesaños que no parecen plataformas, sin lámparas circulares grandes ni cráneo de pared; balcón con Brisa, Ruperto y Tula con reacciones; zona de cebo con huellas/luz (huellas solo el primer ciclo); pared de madera, palanca roja con cuerda, jaula, caja y plataforma del Capitán procedurales.
+- Dardos normales finos con estela clara; dardo grueso distinto con plumas naranjas y banda blanca (`dardos_jefe.png`).
+- Sonidos: `capitanRafaga`, `capitanDoble`, `capitanEscalon`, `dardoEscalonAviso`, `dardoEscalonRoto`, `capitanSinAire`, `capitanRecupera`, `capitanPalanca`, `capitanJaula`, `capitanDerrota`, más `dardoDisparo`/`dardoImpacto`/`dardoGolpe`/`barril*`.
 
 ### Tareas
 
-- [x] **T5-01** Diseño de arena de 3 niveles: pared de madera, plataformas de avance, spawn, salida/meta y posición del Capitán.
-- [x] **T5-02** Lógica en `jefes.js`: ciclo de 10 s activo + 3 s `sinAire`, agenda de ataques, estados y cronómetros.
-- [x] **T5-03** Ráfaga de dardos: 5 dardos siguen la altura del slime al salir; velocidad, colisión con sólidos y jugador.
-- [x] **T5-04** Ráfaga doble: 5 altos + 5 bajos con patrón esquivabla.
-- [x] **T5-05** Dardos escalón: vuelo hacia la pared, creación de plataformas sólidas temporales (6 s), parpadeo final, retirada; integración con `solidAt` para que el slime se pare en ellos.
-- [x] **T5-06** Estado `sinAire`: paleta morada, 3 s sin disparos, indicador en HUD; `recupera` y reinicio de ciclo.
-- [x] **T5-07** Avances/niveles: detección de llegada a la salida de cada nivel, contador 3/3 y derrota del Capitán; el jugador no puede dañarlo (dash/pisotón inofensivos).
-- [x] **T5-08** Contacto jefe/plataforma alta daña al jugador.
-- [x] **T5-09** Arte: `jefe_capitan.png` con las 7 animaciones (incluida paleta morada), `dardos_jefe.png`, `pared_madera.png`, `plataformas_capitan.png` y previews.
-- [x] **T5-10** Efectos: fogonazo, sudor, astillas de madera, parpadeo de escalones, polvo de derrota.
-- [x] **T5-11** Sonidos `capitan*` y de dardos escalón.
-- [x] **T5-12** Escena y HUD: barra/reloj del ciclo (10 s / 3 s), avance 1/3..3/3, mensaje de estrategia inicial.
-- [x] **T5-13** Pruebas `jefes.test.js`: ciclo 10 s + `sinAire` 3 s sin disparos; ráfaga normal = 5 dardos con altura del jugador; doble = 5 altos y 5 bajos; escalón crea plataformas sólidas 6 s y luego desaparecen (a los 6 s exactos); jugador se apoya en un escalón; jefe inmune a dash/pisotón; 3 avances → derrota; `R` reinicia.
-- [x] **T5-14** Prueba de ruta: con los dardos escalón se puede subir de nivel 0→1→2 dentro de la ventana `sinAire` (3 s) con margen.
-- [x] **T5-15** Prueba de esquiva: los patrones de ráfaga/doble dejan siempre al menos una rendija segura.
-- [x] **T5-16** Pulido: orden de ataques legible, aviso de 10 s/3 s, dificultad de apuntado y duración de escalones.
+- [x] **T5-01** Arena v1.0 y colisiones (pared izquierda, plataforma/palanca, cebo no sólido, caja, plataforma del Capitán sin daño, cuerpo, jaula).
+- [x] **T5-02** Intro 2,0 s con control del jugador, risa, resaltado de jaula/palanca y balcón con Brisa/Ruperto/Tula.
+- [x] **T5-03** Línea de ciclo 0,0/2,3/5,4/7,4/8,0, telegrafías con carriles fijados por superficie y aimed 3+reapuntado 0,35+3 en F3.
+- [x] **T5-04** Ráfaga doble en dos tandas con pausa y orden por fase; esquiva con aplastado/salto.
+- [x] **T5-05** Cuatro dardos escalón one-way con rectángulos exactos, 7 s, aviso 1,5 s, temblor 0,5 s y caída; ruta completa de subida con margen en F3.
+- [x] **T5-06** «Sin aire» 4,2/4,0/3,6 s sin disparos, recuperación 0,6 s y caída de escalones.
+- [x] **T5-07** Zona de cebo con tolerancia 0,35 s, éxito→Sin aire y fallo→castigo corto→vuelta a telegrafía de cebo.
+- [x] **T5-08** Especiales por fase: ráfaga corta 3, barril (sombra 0,6 s, 190 px/s, radio 18, caja/pared), barril+ráfaga corta.
+- [x] **T5-09** Astillas por impacto (0,45 s de sombra, 520 px/s, 10×18) e impacto por fase.
+- [x] **T5-10** Daño 1 corazón, retroceso 180/−160, invulnerabilidad 1,2 s y rotura de dardos durante la invulnerabilidad.
+- [x] **T5-11** Palanca (0,35 s), caída de jaula (0,4 s), avance+curación, atrapado 1,6 s, rotura/reposición 1,0 s, trampilla/rampa sin teletransporte, derrota 2,0 s en F3.
+- [x] **T5-12** Muerte/respawn conservando avances y fase, limpieza de peligros y jaula colgada.
+- [x] **T5-13** Caja destructible que bloquea dardos bajos y se restaura al iniciar ciclo; sin SALIDA ni teletransporte como recompensa.
+- [x] **T5-14** Pruebas `jefes.test.js` (51 pruebas totales): geometría, fases, línea de tiempo, carriles, dobles, especiales, barril, astillas, escalones one-way y margen, palanca/jaula/rampa, respawn, caja y HUD/escena verificados en Chrome.
+- [x] **T5-15** Arte: Capitán con pañoleta roja grande, dardo grueso naranja con banda blanca, fondo oscurecido, balcón, huellas/luz y previews regeneradas.
+- [x] **T5-16** HUD mínimo del jugador (corazones, 3 jaulas, barra de aire), ocultación de controles/parámetros y verificación de flujo nivel 9↔Capitán y Piso de jefes 1→5.
 
-**Listo cuando:** el jugador sobrevive esquivando las ráfagas, espera «Sin aire», usa los dardos escalón para subir y completa los 3 avances sin poder golpear al jefe.
-
+**Listo cuando:** se completa el ciclo de 3 fases esquivando, esperando «Sin aire», subiendo por los 4 dardos escalón y tirando de la palanca para atrapar al Capitán con la jaula, sin teletransportes ni HUD de depuración.
 ---
 
 ## Cierre — Integración de los 5 jefes

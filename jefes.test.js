@@ -9,7 +9,9 @@ const {
     ARENA_CAPITAN, CFG_CAPITAN,
     TIPOS, direccionPilar, crearJefe, actualizarJefe,
     tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena,
-    solidAtEscalones, dardoGolpea
+    solidAtEscalones, solidAtCaja, solidoJugadorCapitan, dardoGolpea, dardoGruesoGolpea,
+    astillaGolpea, barrilGolpea, tocaPalancaJugador, posEscalonCapitan, respawnCapitan,
+    superficieBajoCapitan, dentroCeboCapitan
 } = require('./jefes.js');
 const { createPlayer, step } = require('./controller.js');
 
@@ -997,308 +999,1009 @@ test('T4-05: el orden de las válvulas no importa (3 caídas encima siempre venc
     assert.equal(infoJefe(j2).estado, 'debilitado_1');
 });
 
-// ======================= Jefe 5 · El Capitán Cerbatana =======================
+// ======================= Jefe 5 · El Capitán Cerbatana (spec v1.0) =======================
 const DT5 = 1 / 30;
+const PISO = (extra = {}) => ({ x: 260, y: 390, squashed: false, vy: 0, ...extra });
 
-function avanzarCap(j, player, seg, sol) {
-    const eventos = [];
-    const n = Math.round(seg / DT5);
-    for (let i = 0; i < n; i++) {
-        actualizarJefe(j, player, DT5, sol || null);
-        for (const e of j.eventos) eventos.push(e);
+function crearCap(fase = 1, op = {}) {
+    const j = crearJefe('capitan', ARENA_CAPITAN);
+    j.fase = fase;
+    const p = op.player || PISO();
+    if (op.intro !== false) {
+        actualizarJefe(j, p, DT5, null, { saltarIntro: true });
+        j.eventos = [];
     }
-    return eventos;
+    return j;
+}
+
+function grabarCap(j, p, seg, dt = DT5, op) {
+    const ev = [];
+    const n = Math.round(seg / dt);
+    for (let i = 0; i < n; i++) {
+        actualizarJefe(j, p, dt, null, op);
+        for (const e of j.eventos) ev.push({ ...e, t: (i + 1) * dt });
+    }
+    return ev;
 }
 
 function escalonesClavados(j) {
-    j.escalones = CFG_CAPITAN.ESCALON_ALTURAS.map((y) => ({
-        x: ARENA_CAPITAN.paredMadera.x - CFG_CAPITAN.ESCALON_ANCHO, y,
-        w: CFG_CAPITAN.ESCALON_ANCHO, h: CFG_CAPITAN.ESCALON_ALTO,
-        estado: 'clavado', t: 0, vida: CFG_CAPITAN.ESCALON_DURACION, aviso: false, x0: CFG_CAPITAN.BOCA_X, y0: 70
+    j.escalones = CFG_CAPITAN.ESCALONES.map((g, idx) => ({
+        idx, x: g.x, y: g.y, w: g.w, h: g.h, cx: g.x + g.w / 2, cy: g.y + g.h / 2,
+        estado: 'clavado', t: 0, vida: CFG_CAPITAN.ESCALON_VIDA, aviso: false,
+        x0: CFG_CAPITAN.BOCA_X, y0: 150
     }));
 }
 
-test('T5-01/T5-08: arena del Capitán con suelo, 2 plataformas, pared de madera, salida y contacto cuerpo/plataforma', () => {
+test('T5-01: arena v1.0 exacta, sin plataformas flotantes, pared derecha ni SALIDA; cebo no sólido', () => {
     assert.equal(ARENA_CAPITAN.ancho, 800);
     assert.equal(ARENA_CAPITAN.alto, 450);
     assert.deepEqual(ARENA_CAPITAN.suelo, { x: 0, y: 390, w: 800, h: 60 });
-    assert.equal(ARENA_CAPITAN.plataformas.length, 2);
-    assert.deepEqual([ARENA_CAPITAN.plataformas[0].x, ARENA_CAPITAN.plataformas[0].y, ARENA_CAPITAN.plataformas[0].w], [390, 282, 150]);
-    assert.deepEqual([ARENA_CAPITAN.plataformas[1].x, ARENA_CAPITAN.plataformas[1].y, ARENA_CAPITAN.plataformas[1].w], [320, 228, 160]);
-    assert.deepEqual(ARENA_CAPITAN.paredMadera, { x: 620, y: 110, w: 80, h: 280 });
-    assert.deepEqual(ARENA_CAPITAN.plataformaCapitan, { x: 700, y: 110, w: 100, h: 14 });
-    assert.deepEqual(ARENA_CAPITAN.spawn, { x: 80, y: 390 });
-    assert.equal(ARENA_CAPITAN.salida.x, 340);
-    assert.ok(ARENA_CAPITAN.salida.y + ARENA_CAPITAN.salida.h >= 228, 'la zona de salida cubre los pies sobre la plataforma alta');
-    const sol = solidAtArena(ARENA_CAPITAN);
-    assert.equal(sol(100, 392), true, 'suelo');
-    assert.equal(sol(450, 284), true, 'plataforma nivel 1');
-    assert.equal(sol(400, 230), true, 'plataforma nivel 2');
-    assert.equal(sol(650, 200), true, 'pared de madera');
-    assert.equal(sol(750, 112), true, 'plataforma del Capitán');
-    // crearJefe con arena por defecto
-    const j = crearJefe('capitan');
-    assert.equal(j.tipo, 'capitan');
-    assert.deepEqual([j.x, j.y], [710, 110]);
-    assert.equal(j.estado, 'guardia');
-    assert.equal(j.avances, 0);
-    assert.equal(estadoJefe(j).tipo, 'capitan');
-    // contacto: cuerpo del Capitán y su plataforma alta dañan; el resto no
-    assert.equal(tocaJefe(j, { x: 750, y: 110 }), true, 'cuerpo del Capitán');
-    assert.equal(tocaJefe(j, { x: 740, y: 230 }), false, 'debajo de la plataforma');
-    assert.equal(tocaJefe(j, { x: 760, y: 110 }), true, 'de pie en su plataforma alta');
-    assert.equal(tocaJefe(j, { x: 450, y: 282 }), false, 'en la plataforma nivel 1');
-    // inofensivo en derrota
+    assert.deepEqual(ARENA_CAPITAN.spawn, { x: 330, y: 390 });
+    assert.deepEqual(ARENA_CAPITAN.paredMadera, { x: 90, y: 175, w: 80, h: 215 });
+    assert.deepEqual(ARENA_CAPITAN.plataformaPalanca, { x: 170, y: 175, w: 130, h: 18 });
+    assert.deepEqual(ARENA_CAPITAN.palanca, { x: 258, y: 160 });
+    assert.deepEqual(ARENA_CAPITAN.zonaCebo, { x0: 225, x1: 305 });
+    assert.deepEqual(ARENA_CAPITAN.caja, { x: 365, y: 350, w: 40, h: 40 });
+    assert.deepEqual(ARENA_CAPITAN.plataformaCapitan, { x: 650, y: 190, w: 150, h: 18 });
+    assert.deepEqual(ARENA_CAPITAN.cuerpoCapitan, { x: 665, y: 95, w: 115, h: 95 });
+    assert.deepEqual(ARENA_CAPITAN.jaula, { x: 650, y: 15, w: 140, h: 70 });
+    assert.equal(ARENA_CAPITAN.plataformas.length, 0, 'sin plataformas flotantes en y=282/228');
+    assert.equal('salida' in ARENA_CAPITAN, false, 'sin zona dorada SALIDA');
+    assert.equal(ARENA_CAPITAN.salida, undefined);
+    // sólidos base: suelo, pared, plataforma de palanca (one-way aparte) y plataforma del Capitán
+    const base = solidAtArena(ARENA_CAPITAN);
+    assert.equal(base(330, 391), true, 'suelo');
+    assert.equal(base(100, 250), true, 'pared de madera');
+    assert.equal(base(250, 180), true, 'plataforma de la palanca');
+    assert.equal(base(700, 200), true, 'plataforma del Capitán');
+    assert.equal(base(700, 160), false, 'aire sobre la plataforma del Capitán');
+    assert.equal(base(450, 200), false, 'sin repisas flotantes');
+    const j = crearCap(1);
+    // la zona de cebo no es sólida
+    assert.equal(solidoJugadorCapitan(j, 260, 389, false, 390), false, 'cebo no sólido');
+    assert.equal(dentroCeboCapitan(ARENA_CAPITAN, { x: 225, y: 390 }), true);
+    assert.equal(dentroCeboCapitan(ARENA_CAPITAN, { x: 305, y: 390 }), true);
+    assert.equal(dentroCeboCapitan(ARENA_CAPITAN, { x: 224.9, y: 390 }), false);
+    assert.equal(dentroCeboCapitan(ARENA_CAPITAN, { x: 305.1, y: 390 }), false);
+    assert.equal(dentroCeboCapitan(ARENA_CAPITAN, { x: 260, y: 220 }), false);
+    // caja sólida solo mientras está viva
+    assert.equal(solidAtCaja(j, 385, 360), true);
+    assert.equal(solidAtCaja(j, 385, 340), false);
+    j.cajaViva = false;
+    assert.equal(solidAtCaja(j, 385, 360), false);
+    assert.equal(solidoJugadorCapitan(j, 385, 360, false, 350), false, 'sin caja al romperse');
+    // crearJefe por defecto
+    const j0 = crearJefe('capitan');
+    assert.equal(j0.arena.id, 'capitan');
+    assert.deepEqual([j0.x, j0.y], [722, 190]);
+    assert.equal(j0.estado, 'intro');
+    assert.equal(j0.fase, 1);
+    assert.equal(j0.avances, 0);
+    assert.equal(j0.jaulaEstado, 'colgando');
+    assert.equal(j0.vida, 3);
+});
+
+test('T5-01/T5-08: solo el cuerpo del Capitán (665..780, 95..190) daña; su plataforma no', () => {
+    const j = crearCap(1);
+    assert.equal(j.estado, 'aimedTele');
+    assert.equal(tocaJefe(j, { x: 722, y: 190, squashed: false }), true, 'de pie en la plataforma dentro del cuerpo');
+    assert.equal(tocaJefe(j, { x: 700, y: 191, squashed: false }), true, 'un pie más abajo sigue tocando el cuerpo');
+    assert.equal(tocaJefe(j, { x: 722, y: 300, squashed: false }), false, 'debajo de la plataforma no daña');
+    assert.equal(tocaJefe(j, { x: 650, y: 190, squashed: false }), false, 'borde izquierdo de la plataforma sin cuerpo');
+    assert.equal(tocaJefe(j, { x: 798, y: 190, squashed: false }), false, 'borde derecho de la plataforma sin cuerpo');
+    assert.equal(tocaJefe(j, { x: 660, y: 190, squashed: false }), true, 'a 5 px del cuerpo el hitbox del slime lo toca');
+    assert.equal(tocaJefe(j, { x: 790, y: 190, squashed: false }), true, 'a 10 px del cuerpo el hitbox del slime lo toca');
+    assert.equal(tocaJefe(j, { x: 665, y: 190, squashed: false }), true, 'borde izquierdo del cuerpo con hitbox del slime');
+    assert.equal(tocaJefe(j, { x: 780, y: 190, squashed: false }), true, 'borde derecho del cuerpo');
+    j.estado = 'intro';
+    assert.equal(tocaJefe(j, { x: 722, y: 190, squashed: false }), false, 'intro no daña');
     j.estado = 'derrota';
-    assert.equal(tocaJefe(j, { x: 710, y: 110 }), false);
-    // el jefe es inmune al jugador: dash/pisotón encima no le quitan avances ni lo derrotan
-    const j2 = crearJefe('capitan', ARENA_CAPITAN);
-    const pDash = { x: 750, y: 110, vy: 200, dashTime: 0.1, squashed: false };
-    avanzarCap(j2, pDash, 0.4, null);
-    assert.equal(j2.avances, 0);
-    assert.equal(j2.estado !== 'derrota', true);
-    assert.equal(j2.vida, 3);
+    assert.equal(tocaJefe(j, { x: 722, y: 190, squashed: false }), false, 'derrota no daña');
+    j.estado = 'atrapado';
+    assert.equal(tocaJefe(j, { x: 722, y: 190, squashed: false }), true, 'atrapado conserva cuerpo');
 });
 
-test('T5-02/T5-03/T5-06: ciclo de 10 s activo -> Sin aire 3 s sin disparos -> recupera 0,5 s; ráfaga de 5 dardos que sigue la altura', () => {
+test('T5-02: intro de 2,0 s sin ataques ni daño; el jugador tiene control antes de la primera telegrafía', () => {
+    const p = { x: 330, y: 390, squashed: false, vy: 0 };
     const j = crearJefe('capitan', ARENA_CAPITAN);
-    const p = { x: 300, y: 180, squashed: false, vy: 0 }; // altura alta para comprobar que los dardos la siguen
-    const ev = [];
-    // primeros 0,9 s: arranca la ráfaga (agenda 0.0 s) y salen los 5 dardos (0.1 + 4*0.16 = 0.74 s)
-    for (let i = 0; i < 27; i++) {
-        actualizarJefe(j, p, DT5, null);
-        for (const e of j.eventos) ev.push(e);
-    }
-    assert.ok(ev.some((e) => e.tipo === 'capitanRafaga'), 'emite evento de ráfaga');
-    assert.equal(j.dardos.length, 5, 'la ráfaga dispara 5 dardos: ' + j.dardos.length);
-    for (const d of j.dardos) {
-        assert.equal(d.tipo, 'normal');
-        assert.equal(d.vx, -CFG_CAPITAN.DARDO_VEL);
-        assert.ok(Math.abs(d.y - Math.max(CFG_CAPITAN.DARDO_MIN_Y, 180 - CFG_CAPITAN.DARDO_Y_NORMAL)) < 1e-6, 'el dardo sigue la altura del slime: ' + d.y);
-    }
-    // acércate a 2,9 s: toca la ráfaga doble (agenda 2.8 s)
-    avanzarCap(j, p, 2.0, null);
-    assert.equal(j.estado, 'doble');
-    assert.ok(j.cicloT >= 2.8 && j.cicloT < 3.2);
-    // 10 s: justo antes sigue activo y a los 10.0 s entra en Sin aire limpiando dardos
+    assert.equal(j.estado, 'intro');
+    assert.equal(CFG_CAPITAN.INTRO, 2.0);
+    const ev1 = grabarCap(j, p, 1.95);
+    assert.equal(j.estado, 'intro');
+    assert.equal(j.dardos.length, 0);
+    assert.equal(j.escalones.length, 0);
+    assert.equal(ev1.some((e) => e.tipo === 'dardoSale' || e.tipo === 'capitanRafaga'), false, 'sin ataques en la intro');
+    assert.equal(tocaJefe(j, { x: 722, y: 190, squashed: false }), false, 'sin daño en la intro');
+    // el control no está bloqueado: la lógica pura no toca al jugador y no hay congelación de entrada
+    assert.deepEqual([p.x, p.y], [330, 390]);
+    const ev2 = grabarCap(j, p, 0.1);
+    assert.equal(j.estado, 'aimedTele', 'tras 2,0 s empieza la telegrafía aimed');
+    assert.ok(ev2.some((e) => e.tipo === 'telegrafiaAimed' && e.y === 390 - CFG_CAPITAN.LANE_AIMED));
+    assert.equal(j.cicloT <= 0.1, true);
+    assert.equal(j.dardos.length, 0, 'la telegrafía aún no dispara');
+    // opción de saltar la intro
     const j2 = crearJefe('capitan', ARENA_CAPITAN);
-    const piso = { x: 300, y: 390, squashed: false, vy: 0 };
-    // avanzar hasta 9.95 s sin Sin aire todavía
-    let t = 0;
-    while (t < 9.95) { actualizarJefe(j2, piso, DT5, null); t += DT5; }
-    assert.notEqual(j2.estado, 'sinAire', 'a los 9,95 s todavía no está sin aire');
-    // entrar en Sin aire exactamente alrededor de 10.0 s
-    let evSin = null;
-    for (let i = 0; i < 6 && j2.estado !== 'sinAire'; i++) {
-        actualizarJefe(j2, piso, DT5, null);
-        if (j2.eventos.some((e) => e.tipo === 'capitanSinAire')) evSin = true;
-    }
-    assert.equal(j2.estado, 'sinAire');
-    assert.equal(evSin, true, 'emite capitanSinAire');
-    assert.equal(j2.dardos.length, 0, 'deja de disparar en Sin aire');
-    // 3 s completos de Sin aire sin disparos
-    for (let i = 0; i < 85; i++) {
-        actualizarJefe(j2, piso, DT5, null);
-        assert.equal(j2.estado, 'sinAire', 'sigue sin aire durante 3 s');
-        assert.equal(j2.dardos.length, 0, 'no dispara en Sin aire');
-    }
-    // recupera 0.5 s y vuelve a guardia con el ciclo a cero
-    let evRec = false, evRaf2 = false;
-    for (let i = 0; i < 25; i++) {
-        actualizarJefe(j2, piso, DT5, null);
-        if (j2.eventos.some((e) => e.tipo === 'capitanRecupera')) evRec = true;
-        if (j2.eventos.some((e) => e.tipo === 'capitanRafaga')) evRaf2 = true;
-    }
-    assert.equal(evRec, true, 'emite capitanRecupera tras los 3 s');
-    assert.equal(evRaf2, true, 'nuevo ciclo vuelve a empezar con ráfaga');
-    assert.ok(j2.cicloT < 0.5, 'el ciclo se reinicia: ' + j2.cicloT.toFixed(2));
+    actualizarJefe(j2, p, DT5, null, { saltarIntro: true });
+    assert.equal(j2.estado, 'aimedTele');
+    assert.ok(j2.eventos.some((e) => e.tipo === 'telegrafiaAimed'));
 });
 
-test('T5-04/T5-15: ráfaga doble = 5 altos (cabeza) + 5 bajos (suelo); hay esquiva segura (aplastarse en altos, saltar en bajos)', () => {
-    const j = crearJefe('capitan', ARENA_CAPITAN);
-    const p = { x: 300, y: 390, squashed: false, vy: 0 };
-    // avanzar hasta el inicio de doble (2.8 s)
-    while (j.estado !== 'doble') actualizarJefe(j, p, DT5, null);
-    assert.equal(j.estado, 'doble');
-    // avanzar los 2.2 s del estado mientras se recogen los dardos disparados en esta ráfaga doble
-    const inicio = { x: j.dardos.length };
-    const dobleDardos = [];
-    const vistos = new Set();
-    for (let i = 0; i < 80; i++) {
-        actualizarJefe(j, p, DT5, null);
-        for (const d of j.dardos) if (!vistos.has(d)) { vistos.add(d); dobleDardos.push(d); }
-    }
-    const altos = dobleDardos.filter((d) => d.tipo === 'alto');
-    const bajos = dobleDardos.filter((d) => d.tipo === 'bajo');
-    assert.equal(altos.length, 5, '5 dardos altos');
-    assert.equal(bajos.length, 5, '5 dardos bajos');
-    for (const d of altos) assert.equal(d.y, 390 - CFG_CAPITAN.DARDO_Y_ALTO);
-    for (const d of bajos) assert.equal(d.y, 390 - CFG_CAPITAN.DARDO_Y_BAJO);
-    // de pie (38 px) los altos a 34 px y los bajos a 4 px dan; aplastado (16 px) los altos pasan por encima
-    const en300 = (d) => ({ ...d, x: 300 });
-    assert.ok(dardoGolpea({ dardos: [en300(altos[0])] }, { x: 300, y: 390, squashed: false }), 'de pie el dardo alto da');
-    assert.equal(dardoGolpea({ dardos: [en300(altos[0])] }, { x: 300, y: 390, squashed: true }), null, 'aplastado libra el dardo alto');
-    assert.ok(dardoGolpea({ dardos: [en300(bajos[0])] }, { x: 300, y: 390, squashed: true }), 'aplastado no libra el dardo bajo');
-    assert.equal(dardoGolpea({ dardos: [en300(bajos[0])] }, { x: 300, y: 330, squashed: false }), null, 'saltando (pies a 330) libra el dardo bajo');
+test('T5-03: configuración exacta de las 3 fases', () => {
+    const filas = CFG_CAPITAN.FASES.map((f) => [
+        f.velocidad, f.intervalo, f.sinAire, f.pausaDoble, f.intervaloEscalon,
+        f.nAimed, f.reaim, f.dobleAltos, f.dobleBajos, f.ordenDoble, f.especial, f.astillasCada
+    ]);
+    assert.deepEqual(filas, [
+        [330, 0.20, 4.2, 0.50, 0.40, 5, false, 4, 4, 'altosPrimero', 'rafagaCorta', 2],
+        [360, 0.19, 4.0, 0.55, 0.36, 5, false, 4, 4, 'bajosPrimero', 'barril', 1],
+        [390, 0.18, 3.6, 0.45, 0.32, 3, true, 5, 5, 'altosPrimero', 'barrilRafaga', 1]
+    ]);
+    assert.equal(CFG_CAPITAN.TELEGRAFIA, 0.6);
+    assert.equal(CFG_CAPITAN.REAIM_TELEGRAFIA, 0.35);
+    assert.equal(CFG_CAPITAN.T_DOBLE_TELE, 2.3);
+    assert.equal(CFG_CAPITAN.T_ESPECIAL, 5.4);
+    assert.equal(CFG_CAPITAN.T_CEBO_TELE, 7.4);
+    assert.equal(CFG_CAPITAN.LANE_AIMED, 26);
+    assert.equal(CFG_CAPITAN.LANE_ALTO, 28);
+    assert.equal(CFG_CAPITAN.LANE_BAJO, 5);
+    assert.deepEqual(CFG_CAPITAN.ESCALONES, [
+        { x: 170, y: 341, w: 52, h: 10 },
+        { x: 170, y: 297, w: 44, h: 10 },
+        { x: 170, y: 253, w: 52, h: 10 },
+        { x: 170, y: 209, w: 44, h: 10 }
+    ]);
+    assert.equal(CFG_CAPITAN.ESCALON_VIDA, 7.0);
+    assert.equal(CFG_CAPITAN.ESCALON_AVISO, 1.5);
+    assert.equal(CFG_CAPITAN.ESCALON_TEMBLOR, 0.5);
+    assert.equal(CFG_CAPITAN.ASTILLA_AVISO, 0.45);
+    assert.equal(CFG_CAPITAN.ASTILLA_CAIDA, 520);
+    assert.equal(CFG_CAPITAN.ASTILLA_ANCHO, 10);
+    assert.equal(CFG_CAPITAN.ASTILLA_ALTO, 18);
+    assert.equal(CFG_CAPITAN.BARRIL_VEL, 190);
+    assert.equal(CFG_CAPITAN.BARRIL_RADIO, 18);
+    assert.equal(CFG_CAPITAN.BARRIL_AVISO, 0.6);
+    assert.deepEqual(CFG_CAPITAN.HITBOX, { normalAncho: 28, normalAlto: 30, agachadoAncho: 36, agachadoAlto: 16 });
+    assert.equal(CFG_CAPITAN.DUR_PALA, 0.35);
+    assert.equal(CFG_CAPITAN.DUR_JAULA_CAE, 0.4);
+    assert.equal(CFG_CAPITAN.DUR_ATRAPADO, 1.6);
+    assert.equal(CFG_CAPITAN.DUR_REPONE, 1.0);
+    assert.equal(CFG_CAPITAN.DUR_RECUPERA, 0.6);
+    assert.equal(CFG_CAPITAN.DERROTA, 2.0);
+    assert.equal(CFG_CAPITAN.CEBO_FUERA_MAX, 0.35);
 });
 
-test('T5-04/T5-15: la ráfaga doble deja rendija segura (aplastarse en altos -> saltar en bajos) y la normal se esquiva aplastándose', () => {
-    // función auxiliar: simula el patrón dejando al jugador en una postura (y, squashed) y comprueba si algún dardo le da
-    function simularDoble(esquiva) {
-        const j = crearJefe('capitan', ARENA_CAPITAN);
-        const p = { x: 300, y: 390, squashed: false, vy: 0 };
-        while (j.estado !== 'doble') actualizarJefe(j, p, DT5, null);
-        let golpeado = false;
-        for (let i = 0; i < 180 && j.estado !== 'guardia'; i++) {
-            // el jugador se aplasta durante la tanda alta y salta (pies a 330) durante la baja
-            if (esquiva) {
-                if (j.estadoT < CFG_CAPITAN.DOBLE_TANDA) { p.squashed = true; p.y = 390; }
-                else { p.squashed = false; p.y = 330; }
-            }
+test('T5-03: aimed fija el carril a pies−26 sobre la superficie; ráfaga y reapuntado por fase', () => {
+    const superficies = (() => {
+        const j = crearCap(1);
+        assert.equal(superficieBajoCapitan(j, { x: 330, y: 390 }), 390, 'suelo');
+        assert.equal(superficieBajoCapitan(j, { x: 250, y: 175 }), 175, 'plataforma de palanca');
+        assert.equal(superficieBajoCapitan(j, { x: 700, y: 190 }), 190, 'plataforma del Capitán');
+        j.cajaViva = true;
+        assert.equal(superficieBajoCapitan(j, { x: 385, y: 350 }), 350, 'caja viva');
+        j.cajaViva = false;
+        assert.equal(superficieBajoCapitan(j, { x: 385, y: 350 }), 390, 'caja rota');
+        j.escalones = [{ estado: 'clavado', x: 170, y: 209, w: 44, h: 10 }];
+        assert.equal(superficieBajoCapitan(j, { x: 190, y: 209 }), 209, 'dardos escalón clavados');
+    })();
+    void superficies;
+
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const p = { x: 330, y: 390, squashed: false, vy: 0 };
+        const j = crearCap(fase, { player: p });
+        assert.equal(j.estado, 'aimedTele');
+        assert.equal(j.lane, 390 - 26, 'carril fijado a pies−26 en el suelo');
+        // moverse durante la telegrafía no cambia el carril
+        p.x = 298; p.y = 175;
+        const ev = [];
+        const dardos = [];
+        const vistos = new Set();
+        let reaim = null;
+        let ticks = 0;
+        while (j.estado !== 'wait' && ticks < 90) {
             actualizarJefe(j, p, DT5, null);
-            if (dardoGolpea(j, p)) golpeado = true;
+            for (const e of j.eventos) ev.push({ ...e, t: (ticks + 1) * DT5 });
+            for (const d of j.dardos) if (!vistos.has(d)) { vistos.add(d); dardos.push(d); }
+            const r = j.eventos.find((e) => e.tipo === 'telegrafiaReaim');
+            if (r) reaim = r;
+            ticks++;
+            if (j.estado === 'aimedBurst') assert.equal(j.lane === 364 || fase === 3, true, 'carril fijo durante la ráfaga F' + fase);
         }
-        return golpeado;
+        assert.equal(j.estado, 'wait', 'termina la ráfaga aimed F' + fase);
+        const esperados = F.reaim ? F.nAimed * 2 : F.nAimed;
+        assert.equal(dardos.length, esperados, 'dardos aimed F' + fase);
+        assert.ok(dardos.every((d) => d.tipo === 'normal' && d.vx === -F.velocidad), 'velocidad F' + fase);
+        for (const d of dardos.slice(0, F.nAimed)) assert.equal(d.y, 364, 'primeros dardos al carril fijado');
+        assert.ok(ev.some((e) => e.tipo === 'telegrafiaAimed') === false, 'la telegrafía inicial ya se emitió al saltar la intro');
+        if (!F.reaim) {
+            assert.equal(reaim, null, 'F' + fase + ' no reapunta');
+            assert.equal(dardos.length, F.nAimed);
+        } else {
+            assert.ok(reaim, 'F3 reapunta');
+            assert.equal(reaim.y, 175 - 26, 'reapunta a pies−26 sobre la superficie actual');
+            for (const d of dardos.slice(F.nAimed)) assert.equal(d.y, 149, 'segunda tanda F3 al nuevo carril');
+            // los 3 primeros salen antes del reapuntado, los 3 siguientes después
+            const ventaReaim = ev.findIndex((e) => e.tipo === 'telegrafiaReaim');
+            const ventas = ev.filter((e) => e.tipo === 'dardoSale' && e.subtipo === 'normal');
+            const tReaim = ev[ventaReaim].t;
+            assert.equal(ventas.filter((e) => e.t < tReaim).length, 3);
+            assert.equal(ventas.filter((e) => e.t > tReaim).length, 3);
+            const tUltimoPrimero = ventas.filter((e) => e.t < tReaim).pop().t;
+            const tPrimeroSegundo = ventas.filter((e) => e.t > tReaim).shift().t;
+            assert.ok(Math.abs((tPrimeroSegundo - tUltimoPrimero) - 0.35) < 0.12, 'reapuntado de 0,35 s');
+        }
     }
-    assert.equal(simularDoble(true), false, 'aplastarse en los altos y saltar en los bajos libra la ráfaga doble');
-    assert.equal(simularDoble(false), true, 'quedarse de pie recibe algún dardo');
-    // ráfaga normal: aplastado (16 px) los dardos a 19 px pasan por encima
-    const j = crearJefe('capitan', ARENA_CAPITAN);
-    const p = { x: 300, y: 390, squashed: true, vy: 0 };
-    let golpeadoNormal = false;
-    for (let i = 0; i < 120; i++) {
-        actualizarJefe(j, p, DT5, null);
-        if (dardoGolpea(j, p)) golpeadoNormal = true;
-    }
-    assert.equal(golpeadoNormal, false, 'aplastarse libra la ráfaga normal');
-    assert.ok(j.dardos.length >= 0);
-    // de pie sí recibe la ráfaga normal
-    const j2 = crearJefe('capitan', ARENA_CAPITAN);
-    const p2 = { x: 300, y: 390, squashed: false, vy: 0 };
-    let golpeadoDePie = false;
-    for (let i = 0; i < 90 && !golpeadoDePie; i++) {
-        actualizarJefe(j2, p2, DT5, null);
-        if (dardoGolpea(j2, p2)) golpeadoDePie = true;
-    }
-    assert.equal(golpeadoDePie, true, 'de pie la ráfaga normal da');
 });
 
-test('T5-05: los dardos escalón se clavan en la pared, son sólidos durante 6 s exactos, avisan a 1,5 s y desaparecen', () => {
-    const j = crearJefe('capitan', ARENA_CAPITAN);
-    const p = { x: 300, y: 390, squashed: false, vy: 0 };
-    // avanzar hasta el inicio del ataque escalón (agenda 8.0 s)
-    while (j.estado !== 'escalon') actualizarJefe(j, p, DT5, null);
-    // avanzar 1.6 s del estado y comprobar los 4 dardos
-    let avisos = 0, rotos = 0, clavas = 0;
-    const tClavado = [];
-    for (let i = 0; i < 60; i++) {
-        actualizarJefe(j, p, DT5, null);
-        for (const e of j.eventos) {
-            if (e.tipo === 'escalonClava') { clavas++; tClavado.push(j.escalones.find((q) => q.estado === 'clavado' && q.t === 0)); }
-            if (e.tipo === 'dardoEscalonAviso') avisos++;
-            if (e.tipo === 'dardoEscalonRoto') rotos++;
-        }
-    }
-    assert.equal(j.escalones.length, 4, '4 dardos escalón');
-    assert.ok(j.escalones.every((e) => e.estado === 'clavado'), 'todos clavados tras el vuelo');
-    assert.equal(clavas, 4, '4 impactos en la pared');
-    assert.deepEqual(j.escalones.map((e) => e.y), CFG_CAPITAN.ESCALON_ALTURAS);
-    assert.ok(j.escalones.every((e) => e.x === 620 - 28 && e.w === 28 && e.h === 8));
-    // son sólidos solo mientras están clavados
-    assert.equal(solidAtEscalones(j, 606, 340), true, 'se puede pisar el escalón de 338');
-    assert.equal(solidAtEscalones(j, 606, 300), false, 'hueco entre escalones');
-    assert.equal(solidAtEscalones(j, 560, 340), false, 'fuera del escalón');
-    // un jugador se apoya encima del escalón (no cae)
-    const sol = (x, y) => solidAtArena(ARENA_CAPITAN)(x, y) || solidAtEscalones(j, x, y);
-    const q = createPlayer(606, 338);
-    for (let f = 0; f < 20; f++) step(q, {}, sol);
-    assert.equal(q.onGround, true, 'el jugador se apoya en el dardo escalón');
-    assert.ok(Math.abs(q.y - 338) < 1.5, 'pies sobre el escalón: ' + q.y.toFixed(2));
-    // duración exacta: un escalón clavado dura 6,0 s, avisa en los últimos 1,5 s y luego se rompe
-    const j2 = crearJefe('capitan', ARENA_CAPITAN);
-    j2.escalones = [{ x: 592, y: 338, w: 28, h: 8, estado: 'clavado', t: 0, vida: CFG_CAPITAN.ESCALON_DURACION, aviso: false }];
-    const piso = { x: 300, y: 390, squashed: false, vy: 0 };
-    avanzarCap(j2, piso, 4.4, null);
-    assert.equal(j2.escalones.length, 1, 'a los 4,4 s sigue clavado');
-    assert.equal(j2.escalones[0].aviso, false, 'aún sin aviso');
-    const evAviso = avanzarCap(j2, piso, 0.2, null); // 4,6 s -> vida 1,4 < 1,5
-    assert.equal(j2.escalones[0].aviso, true, 'avisa en los últimos 1,5 s');
-    assert.ok(evAviso.some((e) => e.tipo === 'dardoEscalonAviso'), 'evento de aviso');
-    const evQuieto = avanzarCap(j2, piso, 1.3, null); // 5,9 s -> sigue
-    assert.equal(j2.escalones.length, 1, 'a los 5,9 s sigue clavado');
-    assert.equal(evQuieto.some((e) => e.tipo === 'dardoEscalonRoto'), false, 'aún no se rompe');
-    const evFin = avanzarCap(j2, piso, 0.2, null); // 6,1 s -> desaparece
-    assert.ok(evFin.some((e) => e.tipo === 'dardoEscalonRoto'), 'evento de rotura');
-    assert.equal(j2.escalones.length, 0, 'desaparece a los 6 s');
-    assert.equal(solidAtEscalones(j2, 606, 340), false, 'ya no es sólido');
+test('T5-15: hitbox del slime 28x30 de pie y 36x16 aplastado; el aimed normal se esquiva aplastándose', () => {
+    const j = crearCap(1);
+    const dardoEn = (x, y = 364) => ({ x, y, alive: true });
+    const pie = { x: 300, y: 390, squashed: false };
+    // vertical 28x30 de pie (y 360..390) contra dardo de 6 de alto en y=364 (361..367)
+    j.dardos = [dardoEn(300)];
+    assert.ok(dardoGolpea(j, pie), 'de pie el aimed da');
+    assert.equal(dardoGolpea(j, { ...pie, squashed: true }), null, 'aplastado (16 alto: 374..390) pasa bajo el aimed');
+    assert.equal(dardoGolpea(j, { x: 300, y: 350, squashed: false }), null, 'saltando 40 px libra el aimed');
+    // ancho 28 (mitad 14) + dardo (mitad 10): solapa si |dx| < 24
+    j.dardos = [dardoEn(323)];
+    assert.ok(dardoGolpea(j, pie), 'dx=23 solapa');
+    j.dardos = [dardoEn(324)];
+    assert.equal(dardoGolpea(j, pie), null, 'dx=24 justo en el borde no solapa');
+    // ancho 36 aplastado (mitad 18): solapa si |dx| < 28
+    const ag = { ...pie, squashed: true };
+    j.dardos = [dardoEn(327, 385)];
+    assert.ok(dardoGolpea(j, ag), 'aplastado dx=27 solapa con dardo bajo');
+    j.dardos = [dardoEn(328, 385)];
+    assert.equal(dardoGolpea(j, ag), null, 'aplastado dx=28 justo en el borde no solapa');
+    j.dardos = [dardoEn(300, 385)];
+    assert.ok(dardoGolpea(j, ag), 'aplastado no libra el carril bajo');
+    // alto 30 de pie: dardo a y=361..367 sí; a y=359 (356..362) también solapa por 2 px
+    j.dardos = [dardoEn(300, 359)];
+    assert.ok(dardoGolpea(j, pie), 'de pie el borde superior del hitbox llega a 360');
+    j.dardos = [dardoEn(300, 354)];
+    assert.equal(dardoGolpea(j, pie), null, 'por encima de la cabeza no toca');
+    // invulnerabilidad no es lógica pura: se valida en la escena (el dardo se rompe sin dañar)
+    // salto real del controlador: ápice 65 px (>=64)
+    const sol = solidAtArena(ARENA_CAPITAN);
+    const p = createPlayer(330, 390);
+    let minY = p.y;
+    for (let k = 0; k < 30; k++) { step(p, { jump: true }, sol); minY = Math.min(minY, p.y); }
+    const apice = 390 - minY;
+    assert.ok(apice >= 64 && apice < 70, 'ápice de salto real ~65 px: ' + apice.toFixed(2));
 });
 
-test('T5-07/T5-14: con los dardos escalón se sube 0 -> 1 -> 2 y se llega a la salida en menos de 3 s; 3 avances derrotan al Capitán', () => {
-    const j = crearJefe('capitan', ARENA_CAPITAN);
-    j.estado = 'sinAire'; j.estadoT = 0; // ventana Sin aire (3 s)
-    escalonesClavados(j);
-    const sol = (x, y) => solidAtArena(ARENA_CAPITAN)(x, y) || solidAtEscalones(j, x, y);
-    const p = createPlayer(540, 390);
-    let fase = 0, act = 0, wait = 0, air = false, frames = 0, tClimb = 0;
-    const maxFrames = 100; // ~3.3 s
-    for (let f = 0; f < maxFrames; f++) {
-        let inp = {};
-        if (fase === 0) { if (act === 0) { inp = { right: true }; act = 1; tClimb = f; } else { inp = { right: true, jump: act <= 12 }; act++; } }
-        else if (fase === 1) {
-            if (wait < 6) wait++;
-            else if (act === 0) { act = 1; inp = { left: true, jump: true }; }
-            else { inp = { left: true, jump: act <= 18 }; act++; }
-        } else if (fase === 2) {
-            if (wait < 6) wait++;
-            else if (act === 0) { act = 1; inp = { left: true, jump: true }; }
-            else { inp = { left: true, jump: act <= 18 }; act++; }
-        }
-        step(p, inp, sol);
-        frames = f + 1;
-        if (fase === 0) {
-            if (!p.onGround) air = true;
-            if (p.onGround && air) { assert.ok(p.y <= 339 && p.y > 332 && p.x >= 592 && p.x <= 620, 'pisa el dardo escalón: ' + p.x.toFixed(1) + ',' + p.y.toFixed(1)); fase = 1; act = 0; wait = 0; air = false; }
-        } else if (fase === 1) {
-            if (wait >= 6 && act > 0) {
-                if (!p.onGround) air = true;
-                if (p.onGround && air) { assert.ok(p.y <= 283 && p.y > 276 && p.x >= 390 && p.x <= 540, 'pisa la plataforma media: ' + p.x.toFixed(1) + ',' + p.y.toFixed(1)); fase = 2; act = 0; wait = 0; air = false; }
+test('T5-04: ráfaga doble fijada al telegrafiar, en dos tandas con pausa, orden y conteo por fase', () => {
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const p = PISO();
+        const j = crearCap(fase, { player: p });
+        let ticks = 0;
+        let evTele = null, evDoble = null, evDoble2 = null;
+        const ventas = [];
+        while (j.cicloT < 5.35 && ticks < 260) {
+            actualizarJefe(j, p, DT5, null);
+            ticks++;
+            const t = ticks * DT5;
+            if (j.estado === 'special' && marcas.especialTele === undefined) marcas.especialTele = t;
+            for (const e of j.eventos) {
+                if (e.tipo === 'telegrafiaDoble') evTele = { ...e, t };
+                if (e.tipo === 'capitanDoble') evDoble = { ...e, t };
+                if (e.tipo === 'capitanDoble2') evDoble2 = { ...e, t };
+                if (e.tipo === 'dardoSale' && (e.subtipo === 'alto' || e.subtipo === 'bajo')) ventas.push({ ...e, t });
             }
-        } else if (fase === 2) {
-            if (wait >= 6 && act > 0) {
-                if (!p.onGround) air = true;
+            if (j.estado === 'doubleTele') {
+                // el carril queda fijado al telegrafiar aunque el slime se mueva
+                const yA = j.laneAlto, yB = j.laneBajo;
+                assert.equal(yA, 390 - 28);
+                assert.equal(yB, 390 - 5);
+                p.x = 300; p.y = 175;
+                while (j.estado === 'doubleTele') {
+                    actualizarJefe(j, p, DT5, null); ticks++;
+                    for (const e of j.eventos) {
+                        if (e.tipo === 'capitanDoble') evDoble = { ...e, t: ticks * DT5 };
+                        if (e.tipo === 'capitanDoble2') evDoble2 = { ...e, t: ticks * DT5 };
+                        if (e.tipo === 'dardoSale' && (e.subtipo === 'alto' || e.subtipo === 'bajo')) ventas.push({ ...e, t: ticks * DT5 });
+                    }
+                    assert.equal(j.laneAlto, yA, 'carril alto fijo en la telegrafía');
+                    assert.equal(j.laneBajo, yB, 'carril bajo fijo en la telegrafía');
+                }
+                assert.equal(j.estado, 'doubleLane1');
+                p.x = 260; p.y = 390;
+            }
+        }
+        assert.ok(evTele, 'evento telegrafiaDoble F' + fase);
+        assert.equal(evTele.yAlto, 362);
+        assert.equal(evTele.yBajo, 385);
+        assert.ok(evDoble && evDoble2, 'dos tandas separadas F' + fase);
+        const altos = ventas.filter((v) => v.subtipo === 'alto');
+        const bajos = ventas.filter((v) => v.subtipo === 'bajo');
+        assert.equal(altos.length, F.dobleAltos, 'altos F' + fase);
+        assert.equal(bajos.length, F.dobleBajos, 'bajos F' + fase);
+        assert.ok(altos.every((v) => v.y === 390 - 28), 'altos al carril 362');
+        assert.ok(bajos.every((v) => v.y === 390 - 5), 'bajos al carril 385');
+        const primero = ventas[0].subtipo;
+        assert.equal(primero, F.ordenDoble === 'altosPrimero' ? 'alto' : 'bajo', 'orden F' + fase);
+        const primerGrupo = ventas.filter((v) => v.subtipo === primero);
+        const segundoGrupo = ventas.filter((v) => v.subtipo !== primero);
+        assert.equal(primerGrupo.length, F.ordenDoble === 'altosPrimero' ? F.dobleAltos : F.dobleBajos);
+        assert.ok(primerGrupo[primerGrupo.length - 1].t < segundoGrupo[0].t, 'tandas no intercaladas');
+        // pausa entre tandas (último dardo de la tanda 1 -> primero de la tanda 2)
+        const pausa = segundoGrupo[0].t - primerGrupo[primerGrupo.length - 1].t;
+        assert.ok(Math.abs(pausa - F.pausaDoble) < 0.12, 'pausa doble F' + fase + ' ≈ ' + F.pausaDoble + ' (medida ' + pausa.toFixed(3) + ')');
+        assert.ok(Math.abs((evDoble.t - evTele.t) - 0.6) < 0.08, 'telegrafía doble 0,6 s');
+        assert.ok(Math.abs(evDoble2.t - evDoble.t - (F.dobleBajos * F.intervalo + F.pausaDoble)) < 0.18, 'separación entre tandas');
+    }
+});
+
+test('T5-04: la ráfaga doble deja rendija segura (aplastado en altos, saltando en bajos)', () => {
+    const j = crearCap(1);
+    j.dardos = [{ x: 300, y: 362, alive: true, tipo: 'alto' }];
+    assert.ok(dardoGolpea(j, { x: 300, y: 390, squashed: false }), 'de pie el alto da');
+    assert.equal(dardoGolpea(j, { x: 300, y: 390, squashed: true }), null, 'aplastado libra el alto');
+    assert.equal(dardoGolpea(j, { x: 300, y: 340, squashed: false }), null, 'saltando libra el alto');
+    j.dardos = [{ x: 300, y: 385, alive: true, tipo: 'bajo' }];
+    assert.ok(dardoGolpea(j, { x: 300, y: 390, squashed: true }), 'aplastado no libra el bajo');
+    assert.equal(dardoGolpea(j, { x: 300, y: 340, squashed: false }), null, 'saltando 50 px libra el bajo');
+});
+
+test('T5-06: especial por fase: F1 ráfaga corta de 3, F2 barril, F3 barril + ráfaga corta', () => {
+    // F1: sin barril, 3 dardos cortos
+    {
+        const p = PISO();
+        const j = crearCap(1, { player: p });
+        let ticks = 0, evSpecial = [];
+        while (j.estado !== 'special' && ticks < 300) { actualizarJefe(j, p, DT5, null); ticks++; }
+        assert.equal(j.estado, 'special');
+        assert.ok(j.eventos.some((e) => e.tipo === 'telegrafiaCorta' && e.y === 364));
+        assert.equal(j.barriles.length, 0);
+        const vistos = new Set(), dardos = [], evs = [];
+        ticks = 0;
+        while (j.estado === 'special' && ticks < 120) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const e of j.eventos) evs.push({ ...e, t: ticks * DT5 });
+            for (const d of j.dardos) if (!vistos.has(d)) { vistos.add(d); dardos.push(d); }
+            assert.equal(j.barriles.length, 0);
+        }
+        assert.equal(j.espera, 'cebo');
+        const cortos = dardos.filter((d) => d.tipo === 'corta');
+        assert.equal(cortos.length, 3, 'F1 especial: 3 dardos');
+        assert.ok(cortos.every((d) => d.vx === -330 && d.y === 364));
+        assert.ok(evs.some((e) => e.tipo === 'capitanRafaga' && e.subtipo === 'corta'));
+        const teles = evs.filter((e) => e.tipo === 'dardoSale' && e.subtipo === 'corta');
+        assert.equal(teles.length, 3);
+        assert.ok(Math.abs((teles[1].t - teles[0].t) - 0.20) < 0.08);
+    }
+    // F2: barril con sombra 0,6 s, rueda a 190 px/s y rompe la caja
+    {
+        const p = PISO();
+        const j = crearCap(2, { player: p });
+        let ticks = 0, evs = [];
+        while (j.estado !== 'special' && ticks < 300) { actualizarJefe(j, p, DT5, null); ticks++; }
+        assert.equal(j.estado, 'special');
+        j.cajaViva = true; j.cajaVida = CFG_CAPITAN.CAJA_VIDA;
+        assert.equal(j.barriles.length, 1);
+        const b = j.barriles[0];
+        assert.deepEqual([b.estado, b.radio, b.y, b.vx], ['aviso', 18, 372, -190]);
+        assert.ok(j.eventos.some((e) => e.tipo === 'barrilAviso'));
+        assert.equal(j.eventos.some((e) => e.tipo === 'telegrafiaCorta'), false, 'F2 no tiene ráfaga corta');
+        // sombra 0,6 s antes de rodar
+        let tAviso = 0;
+        while (j.barriles[0] && j.barriles[0].estado === 'aviso' && tAviso < 1.5) {
+            actualizarJefe(j, p, DT5, null); tAviso += DT5;
+            for (const e of j.eventos) evs.push(e);
+        }
+        assert.ok(Math.abs(tAviso - 0.6) < 0.09, 'sombra 0,6 s: ' + tAviso.toFixed(3));
+        assert.equal(j.barriles[0].estado, 'rueda');
+        assert.ok(evs.some((e) => e.tipo === 'barrilSuelta'));
+        let t = 0;
+        while (j.barriles.length && t < 4) {
+            actualizarJefe(j, p, DT5, null); t += DT5;
+            for (const e of j.eventos) evs.push(e);
+            assert.equal(j.eventos.some((e) => e.tipo === 'dardoSale' && e.subtipo === 'corta'), false, 'F2 sin ráfaga corta');
+        }
+        assert.equal(j.barriles.length, 0, 'el barril se rompe');
+        const rompe = evs.find((e) => e.tipo === 'barrilRompe');
+        assert.ok(rompe, 'evento barrilRompe');
+        assert.ok(evs.some((e) => e.tipo === 'cajaRompe'), 'rompe la caja');
+        assert.equal(j.cajaViva, false);
+        // nunca durante el ascenso/Sin aire: al entrar en Sin aire no queda barril
+        while (j.estado !== 'sinAire' && ticks < 999) { actualizarJefe(j, p, DT5, null); ticks++; }
+        assert.equal(j.estado, 'sinAire');
+        assert.equal(j.barriles.length, 0);
+        let evSin = [];
+        for (let k = 0; k < 75; k++) { actualizarJefe(j, p, DT5, null); evSin = evSin.concat(j.eventos); }
+        assert.equal(evSin.some((e) => e.tipo === 'barrilAviso' || e.tipo === 'barrilSuelta'), false, 'sin barriles en Sin aire');
+        assert.equal(j.barriles.length, 0);
+    }
+    // F2: barril contra la pared izquierda si no hay caja
+    {
+        const p = PISO();
+        const j = crearCap(2, { player: p });
+        let ticks = 0;
+        while (j.estado !== 'special' && ticks < 300) { actualizarJefe(j, p, DT5, null); ticks++; }
+        j.cajaViva = false;
+        const evs = [];
+        let t = 0;
+        while (j.barriles.length && t < 5) {
+            actualizarJefe(j, p, DT5, null); t += DT5;
+            for (const e of j.eventos) evs.push(e);
+        }
+        const rompe = evs.find((e) => e.tipo === 'barrilRompe');
+        assert.ok(rompe, 'el barril se rompe en la pared');
+        assert.ok(rompe.x <= 190 && rompe.x >= 170, 'se rompe en la pared izquierda (x≈188): ' + rompe.x.toFixed(1));
+    }
+    // F3: barril + ráfaga corta de 3
+    {
+        const p = PISO();
+        const j = crearCap(3, { player: p });
+        let ticks = 0;
+        while (j.estado !== 'special' && ticks < 300) { actualizarJefe(j, p, DT5, null); ticks++; }
+        assert.equal(j.estado, 'special');
+        assert.equal(j.barriles.length, 1);
+        assert.ok(j.eventos.some((e) => e.tipo === 'barrilAviso'));
+        assert.ok(j.eventos.some((e) => e.tipo === 'telegrafiaCorta' && e.y === 364));
+        const vistos = new Set(), dardos = [];
+        ticks = 0;
+        while (j.estado === 'special' && ticks < 120) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const d of j.dardos) if (!vistos.has(d)) { vistos.add(d); dardos.push(d); }
+        }
+        const cortos = dardos.filter((d) => d.tipo === 'corta');
+        assert.equal(cortos.length, 3, 'F3 especial: 3 dardos cortos');
+        assert.ok(cortos.every((d) => d.vx === -390 && d.y === 364));
+    }
+});
+
+test('T5-10: el barril (radio 18) daña de pie/aplastado y se esquiva saltando; golpe con su caja', () => {
+    const j = crearCap(2);
+    j.barriles = [{ x: 400, y: 372, vx: -190, radio: 18, estado: 'rueda', t: 0 }];
+    assert.ok(barrilGolpea(j, { x: 400, y: 390, squashed: false }), 'de pie en el suelo choca con el barril');
+    assert.ok(barrilGolpea(j, { x: 400, y: 390, squashed: true }), 'aplastado no libra el barril');
+    assert.equal(barrilGolpea(j, { x: 400, y: 340, squashed: false }), null, 'saltando por encima lo libra');
+    assert.equal(barrilGolpea(j, { x: 432, y: 390, squashed: false }), null, 'a 32 px del centro no toca');
+    assert.ok(barrilGolpea(j, { x: 431, y: 390, squashed: false }), 'a 31 px del centro toca');
+    j.barriles[0].estado = 'aviso';
+    assert.equal(barrilGolpea(j, { x: 400, y: 390, squashed: false }), null, 'la sombra de aviso no daña');
+});
+
+test('T5-11: astillas: aviso 0,45 s, caída 520 px/s, hitbox 10x18 y una por impacto según fase', () => {
+    // ciclo real por fase: impactos de astilla en la zona de cebo
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const p = fase === 2 ? { x: 228, y: 390, squashed: false, vy: 0 } : PISO();
+        const j = crearCap(fase, { player: p });
+        const ticksClava = {};
+        const ticksAviso = [];
+        const avisos = [];
+        let ticks = 0;
+        while (j.estado !== 'sinAire' && ticks < 500) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const e of j.eventos) {
+                if (e.tipo === 'escalonClava') ticksClava[e.idx] = ticks;
+                if (e.tipo === 'astillaAviso') { ticksAviso.push(ticks); avisos.push(e); }
+                if (e.tipo === 'astillaCae') { /* evento de caída */ }
+            }
+        }
+        assert.equal(j.estado, 'sinAire', 'F' + fase + ' llega a Sin aire');
+        const impactos = [];
+        for (let k = 0; k < 4; k++) if ((k + 1) % F.astillasCada === 0) impactos.push(k);
+        assert.equal(avisos.length, impactos.length, 'astillas F' + fase + ' en impactos ' + impactos.join(','));
+        assert.deepEqual(ticksAviso.slice().sort((a, b) => a - b), impactos.map((k) => ticksClava[k]), 'mismo tick que el impacto del dardo');
+        for (const a of avisos) {
+            assert.ok(a.x >= 225 + 20 && a.x <= 305 - 20, 'la astilla cae dentro de la zona de cebo: ' + a.x);
+            assert.equal(a.sueloY, 390);
+        }
+        if (fase === 2) assert.ok(avisos.every((a) => a.x === 245), 'el x se limita al interior de la zona (228 -> 245)');
+    }
+    // tiempos de vida y caída de una astilla aislada
+    const j = crearJefe('capitan', ARENA_CAPITAN);
+    j.estado = 'wait'; j.espera = 'nada'; j.cicloT = 0;
+    j.escalones = [];
+    j.astillas = [{ x: 260, estado: 'sombra', t: 0, y: 110, sueloY: 390 }];
+    const p = { x: 330, y: 390, squashed: false, vy: 0 };
+    const dt = 1 / 60;
+    let t = 0, tCae = null, tRompe = null, yPrev = null, yCae = null, evs = [];
+    const ast = j.astillas[0];
+    for (let k = 0; k < 180 && !tRompe; k++) {
+        actualizarJefe(j, p, dt, null); t += dt;
+        for (const e of j.eventos) evs.push({ ...e, t });
+        if (tCae === null && ast.estado === 'cae') { tCae = t; assert.ok(Math.abs(ast.y - 110) < 1, 'empieza a caer desde y=110'); }
+        if (ast.estado === 'cae') {
+            if (yPrev !== null && yCae === null && ast.y > yPrev) yCae = (ast.y - yPrev) / dt;
+            yPrev = ast.y;
+        }
+        if (tCae !== null && !j.astillas.includes(ast) && tRompe === null) tRompe = t;
+    }
+    assert.ok(tCae !== null && Math.abs(tCae - 0.45) < 0.04, 'sombra de aviso 0,45 s: ' + tCae);
+    assert.ok(tRompe !== null && Math.abs((tRompe - tCae) - (390 - 9 - 110) / 520) < 0.05, 'caída ~0,52 s: ' + (tRompe - tCae));
+    if (yCae !== null) assert.ok(Math.abs(yCae - 520) < 5, 'velocidad de caída 520 px/s: ' + yCae.toFixed(1));
+    assert.ok(evs.some((e) => e.tipo === 'astillaCae'));
+    assert.ok(evs.some((e) => e.tipo === 'astillaRompe' && e.y === 390));
+    assert.equal(j.astillas.length, 0);
+    // hitbox 10x18 y ancho del slime
+    j.astillas = [{ x: 250, estado: 'cae', t: 0.1, y: 300, sueloY: 390 }];
+    assert.ok(astillaGolpea(j, { x: 250, y: 325, squashed: false }), 'solapa con el slime de pie');
+    assert.equal(astillaGolpea(j, { x: 250, y: 340, squashed: false }), null, '20 px más abajo ya no solapa');
+    assert.equal(astillaGolpea(j, { x: 270, y: 325, squashed: false }), null, 'a 20 px en x no solapa (10 de ancho)');
+    assert.ok(astillaGolpea(j, { x: 269, y: 320, squashed: true }), 'aplastado (36 de ancho) sí llega');
+    j.astillas[0].estado = 'sombra';
+    assert.equal(astillaGolpea(j, { x: 250, y: 325, squashed: false }), null, 'la sombra no daña');
+});
+
+test('T5-05/T5-09: dardos escalón (4 rectángulos exactos), abajo→arriba, clavados y one-way; subida completa cabe con margen en F3', () => {
+    // disparo de los 4 dardos en cada fase, de abajo arriba y con el intervalo de la fase
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const p = PISO();
+        const j = crearCap(fase, { player: p });
+        let ticks = 0;
+        const disparos = [];
+        const clavas = [];
+        let tickSinAire = null;
+        while (j.estado !== 'sinAire' && ticks < 500) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const e of j.eventos) {
+                if (e.tipo === 'capitanEscalon') disparos.push({ idx: e.idx, t: ticks * DT5, x: j.escalones[j.escalones.length - 1].x, y: j.escalones[j.escalones.length - 1].y, w: j.escalones[j.escalones.length - 1].w, h: j.escalones[j.escalones.length - 1].h });
+                if (e.tipo === 'escalonClava') clavas.push({ idx: e.idx, t: ticks * DT5 });
+                if (e.tipo === 'capitanSinAire') tickSinAire = ticks;
+            }
+        }
+        assert.equal(j.estado, 'sinAire', 'F' + fase);
+        assert.deepEqual(disparos.map((d) => d.idx), [0, 1, 2, 3], 'abajo→arriba F' + fase);
+        assert.deepEqual(disparos.map((d) => [d.x, d.y, d.w, d.h]), [
+            [170, 341, 52, 10], [170, 297, 44, 10], [170, 253, 52, 10], [170, 209, 44, 10]
+        ]);
+        for (let k = 1; k < 4; k++) {
+            const dtSep = disparos[k].t - disparos[k - 1].t;
+            assert.ok(Math.abs(dtSep - F.intervaloEscalon) < 0.05, 'intervalo escalón F' + fase + ': ' + dtSep.toFixed(3));
+        }
+        assert.equal(clavas.length, 4, '4 impactos');
+        assert.equal(clavas[3].idx, 3, 'el 4.º se clava al final');
+        assert.equal(tickSinAire, Math.round(clavas[3].t / DT5), 'Sin aire empieza justo al clavarse el 4.º');
+        assert.equal(j.escalones.length, 4);
+        assert.ok(j.escalones.every((e) => e.estado === 'clavado' && e.vida > 5.5 && !e.aviso));
+        for (const e of j.escalones) {
+            assert.equal(solidAtEscalones(j, e.x + e.w / 2, e.y + 5), true);
+            assert.equal(solidAtEscalones(j, e.x + e.w / 2, e.y + 11), false);
+        }
+    }
+    // one-way: sólidos solo desde arriba/estando encima; se atraviesan al subir
+    const j = crearCap(3);
+    escalonesClavados(j);
+    const e0 = j.escalones[0], e3 = j.escalones[3];
+    assert.equal(solidoJugadorCapitan(j, e0.x + e0.w / 2, e0.y + 5, false, e0.y), true, 'se pisa desde arriba');
+    assert.equal(solidoJugadorCapitan(j, e0.x + e0.w / 2, e0.y + 5, true, e0.y + 30), false, 'se atraviesa al subir');
+    assert.equal(solidoJugadorCapitan(j, e0.x + e0.w / 2, e0.y + 5, false, e0.y + 8), false, 'no atrapa desde abajo');
+    const pl = ARENA_CAPITAN.plataformaPalanca;
+    assert.equal(solidoJugadorCapitan(j, pl.x + 40, pl.y + 8, false, pl.y), true, 'plataforma de palanca desde arriba');
+    assert.equal(solidoJugadorCapitan(j, pl.x + 40, pl.y + 8, true, pl.y + 20), false, 'plataforma de palanca se atraviesa al subir');
+    // ruta real con el controlador desde el borde izquierdo de la zona de cebo (x=225)
+    // inicia en Sin aire F3 con los 4 escalones clavados
+    const jc = crearCap(3);
+    jc.estado = 'sinAire'; jc.estadoT = 0; jc.escalones = [];
+    escalonesClavados(jc);
+    const p = createPlayer(225, 390);
+    const plan = [{ hold: 6, dir: -1 }, { hold: 7, dir: 0 }, { hold: 6, dir: -1 }, { hold: 7, dir: 1 }, { hold: 3, dir: 1 }];
+    const aterrizajes = [];
+    let frames = 0, contacto = false;
+    outer:
+    for (let hop = 0; hop < plan.length; hop++) {
+        const { hold, dir } = plan[hop];
+        let air = false;
+        for (let k = 0; k < 80; k++) {
+            frames++;
+            step(p, { jump: k < hold, right: dir > 0, left: dir < 0 }, (x, y) => solidoJugadorCapitan(jc, x, y, p.vy < 0, p.y));
+            actualizarJefe(jc, p, DT5, null);
+            if (hop < 4) {
+                if (!p.onGround && k > 1) air = true;
                 if (p.onGround && air) {
-                    assert.ok(p.y <= 229 && p.y > 222 && p.x >= 320 && p.x <= 480, 'pisa la plataforma alta: ' + p.x.toFixed(1) + ',' + p.y.toFixed(1));
+                    const g = CFG_CAPITAN.ESCALONES[hop];
+                    assert.ok(p.x >= g.x && p.x <= g.x + g.w, 'aterriza en el escalón ' + (hop + 1) + ' en x=' + p.x.toFixed(1));
+                    assert.ok(Math.abs(p.y - g.y) < 1.2, 'pies sobre el escalón ' + g.y + ' (y=' + p.y.toFixed(2) + ')');
+                    aterrizajes.push({ hop, x: p.x, y: p.y });
                     break;
                 }
+            } else if (jc.estado === 'palanca' || tocaPalancaJugador(ARENA_CAPITAN, p)) {
+                contacto = true;
+                break outer;
             }
         }
     }
-    tClimb = frames / 30;
-    assert.equal(fase, 2, 'completa la subida');
-    assert.ok(tClimb <= 3.0, 'sube de nivel 0 a 2 en menos de 3 s: ' + tClimb.toFixed(2) + ' s');
-    const z = ARENA_CAPITAN.salida;
-    assert.ok(p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h, 'aterriza dentro de la zona de salida: ' + p.x.toFixed(1) + ',' + p.y.toFixed(1));
-    // 3 avances: entrar en la salida 3 veces (con salir entre medias) derrota al Capitán
-    const j2 = crearJefe('capitan', ARENA_CAPITAN);
-    const inZ = { x: 400, y: 228, squashed: false, vy: 0 };
-    const outZ = { x: 100, y: 390, squashed: false, vy: 0 };
-    const evs = [];
-    for (let k = 1; k <= 3; k++) {
-        actualizarJefe(j2, inZ, DT5, null);
-        for (const e of j2.eventos) evs.push(e);
-        assert.equal(j2.avances, k, 'avance ' + k);
-        assert.equal(j2.estado !== 'derrota', k < 3, 'derrota solo en el 3.er avance');
-        if (k < 3) avanzarCap(j2, outZ, 0.1, null); // salir de la zona (no cuenta doble estando dentro)
+    assert.equal(aterrizajes.length, 4, 'pisa los 4 dardos escalón');
+    assert.equal(contacto, true, 'toca la palanca');
+    const tSubida = frames / 30;
+    assert.ok(tSubida <= 2.7, 'subida completa ~2,7 s: ' + tSubida.toFixed(2) + ' s');
+    assert.ok(3.6 - tSubida >= 0.9, 'margen ≥0,9 s dentro de Sin aire F3 (3,6 s): margen=' + (3.6 - tSubida).toFixed(2) + ' s');
+    assert.equal(jc.estado === 'palanca' || jc.estado === 'jaulaCae', true, 'la palanca se dispara por contacto');
+});
+
+test('T5-05: vida de 7,0 s, aviso/parpadeo últimos 1,5 s y caída al recuperarse el Capitán (temblor 0,5 s)', () => {
+    // dardo aislado: 7,0 s exactos, aviso a los 1,5 s restantes
+    const j = crearJefe('capitan', ARENA_CAPITAN);
+    j.estado = 'wait'; j.espera = 'nada'; j.cicloT = 0;
+    j.escalones = [{
+        idx: 0, x: 170, y: 341, w: 52, h: 10, cx: 196, cy: 346,
+        estado: 'clavado', t: 0, vida: CFG_CAPITAN.ESCALON_VIDA, aviso: false, x0: 648, y0: 150
+    }];
+    const p = { x: 330, y: 390, squashed: false, vy: 0 };
+    const dt = 1 / 60;
+    let t = 0, tAviso = null, tRoto = null, evAviso = 0;
+    for (let k = 0; k < 60 * 8; k++) {
+        actualizarJefe(j, p, dt, null); t += dt;
+        for (const e of j.eventos) {
+            if (e.tipo === 'dardoEscalonAviso') { evAviso++; if (tAviso === null) tAviso = t; }
+            if (e.tipo === 'dardoEscalonRoto' && tRoto === null) tRoto = t;
+        }
+        if (t < 6.9) assert.equal(solidAtEscalones(j, 196, 346), true, 'sólido mientras vive (t=' + t.toFixed(2) + ')');
     }
-    assert.ok(evs.filter((e) => e.tipo === 'avance').length === 3, '3 eventos de avance');
-    assert.ok(evs.some((e) => e.tipo === 'capitanDerrota'), 'evento de derrota');
-    assert.equal(j2.estado, 'derrota');
-    assert.equal(j2.victoria, false, 'la victoria llega al terminar la animación de derrota');
-    // estando dentro de la zona no se encadenan avances
-    const j3 = crearJefe('capitan', ARENA_CAPITAN);
-    for (let i = 0; i < 30; i++) actualizarJefe(j3, inZ, DT5, null);
-    assert.equal(j3.avances, 1, 'solo cuenta al entrar, no cada frame');
-    // tras 2 s de derrota, victoria
-    avanzarCap(j2, outZ, 2.0, null);
-    assert.equal(j2.victoria, true);
+    assert.equal(evAviso, 1, 'un solo aviso');
+    assert.ok(Math.abs(tAviso - (7.0 - 1.5)) < 0.05, 'aviso en los últimos 1,5 s: ' + tAviso.toFixed(3));
+    assert.ok(Math.abs(tRoto - 7.0) < 0.05, 'vida de 7,0 s: ' + tRoto.toFixed(3));
+    assert.equal(j.escalones.length, 0);
+    assert.equal(solidAtEscalones(j, 196, 346), false);
+
+    // en el ciclo real: Sin aire (4,2/4,0/3,6 s) sin disparos; al entrar en recuperación tiemblan 0,5 s y caen
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const pj = PISO();
+        const jc = crearCap(fase, { player: pj });
+        let ticks = 0;
+        while (jc.estado !== 'sinAire' && ticks < 500) { actualizarJefe(jc, pj, DT5, null); ticks++; }
+        assert.equal(jc.estado, 'sinAire');
+        assert.equal(jc.escalones.length, 4);
+        assert.equal(jc.dardos.length, 0, 'Sin aire limpia dardos');
+        assert.equal(jc.barriles.length, 0, 'Sin aire sin barriles');
+        const durSin = [];
+        let tSin = 0;
+        while (jc.estado === 'sinAire' && tSin < 6) {
+            actualizarJefe(jc, pj, DT5, null); tSin += DT5;
+            for (const e of jc.eventos) durSin.push(e.tipo);
+            assert.equal(jc.dardos.length, 0, 'no dispara durante Sin aire');
+            assert.equal(jc.barriles.length, 0, 'sin barriles durante Sin aire');
+            assert.equal(durSin.includes('dardoSale') || durSin.includes('capitanRafaga') || durSin.includes('barrilAviso') || durSin.includes('capitanEscalon'), false, 'sin ataques en Sin aire');
+        }
+        assert.equal(jc.estado, 'recover');
+        assert.ok(Math.abs(tSin - F.sinAire) < 0.07, 'Sin aire F' + fase + ' dura ' + F.sinAire + ' s: ' + tSin.toFixed(3));
+        assert.ok(durSin.includes('escalonesCaen') && durSin.includes('capitanRecupera'), 'eventos al recuperarse');
+        assert.equal(jc.estado, 'recover', 'Sin aire termina y empieza la recuperaci?n');
+        assert.equal(jc.eventos.some((e) => e.tipo === 'capitanRecupera'), true);
+        // capitanSinAire se emiti? al entrar en Sin aire (comprobado en la fase previa)
+        assert.ok(durSin.includes('escalonesCaen'));
+        assert.equal(jc.escalones.length, 4, 'escalones restantes al recuperar');
+        assert.ok(jc.escalones.every((e) => e.estado === 'temblando'), 'tiemblan al recuperarse');
+        // siguen siendo sólidos mientras tiemblan (0,5 s)
+        assert.equal(solidAtEscalones(jc, 196, 346), true);
+        let tRec = 0, caidos = false, nuevo = false;
+        while (jc.estado === 'recover' || jc.estado === 'aimedTele' && tRec < 0.05) {
+            // avanzar la recuperación con marcas de tiempo
+            actualizarJefe(jc, pj, DT5, null); tRec += DT5;
+            for (const e of jc.eventos) {
+                if (e.tipo === 'dardoEscalonRoto') caidos = true;
+                if (e.tipo === 'nuevoCiclo') nuevo = true;
+            }
+            if (tRec < 0.45) {
+                assert.equal(jc.escalones.length, 4, 'aún tiemblan a ' + tRec.toFixed(2) + ' s');
+                assert.equal(jc.escalones.every((e) => e.estado === 'temblando'), true);
+            }
+            if (nuevo) break;
+        }
+        assert.equal(caidos, true, 'caen tras el temblor');
+        assert.ok(Math.abs(tRec - 0.6) < 0.07, 'recuperación 0,6 s: ' + tRec.toFixed(3));
+        assert.equal(nuevo, true, 'nuevo ciclo');
+        assert.equal(jc.estado, 'aimedTele');
+        assert.equal(jc.escalones.length, 0, 'escalones caídos antes del nuevo ciclo');
+        assert.equal(jc.cicloT <= DT5, true, 'el ciclo reinicia a 0');
+        assert.equal(jc.cajaViva, true, 'la caja se restaura al iniciar ciclo');
+        assert.equal(jc.cajaVida, CFG_CAPITAN.CAJA_VIDA);
+        assert.equal(jc.jaulaEstado, 'colgando');
+    }
+});
+
+test('T5-07: zona de cebo: éxito → 4 escalones → Sin aire; fallo al empezar o salir >0,35 s → castigo corto y vuelve a telegrafía de cebo', () => {
+    // 1) fallo al empezar (fuera de la zona a las 8,0 s): sin escalones, 3 cortos y vuelve a telegrafía de cebo
+    {
+        const p = { x: 100, y: 390, squashed: false, vy: 0 };
+        const j = crearCap(1, { player: p });
+        let ticks = 0;
+        let evs = [];
+        while (j.estado !== 'punishTele' && ticks < 400) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const e of j.eventos) evs.push({ ...e, t: ticks * DT5 });
+        }
+        assert.equal(j.estado, 'punishTele');
+        const tel = evs.find((e) => e.tipo === 'telegrafiaCorta');
+        const fallo = evs.find((e) => e.tipo === 'ceboFallo');
+        assert.ok(fallo && tel && tel.y === 364, 'telegrafía corta al carril pies−26');
+        assert.equal(evs.some((e) => e.tipo === 'capitanEscalon'), false, 'si falla al empezar no salen escalones');
+        assert.equal(j.escalones.length, 0);
+        assert.ok(j.cicloT > 7.4, 'no reinicia el ciclo completo');
+        const cicloAntes = j.cicloT;
+        // castigo: 3 dardos cortos
+        const vistos = new Set(), dardos = [];
+        while (j.estado !== 'baitTele' && ticks < 500) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            for (const e of j.eventos) evs.push({ ...e, t: ticks * DT5 });
+            for (const d of j.dardos) if (!vistos.has(d)) { vistos.add(d); dardos.push(d); }
+        }
+        assert.equal(j.estado, 'baitTele', 'vuelve a la telegrafía de cebo');
+        assert.ok(j.cicloT > cicloAntes + 0.5, 'el reloj del ciclo sigue avanzando');
+        assert.equal(dardos.length, 3, 'ráfaga aimed corta de 3');
+        assert.ok(dardos.every((d) => d.tipo === 'corta' && d.vx === -330 && d.y === 364));
+        const cebo2 = evs.filter((e) => e.tipo === 'capitanCebo');
+        assert.ok(cebo2.length >= 2);
+        assert.equal(cebo2[cebo2.length - 1].guia, false);
+        // ahora entra en la zona: reintenta sin reiniciar el ciclo completo
+        p.x = 260;
+        let reintento = false;
+        for (let k = 0; k < 40 && !reintento; k++) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            if (j.estado === 'stepBarrage') reintento = true;
+            if (j.escalones.length) reintento = true;
+        }
+        assert.equal(reintento, true, 'vuelve a disparar los escalones al estar en la zona');
+        assert.equal(j.estado === 'aimedTele' || j.estado === 'doubleTele' || j.estado === 'doubleLane1', false, 'no reinició el ciclo');
+    }
+    // 2) salir >0,35 s acumulados cancela los escalones restantes y castiga; volver a la zona reintenta
+    {
+        const dt = 1 / 60;
+        const p = PISO();
+        const j = crearCap(3, { player: p });
+        let ticks = 0;
+        while (j.estado !== 'stepBarrage' && ticks < 1200) { actualizarJefe(j, p, dt, null); ticks++; }
+        assert.equal(j.estado, 'stepBarrage');
+        let evFallo = false, evSin = false;
+        let tState = 0;
+        while (j.estado === 'stepBarrage' && tState < 3) {
+            // 0,20 fuera + 0,05 dentro + 0,20 fuera = 0,40 > 0,35 acumulados
+            p.x = (tState < 0.20 || (tState >= 0.25 && tState < 0.45)) ? 100 : 260;
+            actualizarJefe(j, p, dt, null); tState += dt;
+            for (const e of j.eventos) {
+                if (e.tipo === 'ceboFallo') evFallo = true;
+                if (e.tipo === 'capitanSinAire') evSin = true;
+            }
+        }
+        assert.equal(evFallo, true, 'falla al salir más de 0,35 s acumulados');
+        assert.equal(evSin, false, 'no llega a Sin aire');
+        assert.equal(j.estado, 'punishTele');
+        assert.equal(j.escalones.length, 0, 'se cancelan los escalones restantes');
+        // el castigo vuelve a telegrafía de cebo (no aimedTele ni reinicio)
+        p.x = 260;
+        let guard = 0;
+        while (j.estado !== 'baitTele' && guard < 200) { actualizarJefe(j, p, dt, null); guard++; }
+        assert.equal(j.estado, 'baitTele');
+        assert.ok(j.cicloT > 8.0, 'no reinicia ciclo');
+    }
+    // 3) tolera <=0,35 s fuera acumulados: completa los 4 escalones y entra en Sin aire
+    {
+        const dt = 1 / 60;
+        const p = PISO();
+        const j = crearCap(3, { player: p });
+        let ticks = 0;
+        while (j.estado !== 'stepBarrage' && ticks < 1200) { actualizarJefe(j, p, dt, null); ticks++; }
+        let tState = 0, fallo = false;
+        while (j.estado === 'stepBarrage' && tState < 3) {
+            // 0,15 fuera + 0,10 dentro + 0,13 fuera = 0,28 <= 0,35 y luego dentro
+            p.x = (tState < 0.15 || (tState >= 0.25 && tState < 0.38)) ? 100 : 260;
+            actualizarJefe(j, p, dt, null); tState += dt;
+            if (j.eventos.some((e) => e.tipo === 'ceboFallo')) fallo = true;
+        }
+        assert.equal(fallo, false, 'tolera hasta 0,35 s fuera acumulados');
+        assert.equal(j.estado, 'sinAire', 'se clavan los 4 y empieza Sin aire');
+        assert.equal(j.escalones.length, 4);
+        assert.ok(j.escalones.every((e) => e.estado === 'clavado'));
+        assert.equal(j.guiaCebo, false, 'las huellas solo son del primer ciclo');
+    }
+});
+
+test('T5-12: palanca → jaula cae (0,4 s) → avance y cura → atrapado 1,6 s → rompe jaula → se repone 1,0 s y sube de fase', () => {
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 258, y: 175 }), true);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 234, y: 175 }), true);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 282, y: 175 }), true);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 233.9, y: 175 }), false);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 282.1, y: 175 }), false);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 258, y: 139 }), false);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 258, y: 197 }), false);
+
+    function secuenciaPalanca(fase, avances) {
+        const j = crearCap(fase);
+        j.avances = avances; j.vida = CFG_CAPITAN.AVANCES - avances; j.golpes = avances;
+        j.estado = 'sinAire'; j.estadoT = 0;
+        escalonesClavados(j);
+        j.dardos = [{ x: 600, y: 100, vx: -330, alive: true, tipo: 'normal' }];
+        j.astillas = [{ x: 260, estado: 'sombra', t: 0, y: 110, sueloY: 390 }];
+        j.barriles = [{ x: 700, y: 372, vx: -190, radio: 18, estado: 'aviso', t: 0 }];
+        j.cajaViva = false; j.cajaVida = 0;
+        const p = { x: 258, y: 175, squashed: false, vy: 0 };
+        const pSnapshot = { ...p };
+        const evs = [];
+        let t = 0;
+        const hist = [];
+        let last = j.estado;
+        for (let k = 0; k < 600; k++) {
+            actualizarJefe(j, p, DT5, null); t += DT5;
+            for (const e of j.eventos) evs.push({ ...e, t });
+            if (j.estado !== last) { hist.push({ desde: last, hasta: j.estado, t }); last = j.estado; }
+            if (fase < 3 && j.estado === 'aimedTele') break;
+            if (j.victoria) break;
+        }
+        return { j, evs, hist, p, pSnapshot, t };
+    }
+    // F1 -> F2
+    {
+        const r = secuenciaPalanca(1, 0);
+        const { j, evs, p, pSnapshot } = r;
+        assert.deepEqual(p, pSnapshot, 'la lógica pura nunca mueve ni teletransporta al jugador');
+        const ev = (tipo) => evs.find((e) => e.tipo === tipo);
+        assert.ok(ev('palanca') && ev('jaulaSuelta') && ev('jaulaImpacto') && ev('curar') && ev('jaulaRompe') && ev('nuevaFase'));
+        assert.deepEqual([j.dardos.length, j.escalones.length, j.astillas.length, j.barriles.length], [0, 0, 0, 0], 'la palanca limpia los peligros');
+        assert.equal(ev('curar').cantidad, 1, 'cura +1 corazón');
+        assert.ok(Math.abs((ev('jaulaSuelta').t - ev('palanca').t) - 0.35) < 0.06, 'bloqueo/tiro 0,35 s');
+        assert.ok(Math.abs((ev('jaulaImpacto').t - ev('jaulaSuelta').t) - 0.4) < 0.06, 'la jaula cae en 0,4 s');
+        assert.equal(ev('jaulaImpacto').avances, 1);
+        assert.equal(ev('jaulaImpacto').fase, 1);
+        assert.ok(Math.abs((ev('jaulaRompe').t - ev('jaulaImpacto').t) - 1.6) < 0.06, 'atrapado 1,6 s');
+        assert.ok(Math.abs((ev('nuevaFase').t - ev('jaulaRompe').t) - 1.0) < 0.06, 'jaula se repone 1,0 s');
+        assert.equal(ev('jaulaRompe').fase, 2);
+        assert.equal(ev('nuevaFase').fase, 2);
+        assert.equal(j.fase, 2);
+        assert.equal(j.avances, 1);
+        assert.equal(j.vida, 2);
+        assert.equal(j.jaulaEstado, 'colgando');
+        assert.equal(j.estado, 'aimedTele');
+        assert.equal(j.cajaViva, true, 'nueva fase/ciclo con caja restaurada');
+        assert.equal(j.victoria, false);
+        assert.ok(evs.some((e) => e.tipo === 'telegrafiaAimed'));
+        // el orden de estados
+        assert.deepEqual(r.hist.map((h) => h.hasta), ['palanca', 'jaulaCae', 'atrapado', 'reponiendo', 'aimedTele']);
+    }
+    // F2 -> F3
+    {
+        const r = secuenciaPalanca(2, 1);
+        const { j, evs } = r;
+        const impacto = evs.find((e) => e.tipo === 'jaulaImpacto');
+        assert.equal(impacto.avances, 2);
+        assert.equal(impacto.fase, 2);
+        assert.equal(j.fase, 3);
+        assert.equal(j.avances, 2);
+        assert.equal(j.vida, 1);
+        assert.equal(j.victoria, false);
+        assert.equal(j.estado, 'aimedTele');
+        assert.ok(evs.some((e) => e.tipo === 'nuevaFase' && e.fase === 3));
+    }
+    // F3: la jaula no se rompe, derrota 2,0 s y victoria
+    {
+        const r = secuenciaPalanca(3, 2);
+        const { j, evs } = r;
+        const ev = (tipo) => evs.find((e) => e.tipo === tipo);
+        assert.ok(ev('jaulaImpacto'));
+        assert.equal(ev('jaulaImpacto').avances, 3);
+        assert.equal(ev('curar').cantidad, 1);
+        assert.ok(ev('capitanDerrota'));
+        assert.equal(evs.some((e) => e.tipo === 'jaulaRompe'), false, 'en F3 la jaula no se rompe');
+        assert.equal(evs.some((e) => e.tipo === 'nuevaFase'), false);
+        assert.equal(evs.some((e) => e.tipo === 'telegrafiaAimed'), false);
+        assert.equal(j.fase, 3);
+        assert.equal(j.avances, 3);
+        assert.equal(j.vida, 0);
+        assert.equal(j.jaulaEstado, 'atrapada');
+        assert.equal(j.estado, 'derrota');
+        // a los 1,9 s sigue sin victoria; a los 2,0 s victoria
+        const j2 = crearCap(3);
+        j2.avances = 2; j2.vida = 1; j2.estado = 'sinAire'; j2.estadoT = 0;
+        const p2 = { x: 258, y: 175, squashed: false, vy: 0 };
+        let t = 0;
+        while (j2.estado !== 'derrota' && t < 2) { actualizarJefe(j2, p2, DT5, null); t += DT5; }
+        assert.equal(j2.estado, 'derrota');
+        t = 0;
+        let tVictoria = null;
+        while (!j2.victoria && t < 2.5) {
+            actualizarJefe(j2, p2, DT5, null); t += DT5;
+            if (t < 1.9) assert.equal(j2.victoria, false, 'victoria solo tras 2,0 s de derrota');
+            if (j2.victoria && tVictoria === null) tVictoria = t;
+        }
+        assert.equal(j2.victoria, true);
+        assert.ok(Math.abs(tVictoria - 2.0) < 0.07, 'derrota 2,0 s: ' + tVictoria.toFixed(3));
+        assert.equal(j2.jaulaEstado, 'atrapada');
+    }
+});
+
+test('T5-13: muerte del slime: respawnCapitan conserva fase y avances, limpia peligros y cuelga la jaula de nuevo', () => {
+    const j = crearCap(2);
+    j.avances = 1; j.vida = 2; j.golpes = 1;
+    j.estado = 'sinAire'; j.estadoT = 1;
+    escalonesClavados(j);
+    j.dardos = [{ x: 500, y: 364, vx: -360, alive: true, tipo: 'normal' }];
+    j.astillas = [{ x: 260, estado: 'cae', t: 0.1, y: 200, sueloY: 390 }];
+    j.barriles = [{ x: 600, y: 372, vx: -190, radio: 18, estado: 'rueda', t: 0 }];
+    j.jaulaEstado = 'cayendo';
+    j.cajaViva = false; j.cajaVida = 0;
+    j.derrotaT = 0.5;
+    const p = { x: 330, y: 390, squashed: false, vy: 0 };
+    respawnCapitan(j, p);
+    assert.equal(j.fase, 2, 'conserva la fase');
+    assert.equal(j.avances, 1, 'conserva los avances');
+    assert.equal(j.vida, 2);
+    assert.deepEqual([j.dardos.length, j.escalones.length, j.astillas.length, j.barriles.length], [0, 0, 0, 0], 'limpia peligros');
+    assert.equal(j.jaulaEstado, 'colgando', 'la jaula vuelve a colgar');
+    assert.equal(j.estado, 'aimedTele');
+    assert.equal(j.victoria, false);
+    assert.equal(j.cajaViva, true, 'caja restaurada en el ciclo de reaparición');
+    assert.equal(j.cajaVida, CFG_CAPITAN.CAJA_VIDA);
+    assert.equal(j.cicloT, 0);
+    assert.equal(j.lane, 364, 'nuevo carril sobre el suelo');
+    assert.ok(j.eventos.some((e) => e.tipo === 'telegrafiaAimed'));
+});
+
+test('T5-14: la caja bloquea dardos bajos, se rompe y se restaura; sin SALIDA ni teletransporte como recompensa', () => {
+    const j = crearCap(1);
+    j.estado = 'wait'; j.espera = 'nada'; j.cicloT = 0;
+    j.cajaViva = true; j.cajaVida = CFG_CAPITAN.CAJA_VIDA;
+    // dardo bajo (carril 364) choca contra la caja viva
+    j.dardos = [{ x: 430, y: 364, vx: -330, alive: true, tipo: 'normal', ancho: 20, alto: 6 }];
+    let ev = [];
+    for (let k = 0; k < 10; k++) { actualizarJefe(j, { x: 300, y: 390, squashed: false, vy: 0 }, DT5, null); ev.push(...j.eventos); }
+    assert.ok(ev.some((e) => e.tipo === 'dardoCaja'), 'el dardo bajo se estrella en la caja');
+    assert.equal(j.dardos.length, 0);
+    assert.equal(j.cajaVida, CFG_CAPITAN.CAJA_VIDA - 1);
+    // dardo alto (y=200) pasa por encima de la caja
+    j.dardos = [{ x: 430, y: 200, vx: -330, alive: true, tipo: 'normal', ancho: 20, alto: 6 }];
+    actualizarJefe(j, { x: 300, y: 390, squashed: false, vy: 0 }, DT5 * 3, null);
+    assert.equal(j.dardos.length, 1, 'el dardo alto no choca con la caja');
+    assert.equal(j.cajaVida, CFG_CAPITAN.CAJA_VIDA - 1);
+    // romper la caja: siguiente impacto con 1 de vida
+    j.cajaVida = 1;
+    j.dardos = [{ x: 430, y: 364, vx: -330, alive: true, tipo: 'normal', ancho: 20, alto: 6 }];
+    ev = [];
+    for (let k = 0; k < 10; k++) { actualizarJefe(j, { x: 300, y: 390, squashed: false, vy: 0 }, DT5, null); ev.push(...j.eventos); }
+    assert.ok(ev.some((e) => e.tipo === 'cajaRompe'));
+    assert.equal(j.cajaViva, false);
+    assert.equal(j.cajaVida, 0);
+    // ya rota, el dardo bajo pasa y llega hasta la pared
+    j.dardos = [{ x: 430, y: 364, vx: -330, alive: true, tipo: 'normal', ancho: 20, alto: 6 }];
+    let paredEvento = false;
+    for (let k = 0; k < 40 && j.dardos.length; k++) {
+        actualizarJefe(j, { x: 300, y: 390, squashed: false, vy: 0 }, DT5, null);
+        if (j.eventos.some((e) => e.tipo === 'dardoPared')) paredEvento = true;
+    }
+    assert.equal(paredEvento, true, 'sin caja el dardo bajo llega a la pared de madera');
+    // nunca hay recompensa por teletransporte ni salida: no existe ARENA_CAPITAN.salida y la lógica no mueve al jugador
+    const p = { x: 400, y: 390, squashed: false, vy: 0 };
+    const snap = { ...p };
+    const j2 = crearCap(1);
+    grabarCap(j2, p, 9.5);
+    assert.deepEqual(p, snap, 'el jugador jamás es teletransportado por la lógica del jefe');
+    assert.equal('salida' in ARENA_CAPITAN, false);
+    assert.equal(tocaPalancaJugador(ARENA_CAPITAN, { x: 400, y: 390 }), false);
+});
+
+test('T5 especificación: línea de tiempo del ciclo (0,0 aimed → 2,3 doble → 5,4 especial → 7,4 cebo → 8,0 escalones → Sin aire)', () => {
+    for (const fase of [1, 2, 3]) {
+        const F = CFG_CAPITAN.FASES[fase - 1];
+        const p = PISO();
+        const j = crearCap(fase, { player: p });
+        const marcas = {};
+        let ticks = 0;
+        while (j.estado !== 'sinAire' && ticks < 500) {
+            actualizarJefe(j, p, DT5, null); ticks++;
+            const t = ticks * DT5;
+            if (j.estado === 'special' && marcas.especialTele === undefined) marcas.especialTele = t;
+            for (const e of j.eventos) {
+                if (e.tipo === 'telegrafiaAimed' && marcas.aimedTele === undefined) marcas.aimedTele = t;
+                if (e.tipo === 'telegrafiaDoble' && marcas.dobleTele === undefined) marcas.dobleTele = t;
+                if (e.tipo === 'capitanDoble' && marcas.doble1 === undefined) marcas.doble1 = t;
+                if (e.tipo === 'telegrafiaCorta' && marcas.especialTele === undefined) marcas.especialTele = t;
+                if (e.tipo === 'capitanCebo' && marcas.ceboTele === undefined) marcas.ceboTele = t;
+                if (e.tipo === 'capitanEscalon' && e.idx === 0 && marcas.escalon0 === undefined) marcas.escalon0 = t;
+                if (e.tipo === 'capitanSinAire') marcas.sinAire = t;
+            }
+        }
+        // la telegrafía aimed inicial se emitió al saltar la intro (t=0): comprobar los hitos del ciclo con tolerancia de 2 cuadros
+        assert.ok(marcas.dobleTele != null && Math.abs(marcas.dobleTele - 2.3) < 0.1, 'F' + fase + ' doble telegrafía a 2,3 s: ' + marcas.dobleTele);
+        assert.ok(Math.abs(marcas.doble1 - (2.3 + 0.6)) < 0.13, 'F' + fase + ' tanda 1 a 2,9 s: ' + marcas.doble1);
+        assert.ok(marcas.especialTele != null && Math.abs(marcas.especialTele - 5.4) < 0.13, 'F' + fase + ' especial a 5,4 s: ' + marcas.especialTele);
+        assert.ok(marcas.ceboTele != null && Math.abs(marcas.ceboTele - 7.4) < 0.13, 'F' + fase + ' cebo a 7,4 s: ' + marcas.ceboTele);
+        assert.ok(Math.abs(marcas.escalon0 - 8.0) < 0.15, 'F' + fase + ' escalones a 8,0 s: ' + marcas.escalon0);
+        assert.ok(Math.abs(marcas.sinAire - (8.0 + 3 * F.intervaloEscalon + 0.22)) < 0.2, 'F' + fase + ' Sin aire al clavarse el 4.º: ' + marcas.sinAire);
+        assert.ok(marcas.doble1 < marcas.especialTele && marcas.especialTele < marcas.ceboTele && marcas.ceboTele < marcas.escalon0);
+    }
 });

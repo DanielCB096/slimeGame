@@ -24,6 +24,12 @@ BELLY = (198, 240, 226, 255)
 NAVY = (52, 92, 158, 255)
 NAVY_D = (32, 58, 108, 255)
 NAVY_L = (96, 144, 208, 255)
+ROJO = (206, 52, 58, 255)        # pañoleta roja grande del Capitán
+ROJO_D = (138, 28, 38, 255)
+ROJO_L = (248, 112, 104, 255)
+ORANGE = (232, 122, 42, 255)     # dardo grueso: plumas naranjas
+ORANGE_L = (255, 178, 96, 255)
+WHITE_BAND = (248, 246, 238, 255)
 SKULL = (240, 236, 222, 255)
 SKULL_D = (180, 174, 158, 255)
 WOOD = (156, 106, 64, 255)
@@ -133,8 +139,9 @@ def cap_frame(estado, idx):
     esPurple = estado in ('sinAire', 'derrota')
     C = (PUR, PUR_L, PUR_D, PUR_DD, PUR_BELLY) if esPurple else (TEAL, TEAL_L, TEAL_D, TEAL_DD, BELLY)
     c_body, c_l, c_d, c_dd, c_belly = C
-    band = NAVY_D if esPurple else NAVY
-    band_l = PUR_D if esPurple else NAVY_L
+    # La pañoleta es siempre roja (grande), también en el estado morado de Sin aire.
+    band = ROJO
+    band_l = ROJO_L
 
     bob = 0.0
     inx = 0.0
@@ -207,7 +214,7 @@ def cap_frame(estado, idx):
     pg(d, [(70, 64 + bob), (84, 54 + bob), (88, 60 + bob), (76, 74 + bob)], LEATHER, OUT, 1.8)
     ln(d, [(72, 66 + bob), (84, 58 + bob)], LEATHER_D, 1.6)
     for k, (ox, oy) in enumerate([(78, 55), (83, 53), (86, 57)]):
-        dardo_quiver(d, ox, oy + bob, -1.15 + k * 0.16, 13, (NAVY if k % 2 == 0 else (232, 142, 72)), (NAVY_L if k % 2 == 0 else (255, 196, 130)))
+        dardo_quiver(d, ox, oy + bob, -1.15 + k * 0.16, 13, (ORANGE if k % 2 == 0 else ORANGE_L), (ORANGE_L if k % 2 == 0 else WHITE_BAND))
 
     # brazo derecho flexionado (músculo)
     el(d, (72, 60 + bob, 88, 78 + bob), c_body, OUT, 1.9)
@@ -230,15 +237,27 @@ def cap_frame(estado, idx):
     ln(d, [(cx - rx * 0.7, cy + 12.5), (cx + rx * 0.72, cy + 11)], LEATHER_D, 1.2)
     calavera(d, cx + 1, cy + 14.5, 4.6)
 
-    # pañuelo pirata azul en la cabeza
-    pg(d, [(cx - rx * 0.82, cy - ry * 0.5), (cx - rx * 0.1, cy - ry * 0.9), (cx + rx * 0.86, cy - ry * 0.55),
-           (cx + rx * 0.78, cy - ry * 0.32), (cx - rx * 0.72, cy - ry * 0.28)], band, OUT, 1.8)
-    pg(d, [(cx - rx * 0.66, cy - ry * 0.62), (cx - rx * 0.18, cy - ry * 0.84), (cx - rx * 0.12, cy - ry * 0.68), (cx - rx * 0.6, cy - ry * 0.46)], band_l)
-    # nudo y colas
-    ln(d, [(cx - rx * 0.84, cy - ry * 0.42), (cx - rx * 1.08, cy - ry * 0.3)], band, 3.0)
-    ln(d, [(cx - rx * 0.84, cy - ry * 0.38), (cx - rx * 1.04, cy - ry * 0.08)], band, 2.6)
-    # pin de calavera en el pañuelo
-    calavera(d, cx + 10, cy - ry * 0.66, 4.2)
+    # pañuelo pirata ROJO grande en la cabeza (cubre la frente y con nudo y colas largas)
+    pg(d, [(cx - rx * 0.94, cy - ry * 0.42), (cx - rx * 0.55, cy - ry * 0.9), (cx - rx * 0.02, cy - ry * 1.05),
+           (cx + rx * 0.56, cy - ry * 0.9), (cx + rx * 0.94, cy - ry * 0.5), (cx + rx * 0.86, cy - ry * 0.28),
+           (cx + rx * 0.34, cy - ry * 0.5), (cx - rx * 0.3, cy - ry * 0.4), (cx - rx * 0.82, cy - ry * 0.2)],
+       band, OUT, 2.2)
+    pg(d, [(cx - rx * 0.7, cy - ry * 0.68), (cx - rx * 0.22, cy - ry * 0.96), (cx + rx * 0.3, cy - ry * 0.92),
+           (cx + rx * 0.55, cy - ry * 0.78), (cx + rx * 0.05, cy - ry * 0.74), (cx - rx * 0.42, cy - ry * 0.54)], band_l)
+    ln(d, [(cx - rx * 0.65, cy - ry * 0.46), (cx + rx * 0.35, cy - ry * 0.36)], ROJO_D, 1.5)
+    # nudo grande y dos colas al viento a la izquierda
+    el(d, (cx - rx * 1.06, cy - ry * 0.56, cx - rx * 0.68, cy - ry * 0.18), band, OUT, 1.9)
+    el(d, (cx - rx * 0.96, cy - ry * 0.48, cx - rx * 0.8, cy - ry * 0.32), band_l)
+    pg(d, [(cx - rx * 0.86, cy - ry * 0.4), (cx - rx * 1.48, cy - ry * 0.28), (cx - rx * 1.34, cy - ry * 0.0),
+           (cx - rx * 1.06, cy - ry * 0.1), (cx - rx * 0.78, cy - ry * 0.24)], band, OUT, 1.9)
+    pg(d, [(cx - rx * 0.88, cy - ry * 0.42), (cx - rx * 1.3, cy - ry * 0.62), (cx - rx * 1.58, cy - ry * 0.72),
+           (cx - rx * 1.44, cy - ry * 0.44), (cx - rx * 1.0, cy - ry * 0.24)], band, OUT, 1.8)
+    pg(d, [(cx - rx * 1.22, cy - ry * 0.52), (cx - rx * 1.5, cy - ry * 0.64), (cx - rx * 1.4, cy - ry * 0.46),
+           (cx - rx * 1.12, cy - ry * 0.34)], band_l)
+    pg(d, [(cx - rx * 1.16, cy - ry * 0.24), (cx - rx * 1.38, cy - ry * 0.14), (cx - rx * 1.3, cy - ry * 0.02),
+           (cx - rx * 1.05, cy - ry * 0.12)], band_l)
+    # pin de calavera en la pañoleta
+    calavera(d, cx + 9, cy - ry * 0.7, 4.0)
 
     # ojos
     ey = cy - ry * 0.2
@@ -350,7 +369,7 @@ def cap_frame(estado, idx):
                 ln(d, [(10, 86), (36, 80)], WOOD, 4.0)
                 for k, (dx0, dy0, ang) in enumerate([(16, 74, -0.4), (82, 70, -0.2), (78, 56, -0.9)]):
                     if k <= idx - 1:
-                        dardo_quiver(d, dx0, dy0, ang, 12, (NAVY if k % 2 == 0 else (232, 142, 72)), NAVY_L)
+                        dardo_quiver(d, dx0, dy0, ang, 12, (ORANGE if k % 2 == 0 else ORANGE_L), ORANGE_L)
 
     return im.resize((F, F), Image.LANCZOS)
 
@@ -359,39 +378,51 @@ def dardo_frame(idx):
     im = Image.new("RGBA", (48 * S, 48 * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     cx, cy = 24.0, 24.0
-    col = NAVY
-    col_l = NAVY_L
+    col = (58, 108, 172, 255)
+    col_l = (140, 194, 240, 255)
+    grueso = idx in (3, 4, 5)
     if idx == 2:
         col, col_l = (228, 132, 66), (255, 190, 124)
     if idx == 1:
         col, col_l = (48, 130, 208), (124, 196, 240)
+    if grueso:
+        # El dardo escalón es claramente más grueso, con plumas naranjas y banda blanca.
+        col, col_l = ORANGE, ORANGE_L
     if idx in (4, 5):
         # dardo clavado (en la pared) con polvillo; el 5 es el aviso
-        # madera astillada detrás
         el(d, (29, cy - 6, 43, cy + 6), (120, 80, 46, 255), OUT, 1.4)
         ln(d, [(32, cy - 2), (40, cy - 3)], (86, 54, 32, 255), 1.2)
         if idx == 5:
             el(d, (4, cy - 9, 44, cy + 9), None, (255, 226, 120, 230), 1.8)
     # dardo apuntando a la izquierda
-    lw = 4.2 if idx == 3 else 3.0
+    lw = 5.6 if grueso else 3.0
     if idx in (4, 5):
-        # punta clavada a la izquierda dentro de la madera
-        x0, x1 = 36, 12
+        x0, x1 = 37, 11
     else:
         x0, x1 = 38, 7
     # asta
-    ln(d, [(x0, cy), (x1, cy)], OUT, lw + 2.6)
+    ln(d, [(x0, cy), (x1, cy)], OUT, lw + 2.8)
     ln(d, [(x0, cy), (x1, cy)], WOOD, lw)
-    ln(d, [(x0 - 2, cy - lw * 0.22), (x1 + 2, cy - lw * 0.22)], WOOD_L, lw * 0.3)
-    # punta metálica
-    pg(d, [(x1 - 4, cy), (x1 + 3, cy - 3.0), (x1 + 3, cy + 3.0)], (232, 238, 248, 255), OUT, 1.2)
+    ln(d, [(x0 - 2, cy - lw * 0.24), (x1 + 2, cy - lw * 0.24)], WOOD_L, lw * 0.3)
+    # punta metálica (más ancha en el dardo grueso)
+    if grueso:
+        pg(d, [(x1 - 6, cy), (x1 + 5, cy - 4.6), (x1 + 5, cy + 4.6)], (236, 242, 250, 255), OUT, 1.4)
+        pg(d, [(x1 - 2, cy), (x1 + 4, cy - 2.4), (x1 + 4, cy + 2.4)], (176, 190, 210, 255))
+    else:
+        pg(d, [(x1 - 4, cy), (x1 + 3, cy - 3.0), (x1 + 3, cy + 3.0)], (232, 238, 248, 255), OUT, 1.2)
     # plumas (a la derecha)
-    fl = 7.5 if idx == 3 else 5.6
+    fl = 9.6 if grueso else 5.6
     for s in (-1, 1):
-        pg(d, [(x0 - 6, cy), (x0 + 1, cy + s * fl), (x0 - 2, cy + s * 1.4)], col, OUT, 1.2)
-        ln(d, [(x0 - 4.4, cy), (x0 - 0.2, cy + s * fl * 0.62)], col_l, 1.0)
+        pg(d, [(x0 - 7, cy), (x0 + 2, cy + s * fl), (x0 - 2, cy + s * 1.6)], col, OUT, 1.3)
+        ln(d, [(x0 - 5, cy), (x0 + 0.5, cy + s * fl * 0.65)], col_l, 1.2)
+    if grueso:
+        # banda blanca en el asta, justo antes de las plumas naranjas
+        ln(d, [(x0 - 11, cy - lw * 0.72), (x0 - 11, cy + lw * 0.72)], OUT, lw * 0.62)
+        ln(d, [(x0 - 11, cy - lw * 0.62), (x0 - 11, cy + lw * 0.62)], WHITE_BAND, lw * 0.42)
+        # pluma extra para dar una silueta distinta
+        pg(d, [(x0 - 5, cy), (x0 + 1, cy - fl * 0.42), (x0 + 3, cy), (x0 + 1, cy + fl * 0.42)], col_l, OUT, 0.9)
     if idx == 3:
-        ln(d, [(x1, cy), (x0, cy)], (255, 226, 150, 80), 1.0)
+        ln(d, [(x1, cy), (x0, cy)], (255, 226, 150, 70), 1.0)
     return im.resize((48, 48), Image.LANCZOS)
 
 

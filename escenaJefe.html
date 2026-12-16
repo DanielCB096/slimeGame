@@ -11,12 +11,13 @@
     p { margin: 0; font-size: 0.9rem; opacity: 0.85; text-align: center; }
     kbd { background: #2c3350; border-radius: 4px; padding: 1px 6px; }
     code { background: #2c3350; border-radius: 4px; padding: 1px 5px; }
+    body.modo-capitan main > p { display: none; }
   </style>
 </head>
 <body>
   <main>
     <canvas id="lienzo" width="800" height="450"></canvas>
-    <p><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd>/<kbd>Z</kbd> saltar · <kbd>X</kbd> dash · <kbd>R</kbd> reiniciar · <kbd>M</kbd> silencio · <code>?piso=1</code> piso de jefes · <code>?dummy=1</code> jefe de prueba</p>
+    <p id="controles"><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd>/<kbd>Z</kbd> saltar · <kbd>X</kbd> dash · <kbd>R</kbd> reiniciar · <kbd>M</kbd> silencio · <code>?piso=1</code> piso de jefes · <code>?dummy=1</code> jefe de prueba</p>
   </main>
   <script src="controller.js"></script>
   <script src="jefes.js"></script>
