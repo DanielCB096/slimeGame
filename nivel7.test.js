@@ -10,7 +10,7 @@ const Puente = require('./puente.js');
 const Fort = require('./fortaleza.js');
 
 const src = fs.readFileSync(path.join(__dirname, 'escena.js'), 'utf8');
-const NIVELES = eval(src.match(/const NIVELES = (\[[\s\S]*?\]);\n    let nivelIdx/)[1]);
+const NIVELES = eval(src.match(/const NIVELES = (\[[\s\S]*?\]);\r?\n    let nivelIdx/)[1]);
 const nivel = NIVELES[6];
 const solidAt = (x, y) => nivel.solidos.some(([sx, sy, sw, sh]) => x >= sx && x <= sx + sw && y > sy && y <= sy + sh);
 

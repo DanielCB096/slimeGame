@@ -11,7 +11,7 @@ const Bosque = require('./bosque.js');
 const Enemigos = require('./enemies.js');
 
 const src = fs.readFileSync(path.join(__dirname, 'escena.js'), 'utf8');
-const NIVELES = eval(src.match(/const NIVELES = (\[[\s\S]*?\]);\n    let nivelIdx/)[1]);
+const NIVELES = eval(src.match(/const NIVELES = (\[[\s\S]*?\]);\r?\n    let nivelIdx/)[1]);
 const nivel = NIVELES[5];
 const solidAt = (x, y) => nivel.solidos.some(([sx, sy, sw, sh]) => x >= sx && x <= sx + sw && y > sy && y <= sy + sh);
 const rect = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y > r[1] && y <= r[1] + r[3];
