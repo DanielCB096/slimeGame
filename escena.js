@@ -3325,6 +3325,17 @@
             dibujarCorazonHUD(0, 0, tam, lleno);
             ctx.restore();
         }
+        // Tiempo transcurrido en el centro superior, entre corazones e intentos.
+        const segundosTotales = Math.max(0, Math.floor(tiempo));
+        const reloj = `${String(Math.floor(segundosTotales / 60)).padStart(2, '0')}:${String(segundosTotales % 60).padStart(2, '0')}`;
+        ctx.save();
+        ctx.font = '800 18px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10, 16, 32, 0.86)';
+        ctx.strokeText(reloj, W / 2, 27);
+        ctx.fillStyle = '#fff4c2';
+        ctx.fillText(reloj, W / 2, 27);
+        ctx.restore();
         const texto = `Intentos ${intentos}`;
         ctx.save();
         ctx.font = '800 18px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';

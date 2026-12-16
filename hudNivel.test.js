@@ -18,13 +18,17 @@ test('título de nivel: "Nivel N: Nombre" con 1 s de espera y 1 s de desvanecido
     assert.match(src, /dibujarTituloNivel\(\);/);
 });
 
-test('HUD del nivel: solo corazones arriba izquierda e intentos arriba derecha; sin barra de depuración ni progreso', () => {
+test('HUD del nivel: solo corazones arriba izquierda, tiempo arriba centro e intentos arriba derecha; sin barra de depuración ni progreso', () => {
     // ya no existe la barra de estado inferior con dashes/vy/coyote/tiempo ni la barra de progreso
     assert.equal(src.includes('const estado = `nivel ${nivelIdx + 1}/${NIVELES.length}'), false);
     assert.equal(src.includes('dashes: ${p.dashes}'), false);
     assert.equal(src.includes('ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, p.x / META.x)), bh)'), false);
-    // corazones e intentos
+    // corazones, reloj central e intentos
     assert.match(src, /const tam = 11, x0 = 28, y0 = 27, sep = 32;/);
+    assert.match(src, /const segundosTotales = Math\.max\(0, Math\.floor\(tiempo\)\);/);
+    assert.match(src, /const reloj = `\$\{String\(Math\.floor\(segundosTotales \/ 60\)\)\.padStart\(2, '0'\)\}:\$\{String\(segundosTotales % 60\)\.padStart\(2, '0'\)\}`;/);
+    assert.match(src, /ctx\.strokeText\(reloj, W \/ 2, 27\);/);
+    assert.match(src, /ctx\.fillText\(reloj, W \/ 2, 27\);/);
     assert.match(src, /const texto = `Intentos \$\{intentos\}`;/);
     assert.match(src, /ctx\.strokeText\(texto, W - 20, 27\);/);
     assert.match(src, /ctx\.fillText\(texto, W - 20, 27\);/);

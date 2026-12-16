@@ -18,7 +18,7 @@ La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla compl
 
 ## HUD de los niveles
 
-Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc.) que se mantiene 1 segundo y se desvanece suavemente durante el siguiente. Durante la partida el HUD queda limpio: solo **corazones animados** (vectoriales, con latido y rebote al perder una vida) arriba a la izquierda e **intentos** arriba a la derecha. Se quitó la barra de estado con dashes/velocidad/coyote/tiempo y la barra de progreso inferior. `hudNivel.test.js` — 3 pruebas.
+Al entrar en cada nivel aparece un **título grande** («Nivel 1: Pradera», etc.) que se mantiene 1 segundo y se desvanece suavemente durante el siguiente. Durante la partida el HUD queda limpio: solo **corazones animados** (vectoriales, con latido y rebote al perder una vida) arriba a la izquierda, el **tiempo transcurrido** (`mm:ss`) arriba en el centro e **intentos** arriba a la derecha. Se quitó la barra de estado con dashes/velocidad/coyote/tiempo y la barra de progreso inferior. `hudNivel.test.js` — 3 pruebas.
 
 ## Controles
 
