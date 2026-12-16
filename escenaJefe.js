@@ -331,7 +331,7 @@
         if (TECLAS_JUEGO.includes(e.code)) e.preventDefault();
         if (e.repeat) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-            if (pisoCompletado) location.href = `index.html?personaje=${personaje}`;
+            if (pisoCompletado) location.href = 'inicio.html';
             else if (modoHistoria && jefe && jefe.victoria) volverANiveles();
             return;
         }

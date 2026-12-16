@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Slime Game</title>
+  <script>
+    // La portada vive en inicio.html; los enlaces directos (?nivel=N o ?personaje=...) siguen abriendo el juego.
+    if (!/[?&]nivel=\d+/.test(location.search) && !/[?&]personaje=(slime|brisa|ruperto|tula)/.test(location.search)) location.replace('inicio.html');
+  </script>
   <style>
     html, body { margin: 0; height: 100%; background: #1d2233; font-family: system-ui, sans-serif; color: #d8deee; }
     main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 100%; }

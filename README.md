@@ -12,7 +12,9 @@ Jugable de principio a fin con **once mapas** de scroll horizontal, cámara con 
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Abre <http://127.0.0.1:8000/>.
+Abre <http://127.0.0.1:8000/nuevo-juego/>: se muestra la **pantalla de inicio** (`inicio.html`) con la ilustración de Slime, Brisa, Ruperto y Tula, los botones **Jugar**, **Piso de los jefes** y **Controles**, y `Enter` para empezar. `Jugar` abre el nivel 1 (`index.html?nivel=1`). Los enlaces directos a niveles (`index.html?nivel=N`) siguen funcionando; `index.html` a secas redirige a la portada.
+
+La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla completa con título, subtítulo, botones y un diálogo de controles; se adapta a ventanas estrechas y pantallas bajas.
 
 ## Controles
 
@@ -155,7 +157,8 @@ Al reaparecer o reiniciar el nivel, todas las trampas vuelven a su estado inicia
 - `nivel1.test.js` — 4 pruebas de regresión del nivel 1: conteos, saltos obligatorios alcanzables, arcos de estrellas y estrellas solo con dash.
 - `generar_estrellas.py` → `estrella.png` (32×32, 6 frames de destellos) y `estrella_grande.png` (48×48, 4 frames). Vistas: `_preview_estrella.png`, `_preview_estrella_grande.png`.
 - `sonido.js` — sonidos procedurales con Web Audio API (sin archivos): voz propia para el slime, cada enemigo y el nivel (viento exterior que se cruza con la cascada y las gotas de la cueva, checkpoint y meta). El audio arranca con la primera tecla o clic; `M` silencia y recuerda la preferencia.
-- `index.html` — página con el canvas (carga también `bosque.js`, `marea.js`, `lago.js`, `fortaleza.js`, `barriles.js`, `tejado.js` y `ruperto.js`, y tiene el selector de personaje Slime / Brisa / Ruperto / Tula).
+- `index.html` — página con el canvas (carga también `bosque.js`, `marea.js`, `lago.js`, `fortaleza.js`, `barriles.js`, `tejado.js` y `ruperto.js`, y tiene el selector de personaje Slime / Brisa / Ruperto / Tula). Si se abre sin `?nivel=` ni `?personaje=`, redirige a `inicio.html`.
+- `inicio.html` + `pantalla_inicio.webp` — pantalla de inicio con la ilustración de los cuatro protagonistas a pantalla completa, título «Slime Game», botones Jugar / Piso de los jefes / Controles, diálogo de controles con `Enter` para jugar y diseño responsive. `inicio.test.js` — 3 pruebas.
 - `generar_slime.py` → `slime.png` (10 paletas × 9 frames de 48×48: verde, azul, rosa, naranja, morado, rojo, amarillo, turquesa, blanco y negro; contorno grueso, ojos grandes con brillos, boca con lengua y destellos). El color elegido se guarda en `localStorage` (`slime-color`) y tiñe también la estela en el suelo. Vista: `_preview_slime.png`.
 - `generar_bloques.py` → `bloques.png` (6 bloques de 32×32). Vista: `_preview_bloques.png`.
 - `generar_enemigos.py` → `enemigos.png` (20 frames de 48×48 con el diseño del arte conceptual: lancero rojo furioso, slime morado con casco de acero, gólem de piedra, saltarín naranja y lanzadardos turquesa con carcaj y cerbatana, más el dardo en vuelo; incluye guardia, aviso/embestida, cansancio, apuntado, disparo con fogonazo, recarga y salto). Vista: `_preview_enemigos.png`.
