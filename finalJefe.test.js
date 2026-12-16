@@ -87,7 +87,8 @@ test('panel de jefe: título, datos con iconos, 1 intento/N intentos, siguiente 
     assert.match(src, /const NOMBRES_NIVEL = \{ 2: 'Colinas de la Pradera', 3: 'El Acantilado al Atardecer', 4: 'El Bosque Sombrío', 7: 'El Camino a la Fortaleza', 10: 'Cueva luminosa' \};/);
     assert.match(src, /if \(enPiso\) \{\s*\n\s*const sig = proximoDelPiso\(\);\s*\n\s*return sig \? `Siguiente: \$\{NOMBRES\[sig\] \|\| sig\}` : '¡Piso de los jefes completado!';/);
     assert.match(src, /if \(modoHistoria && nivelVolver > 0\) return `Siguiente: \$\{NOMBRES_NIVEL\[nivelVolver\] \|\| 'los niveles'\}`;/);
-    assert.match(src, /dibujarBotonResultadoJefe\(rSig, haySiguienteJefe\(\) \? 'Siguiente ▶' : 'Inicio ▶', true, botonHoverJefe === 'siguiente'\);/);
+    assert.match(src, /const etiquetaSig = esCapitanFinal\(\) \? 'Ver final ▶' : \(haySiguienteJefe\(\) \? 'Siguiente ▶' : 'Inicio ▶'\);/);
+    assert.match(src, /dibujarBotonResultadoJefe\(rSig, etiquetaSig, true, botonHoverJefe === 'siguiente'\);/);
     assert.match(src, /dibujarBotonResultadoJefe\(rRep, 'Repetir', false, botonHoverJefe === 'repetir'\);/);
     assert.match(src, /botonesResultadoJefe = \{ siguiente: rSig, repetir: rRep \};/);
     assert.match(src, /cv\.addEventListener\('click'/);
@@ -95,5 +96,5 @@ test('panel de jefe: título, datos con iconos, 1 intento/N intentos, siguiente 
     assert.match(src, /else if \(dentroDeRectJefe\(botonesResultadoJefe\.repetir, pt\)\) repetirArena\(\);/);
     assert.match(src, /if \(jefe && jefe\.victoria\) accionSiguienteJefe\(\);/);
     assert.match(src, /if \(e\.code === 'KeyR'\) \{ repetirArena\(\); return; \}/);
-    assert.match(src, /if \(jefe\.victoria && \(enPiso \|\| \(modoHistoria && nivelVolver > 0\)\) && victoriaT >= AUTO_AVANCE_JEFE\) \{/);
+    assert.match(src, /if \(jefe\.victoria && \(enPiso \|\| esCapitanFinal\(\) \|\| \(modoHistoria && nivelVolver > 0\)\) && victoriaT >= AUTO_AVANCE_JEFE\) \{/);
 });

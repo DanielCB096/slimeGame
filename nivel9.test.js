@@ -13,12 +13,12 @@ const NIVELES = eval(src.match(/const NIVELES = (\[[\s\S]*?\]);\r?\n    let nive
 const nivel = NIVELES[8];
 const solidAt = (x, y) => nivel.solidos.some(([sx, sy, sw, sh]) => x >= sx && x <= sx + sw && y > sy && y <= sy + sh);
 
-test('nivel 9 (Las Torres y el Tejado): 30 estrellas, 2 banderas, 10 tejas frágiles, 3 vigías, 4 ráfagas y salida al Capitán', () => {
+test('nivel 9 (Las Torres y el Tejado): 30 estrellas, 2 banderas, 10 tejas frágiles, 3 vigías y 4 ráfagas; la meta sigue a la Cueva luminosa', () => {
     assert.equal(nivel.nombre, 'Las Torres y el Tejado');
     assert.equal(nivel.tema, 'tejado');
     assert.equal(nivel.ancho, 6600);
-    assert.equal(nivel.bocaCapitan, true);
-    assert.equal(nivel.jefe, 'capitan', 'la meta del tejado abre la arena del Capitán Cerbatana');
+    assert.equal(Boolean(nivel.bocaCapitan), false, 'el Capitán pasó a ser el jefe final después de Ruinas del atardecer');
+    assert.equal(Boolean(nivel.jefe), false);
     assert.equal(nivel.estrellas.length, 30);
     assert.deepEqual(nivel.banderas, [{ x: 1200, y: 282 }, { x: 5310, y: 390 }]);
     assert.equal(nivel.estrellasGrandes.length, 1, 'secreto del tejado del Capitán');

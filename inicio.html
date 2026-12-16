@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Slime Game</title>
+  <title>SlimeRun</title>
   <style>
     :root {
       --oro: #ffe066;
@@ -122,6 +122,7 @@
       cursor: pointer;
       transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease, background 0.12s ease;
     }
+    .btn[hidden] { display: none !important; }
     .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     .btn-primario {
       background: linear-gradient(180deg, #fff0a8 0%, #ffd052 52%, #f3a921 100%);
@@ -212,13 +213,14 @@
   <div class="velo" aria-hidden="true"></div>
 
   <header>
-    <h1><span class="slime">Slime</span> <span class="game">Game</span></h1>
+    <h1><span class="slime">Slime</span><span class="game">Run</span></h1>
     <p class="subtitulo">La aventura de Slime, Brisa, Ruperto y Tula</p>
   </header>
 
   <main class="menu">
     <nav class="panel" aria-label="Menú principal">
-      <a class="btn btn-primario" href="index.html?nivel=1"><span class="ico" aria-hidden="true">▶</span> Jugar</a>
+      <a class="btn btn-primario" id="btn-principal" href="index.html?nivel=1"><span class="ico" aria-hidden="true">▶</span> Jugar</a>
+      <a class="btn btn-secundario" id="btn-nueva" href="index.html?nivel=1" hidden>Nueva partida</a>
       <a class="btn btn-secundario" href="escenaJefe.html?piso=1"><span class="ico" aria-hidden="true">⚔</span> Piso de los jefes</a>
       <button class="btn btn-ghost" type="button" id="abrir-controles">Controles</button>
     </nav>
@@ -238,12 +240,40 @@
       <tr><td><kbd>Enter</kbd></td><td>Saltar la espera y entrar en la sala del jefe / volver al inicio</td></tr>
       <tr><td><kbd>C</kbd> / <kbd>M</kbd></td><td>Color del slime / silenciar sonido</td></tr>
     </table>
-    <p class="nota">Brisa, Ruperto y Tula se desbloquean rescatándolos en sus niveles. En las salas de jefe los cuatro están disponibles desde el selector.</p>
+    <p class="nota">Brisa, Ruperto y Tula se desbloquean rescatándolos en sus niveles. En las salas de jefe los cuatro están disponibles desde el selector. En móvil o tablet aparecen controles táctiles en pantalla (mover, saltar, dash, abajo/arriba y lengua); en ordenador se juega con teclado.</p>
     <div class="cerrar-fila"><button class="btn btn-secundario" type="button" id="cerrar-controles">Cerrar</button></div>
   </dialog>
 
+  <script src="progreso.js"></script>
   <script>
     (() => {
+      // Continuar partida: lee el nivel más alto alcanzado en localStorage.
+      const prog = window.Progreso ? window.Progreso.leer() : { nivel: 1, completado: false };
+      const btnPrincipal = document.getElementById('btn-principal');
+      const btnNueva = document.getElementById('btn-nueva');
+      if (window.Progreso && btnPrincipal) {
+        if (prog.completado) {
+          btnPrincipal.innerHTML = '<span class="ico" aria-hidden="true">▶</span> Jugar de nuevo';
+          btnPrincipal.title = 'Empezar una aventura nueva desde el nivel 1';
+        } else if (prog.nivel >= 2) {
+          const destino = prog.nivel >= 12
+            ? 'escenaJefe.html?jefe=capitan&historia=1&volver=0'
+            : `index.html?nivel=${prog.nivel}`;
+          btnPrincipal.href = destino;
+          btnPrincipal.innerHTML = prog.nivel >= 12
+            ? '<span class="ico" aria-hidden="true">▶</span> Continuar · Jefe final'
+            : `<span class="ico" aria-hidden="true">▶</span> Continuar · Nivel ${prog.nivel}`;
+          btnPrincipal.title = `Continuar: ${window.Progreso.NOMBRES[prog.nivel] || ''}`;
+          if (btnNueva) {
+            btnNueva.hidden = false;
+            btnNueva.addEventListener('click', (e) => {
+              e.preventDefault();
+              window.Progreso.borrar();
+              location.href = 'index.html?nivel=1';
+            });
+          }
+        }
+      }
       const dialogo = document.getElementById('controles');
       const abrir = document.getElementById('abrir-controles');
       const cerrar = document.getElementById('cerrar-controles');
@@ -254,7 +284,7 @@
         if (dialogo.open) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
           if (document.activeElement && document.activeElement.closest && document.activeElement.closest('a, button')) return;
-          location.href = 'index.html?nivel=1';
+          location.href = btnPrincipal ? btnPrincipal.getAttribute('href') : 'index.html?nivel=1';
         }
       });
     })();

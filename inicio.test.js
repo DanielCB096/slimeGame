@@ -11,7 +11,7 @@ const jefe = fs.readFileSync(path.join(__dirname, 'escenaJefe.js'), 'utf8');
 
 test('portada: usa la ilustración de inicio y ofrece Jugar, Piso de los jefes y Controles', () => {
     assert.match(inicio, /url\("pantalla_inicio\.webp"\)/);
-    assert.match(inicio, /<h1>.*Slime.*Game.*<\/h1>/s);
+    assert.match(inicio, /<h1>.*Slime.*Run.*<\/h1>/s);
     assert.ok(inicio.includes('href="index.html?nivel=1"'), 'botón Jugar abre el nivel 1');
     assert.ok(inicio.includes('href="escenaJefe.html?piso=1"'), 'botón del Piso de los jefes');
     assert.match(inicio, /id="abrir-controles"/);

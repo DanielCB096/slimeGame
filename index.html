@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Slime Game</title>
+  <title>SlimeRun</title>
   <script>
     // La portada vive en inicio.html; los enlaces directos (?nivel=N o ?personaje=...) siguen abriendo el juego.
     if (!/[?&]nivel=\d+/.test(location.search) && !/[?&]personaje=(slime|brisa|ruperto|tula)/.test(location.search)) location.replace('inicio.html');
@@ -44,6 +44,8 @@
   <script src="ruperto.js"></script>
   <script src="cueva.js"></script>
   <script src="sonido.js"></script>
+  <script src="progreso.js"></script>
   <script src="escena.js"></script>
+  <script src="controles_touch.js"></script>
 </body>
 </html>

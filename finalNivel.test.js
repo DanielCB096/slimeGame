@@ -36,7 +36,7 @@ test('panel compacto a la izquierda, semitransparente y con jerarquía: título,
     assert.match(src, /function dibujarIconoEstrella/);
     assert.match(src, /function dibujarIconoReloj/);
     // siguiente paso en una sola línea
-    assert.match(src, /const siguiente = esUltimo \? 'Fin de la aventura' : \(nivel\.jefe \? `Te espera \$\{JEFES_NIVEL\[nivel\.jefe\]\}` : `Siguiente: \$\{NIVELES\[nivelIdx \+ 1\]\.nombre\}`\);/);
+    assert.match(src, /const siguiente = nivel\.jefe \? `Te espera \$\{JEFES_NIVEL\[nivel\.jefe\]\}` : \(esUltimo \? 'Fin de la aventura' : `Siguiente: \$\{NIVELES\[nivelIdx \+ 1\]\.nombre\}`\);/);
     // el texto viejo del nivel final ya no está
     assert.equal(src.includes('Próximamente: Capitán Cerbatana.'), false);
     assert.equal(src.includes('Enter: entrar a la sala de'), false);

@@ -248,12 +248,14 @@
         return CADENA.find((t) => !hechos.includes(t)) || null;
     }
     const resultadoJefeVisible = () => Boolean(jefe && jefe.victoria && secuenciaActiva && victoriaT >= PANEL_JEFE_RETARDO);
-    const haySiguienteJefe = () => enPiso ? Boolean(proximoDelPiso()) : Boolean(modoHistoria && nivelVolver > 0);
+    const esCapitanFinal = () => Boolean(jefe && jefe.tipo === 'capitan' && modoHistoria && !enPiso);
+    const haySiguienteJefe = () => enPiso ? Boolean(proximoDelPiso()) : Boolean(modoHistoria && (esCapitanFinal() || nivelVolver > 0));
     function textoProximoJefe() {
         if (enPiso) {
             const sig = proximoDelPiso();
             return sig ? `Siguiente: ${NOMBRES[sig] || sig}` : '¡Piso de los jefes completado!';
         }
+        if (esCapitanFinal()) return 'Fin de la aventura';
         if (modoHistoria && nivelVolver > 0) return `Siguiente: ${NOMBRES_NIVEL[nivelVolver] || 'los niveles'}`;
         return 'Jefe derrotado';
     }
@@ -264,6 +266,10 @@
             if (sig) { siguienteDelPiso(); return; }
             siguienteDelPiso(); // marca el último jefe y guarda el piso completado
             saliendo = true; location.href = 'inicio.html'; return;
+        }
+        if (esCapitanFinal()) {
+            if (window.Progreso) window.Progreso.marcarCompletado();
+            saliendo = true; location.href = 'final.html'; return;
         }
         if (modoHistoria && nivelVolver > 0) { volverANiveles(); return; }
         saliendo = true; location.href = 'inicio.html';
@@ -421,7 +427,7 @@
         else if (tipo === 'saltarin') ponerMensaje('Copia tus saltos: llévalo bajo los pinchos del techo y salta allí.', 4.8);
         else if (tipo === 'guardian') ponerMensaje('Cae encima de las 3 válvulas con el movimiento hacia abajo; el ácido sube.', 5.2);
         else if (tipo === 'capitan') {
-            document.title = 'Slime Game — El Capitán Cerbatana';
+            document.title = 'SlimeRun — El Capitán Cerbatana';
             ponerMensaje('¡El Capitán se ríe! Cuando se quede sin aire, sube por los dardos y tira de la palanca.', CFG_CAPITAN.INTRO);
         }
     }
@@ -1164,7 +1170,7 @@
             victoriaT += C.DT;
             if (jefe.tipo === 'lancero') actualizarCoronaRey(C.DT);
         }
-        if (jefe.victoria && (enPiso || (modoHistoria && nivelVolver > 0)) && victoriaT >= AUTO_AVANCE_JEFE) {
+        if (jefe.victoria && (enPiso || esCapitanFinal() || (modoHistoria && nivelVolver > 0)) && victoriaT >= AUTO_AVANCE_JEFE) {
             accionSiguienteJefe();
             return;
         }
@@ -3049,7 +3055,8 @@
         const rSig = { x: x0 + pad, y, w: btnW, h: btnH };
         const rRep = { x: x0 + pad + btnW + gapBtn, y, w: btnW, h: btnH };
         botonesResultadoJefe = { siguiente: rSig, repetir: rRep };
-        dibujarBotonResultadoJefe(rSig, haySiguienteJefe() ? 'Siguiente ▶' : 'Inicio ▶', true, botonHoverJefe === 'siguiente');
+        const etiquetaSig = esCapitanFinal() ? 'Ver final ▶' : (haySiguienteJefe() ? 'Siguiente ▶' : 'Inicio ▶');
+        dibujarBotonResultadoJefe(rSig, etiquetaSig, true, botonHoverJefe === 'siguiente');
         dibujarBotonResultadoJefe(rRep, 'Repetir', false, botonHoverJefe === 'repetir');
         ctx.restore();
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';

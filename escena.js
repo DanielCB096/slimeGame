@@ -30,7 +30,8 @@
     const JEFES_NIVEL = { lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const esNivelFinal = () => nivelIdx === NIVELES.length - 1;
     const urlJefeNivel = (i) => {
-        const volver = (i + 2 <= NIVELES.length) ? i + 2 : 1;
+        // El Capitán Cerbatana es el jefe final (tras el nivel 11): al vencerlo se abre final.html.
+        const volver = i === NIVELES.length - 1 ? 0 : ((i + 2 <= NIVELES.length) ? i + 2 : 1);
         return `escenaJefe.html?jefe=${NIVELES[i].jefe}&historia=1&volver=${volver}&personaje=${personaje}`;
     };
 
@@ -676,8 +677,7 @@
             // trampilla hacia la arena del Capitán).
             nombre: 'Las Torres y el Tejado', tema: 'tejado', ancho: 6600,
             spawn: { x: 60, y: 390 }, meta: { x: 6400, y: 377 },
-            sinCueva: true, bocaCapitan: true, caidaY: 500,
-            jefe: 'capitan', jefeAviso: 'En lo alto del tejado te espera el Capitán Cerbatana.',
+            sinCueva: true, caidaY: 500,
             solidos: [
                 // tramo 1: azotea baja (0..900)
                 [0, 390, 900, 60],
@@ -802,6 +802,8 @@
         {
             nombre: 'Ruinas del atardecer', tema: 'atardecer', ancho: 2600,
             spawn: { x: 60, y: 390 }, meta: { x: 2395, y: 287 },
+            bocaCapitan: true,
+            jefe: 'capitan', jefeAviso: 'En las ruinas del atardecer te espera el Capitán Cerbatana.',
             solidos: [
                 [0, 390, 2600, 60],
                 [110, 340, 130, 16],
@@ -1154,7 +1156,12 @@
     const resultadoVisible = () => ganado && ganadoT >= PANEL_RESULTADO_RETARDO;
     function accionSiguienteResultado() {
         if (!ganado || saliendo) return;
-        if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); return; }
+        if (nivel.jefe) {
+            saliendo = true;
+            if (esNivelFinal() && window.Progreso) window.Progreso.marcarFinalJefePendiente();
+            location.href = urlJefeNivel(nivelIdx);
+            return;
+        }
         if (esNivelFinal()) { saliendo = true; location.href = 'final.html'; return; }
         siguienteNivel();
     }
@@ -1166,6 +1173,7 @@
     function cargarNivel(i) {
         nivelIdx = i;
         nivel = NIVELES[i];
+        if (window.Progreso) window.Progreso.registrarNivel(i + 1);
         SOLIDOS = nivel.solidos; MAP_W = nivel.ancho; SPAWN = nivel.spawn; META = nivel.meta;
         checkpoint = { ...SPAWN };
         p = createPlayer(SPAWN.x, SPAWN.y, personaje);
@@ -3732,7 +3740,7 @@
             y += 15;
         }
         y += 8;
-        const siguiente = esUltimo ? 'Fin de la aventura' : (nivel.jefe ? `Te espera ${JEFES_NIVEL[nivel.jefe]}` : `Siguiente: ${NIVELES[nivelIdx + 1].nombre}`);
+        const siguiente = nivel.jefe ? `Te espera ${JEFES_NIVEL[nivel.jefe]}` : (esUltimo ? 'Fin de la aventura' : `Siguiente: ${NIVELES[nivelIdx + 1].nombre}`);
         let fsSig = 14;
         ctx.font = `800 ${fsSig}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
         while (ctx.measureText(siguiente).width > inner && fsSig > 11) {
@@ -4767,6 +4775,7 @@
             const nn = Math.max(1, Math.min(NIVELES.length, parseInt(mn[1], 10)));
             if (nn !== 1) cargarNivel(nn - 1);
         }
+        if (window.Progreso) window.Progreso.registrarNivel(nivelIdx + 1);
     }
     function loop(now) {
         acc += Math.min(0.1, (now - last) / 1000);

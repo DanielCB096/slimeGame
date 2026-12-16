@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const finalHtml = fs.readFileSync(path.join(__dirname, 'final.html'), 'utf8');
 const escena = fs.readFileSync(path.join(__dirname, 'escena.js'), 'utf8');
+const jefe = fs.readFileSync(path.join(__dirname, 'escenaJefe.js'), 'utf8');
 
 test('final.html: ilustración de cierre, título, subtítulo y botones', () => {
     assert.match(finalHtml, /url\("final_juego\.webp"\)/);
@@ -26,8 +27,14 @@ test('final_juego.webp existe y es un WebP válido', () => {
     assert.equal(img.subarray(8, 12).toString('ascii'), 'WEBP');
 });
 
-test('flujo: al terminar el nivel 11 se abre final.html (botón «Ver final ▶» y Enter)', () => {
-    assert.match(escena, /if \(esNivelFinal\(\)\) \{ saliendo = true; location\.href = 'final\.html'; return; \}/);
-    assert.match(escena, /dibujarBotonResultado\(rSig, esUltimo \? 'Ver final ▶' : 'Siguiente ▶', true, botonHover === 'siguiente'\);/);
-    assert.match(escena, /if \(!e\.repeat && ganado && !saliendo\) accionSiguienteResultado\(\);/);
+test('flujo: el Capitán Cerbatana es el jefe final tras Ruinas del atardecer y al vencerlo se abre final.html', () => {
+    // el nivel 11 es el que abre la arena del Capitán
+    assert.match(escena, /bocaCapitan: true,\s*\n\s*jefe: 'capitan', jefeAviso: 'En las ruinas del atardecer te espera el Capitán Cerbatana\.',/);
+    // urlJefeNivel manda volver=0 en el jefe final (no vuelve a ningún nivel)
+    assert.match(escena, /const volver = i === NIVELES\.length - 1 \? 0 : \(\(i \+ 2 <= NIVELES\.length\) \? i \+ 2 : 1\);/);
+    // al ganar el nivel 11 se guarda el jefe final pendiente y se entra en su sala
+    assert.match(escena, /if \(esNivelFinal\(\) && window\.Progreso\) window\.Progreso\.marcarFinalJefePendiente\(\);/);
+    assert.match(jefe, /const esCapitanFinal = \(\) => Boolean\(jefe && jefe\.tipo === 'capitan' && modoHistoria && !enPiso\);/);
+    assert.match(jefe, /if \(esCapitanFinal\(\)\) \{\s*\n\s*if \(window\.Progreso\) window\.Progreso\.marcarCompletado\(\);\s*\n\s*saliendo = true; location\.href = 'final\.html'; return;\s*\n\s*\}/);
+    assert.match(jefe, /const etiquetaSig = esCapitanFinal\(\) \? 'Ver final ▶' : \(haySiguienteJefe\(\) \? 'Siguiente ▶' : 'Inicio ▶'\);/);
 });
