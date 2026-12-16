@@ -1155,7 +1155,7 @@
     function accionSiguienteResultado() {
         if (!ganado || saliendo) return;
         if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); return; }
-        if (esNivelFinal()) { saliendo = true; location.href = 'index.html'; return; }
+        if (esNivelFinal()) { saliendo = true; location.href = 'final.html'; return; }
         siguienteNivel();
     }
     // squash & stretch: resorte que siempre vuelve a (1, 1)
@@ -3727,7 +3727,7 @@
         const rSig = { x: x0 + pad, y, w: btnW, h: btnH };
         const rRep = { x: x0 + pad + btnW + gapBtn, y, w: btnW, h: btnH };
         botonesResultado = { siguiente: rSig, repetir: rRep };
-        dibujarBotonResultado(rSig, esUltimo ? 'Inicio ▶' : 'Siguiente ▶', true, botonHover === 'siguiente');
+        dibujarBotonResultado(rSig, esUltimo ? 'Ver final ▶' : 'Siguiente ▶', true, botonHover === 'siguiente');
         dibujarBotonResultado(rRep, 'Repetir', false, botonHover === 'repetir');
         ctx.restore();
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';

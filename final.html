@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slime Game — ¡Juego completado!</title>
+  <style>
+    :root {
+      --oro: #ffe066;
+      --oro-claro: #fff4c2;
+      --tinta: #121a30;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1d2233; }
+    body {
+      position: relative;
+      min-height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      color: #f4f7ff;
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+    }
+    .fondo {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: #1d2233 url("final_juego.webp") center center / cover no-repeat;
+      transform: scale(1.01);
+      animation: respirar 22s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes respirar {
+      from { transform: scale(1.01); }
+      to { transform: scale(1.045); }
+    }
+    @media (prefers-reduced-motion: reduce) { .fondo { animation: none; } }
+    .velo {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(10, 18, 38, 0.55) 0%, rgba(10, 18, 38, 0.10) 22%, rgba(10, 18, 38, 0) 48%, rgba(8, 13, 26, 0.30) 78%, rgba(8, 13, 26, 0.62) 100%),
+        radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 58%, rgba(6, 10, 22, 0.26) 100%);
+    }
+    header {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      padding: clamp(16px, 4vh, 42px) 16px 0;
+      text-align: center;
+      pointer-events: none;
+    }
+    h1 {
+      margin: 0;
+      font-family: "Arial Black", "Trebuchet MS", system-ui, sans-serif;
+      font-weight: 900;
+      font-size: clamp(2.15rem, 6.6vw, 5.2rem);
+      line-height: 0.95;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffe066;
+      -webkit-text-stroke: clamp(2px, 0.35vw, 4px) #2a2312;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 8px 0 rgba(10, 18, 30, 0.5)) drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45));
+    }
+    .subtitulo {
+      margin: clamp(8px, 1.4vh, 14px) auto 0;
+      padding: 6px 18px;
+      width: fit-content;
+      max-width: 94vw;
+      border-radius: 999px;
+      background: rgba(16, 24, 44, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #fff7d8;
+      font-size: clamp(0.82rem, 1.6vw, 1.08rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(4px);
+    }
+    .menu {
+      position: fixed;
+      z-index: 2;
+      left: clamp(12px, 2.6vw, 34px);
+      bottom: clamp(12px, 2.8vh, 28px);
+      width: min(340px, calc(100vw - 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 20px;
+      background: rgba(15, 22, 40, 0.84);
+      border: 2px solid rgba(255, 224, 102, 0.42);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+    }
+    .btn {
+      appearance: none;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      padding: 12px 18px;
+      border: 2px solid transparent;
+      border-radius: 13px;
+      font: inherit;
+      font-size: clamp(0.94rem, 1.5vw, 1.05rem);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease, background 0.12s ease;
+    }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .btn-primario {
+      background: linear-gradient(180deg, #fff0a8 0%, #ffd052 52%, #f3a921 100%);
+      border-color: var(--oro-claro);
+      color: #2c2410;
+      box-shadow: 0 5px 0 #995d10, 0 10px 22px rgba(0, 0, 0, 0.36);
+    }
+    .btn-primario:hover { transform: translateY(-2px); filter: brightness(1.04); }
+    .btn-primario:active { transform: translateY(3px); box-shadow: 0 2px 0 #995d10; }
+    .btn-secundario {
+      background: linear-gradient(180deg, #344572 0%, #26355a 100%);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #f0f5ff;
+      box-shadow: 0 5px 0 #121a30;
+    }
+    .btn-secundario:hover { transform: translateY(-2px); filter: brightness(1.12); }
+    .btn-secundario:active { transform: translateY(3px); box-shadow: 0 2px 0 #121a30; }
+    .btn-ghost {
+      background: rgba(12, 19, 36, 0.5);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #eaf0ff;
+      box-shadow: none;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+    }
+    .btn-ghost:hover { background: rgba(40, 55, 92, 0.85); }
+    .gracias {
+      margin: 2px 0 0;
+      text-align: center;
+      font-size: clamp(0.72rem, 1.2vw, 0.82rem);
+      line-height: 1.4;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .gracias kbd { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 4px; padding: 1px 6px; font: inherit; font-weight: 700; }
+    @media (max-width: 620px) {
+      .menu { width: min(300px, calc(100vw - 20px)); padding: 12px; gap: 8px; border-radius: 16px; }
+      .btn { padding: 10px 14px; border-radius: 11px; }
+      h1 { font-size: clamp(1.9rem, 10vw, 3rem); }
+    }
+    @media (max-height: 520px) {
+      body { overflow: auto; }
+      .subtitulo { display: none; }
+      .menu { padding: 10px; gap: 6px; }
+      .btn { padding: 8px 12px; }
+      .gracias { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="fondo" aria-hidden="true"></div>
+  <div class="velo" aria-hidden="true"></div>
+
+  <header>
+    <h1>¡Juego completado!</h1>
+    <p class="subtitulo">El Capitán Cerbatana ha sido derrotado · Gracias por jugar</p>
+  </header>
+
+  <main class="menu" aria-label="Final del juego">
+    <a class="btn btn-primario" href="inicio.html"><span aria-hidden="true">▶</span> Volver al inicio</a>
+    <a class="btn btn-secundario" href="index.html?nivel=1">Jugar de nuevo</a>
+    <a class="btn btn-ghost" href="escenaJefe.html?piso=1">Piso de los jefes</a>
+    <p class="gracias">Slime · Brisa · Ruperto · Tula<br>11 mapas · 5 jefes · <kbd>Enter</kbd> para volver al inicio</p>
+  </main>
+
+  <script>
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        if (document.activeElement && document.activeElement.closest && document.activeElement.closest('a, button')) return;
+        location.href = 'inicio.html';
+      }
+    });
+  </script>
+</body>
+</html>

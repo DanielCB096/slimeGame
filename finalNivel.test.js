@@ -58,7 +58,7 @@ test('gramática de intentos, récord de desarrollo descartado y estrella grande
 });
 
 test('botones Siguiente y Repetir con ratón/táctil; Enter y R como atajos', () => {
-    assert.match(src, /dibujarBotonResultado\(rSig, esUltimo \? 'Inicio ▶' : 'Siguiente ▶', true, botonHover === 'siguiente'\);/);
+    assert.match(src, /dibujarBotonResultado\(rSig, esUltimo \? 'Ver final ▶' : 'Siguiente ▶', true, botonHover === 'siguiente'\);/);
     assert.match(src, /dibujarBotonResultado\(rRep, 'Repetir', false, botonHover === 'repetir'\);/);
     assert.match(src, /botonesResultado = \{ siguiente: rSig, repetir: rRep \};/);
     assert.match(src, /if \(dentroDeRect\(botonesResultado\.siguiente, pt\)\) accionSiguienteResultado\(\);/);
