@@ -1,6 +1,6 @@
 # Créditos de SlimeRun
 
-**SlimeRun** — «La aventura de Slime, Brisa, Ruperto y Tula»
+**SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula**
 
 - **Autor, diseño y programación:** Daniel Bernal (Daniel Cuevas Bernal)
 - **Año:** 2026
@@ -14,7 +14,7 @@
 | Programación | Daniel Bernal | JavaScript vanilla sobre Canvas 2D, sin librerías externas en tiempo de ejecución |
 | Sonido y música | Daniel Bernal | Síntesis procedural con Web Audio API (`sonido.js`): efectos, voces de cada personaje y ambientes; no usa grabaciones ni archivos de audio |
 | Sprites, animaciones, tiles, fondos y jefes | Daniel Bernal | Arte pixel art propio, generado con scripts de Python + Pillow incluidos en el proyecto (`generar_*.py`) |
-| Ilustraciones de portada y del final | Material aportado por el autor | `pantalla_inicio.webp` y `final_juego.webp` |
+| Ilustraciones de portada y del final | Creadas con **inteligencia artificial generativa** a partir de indicaciones del autor | `pantalla_inicio.webp` y `final_juego.webp` |
 | Icono de la app | Daniel Bernal | Recorte de la ilustración de portada centrado en Slime |
 | App Android (WebView offline) | Daniel Bernal | Proyecto Android propio (`MainActivity.java`, Manifest, recursos e iconos) |
 | Pruebas | Daniel Bernal | Suite de pruebas con `node --test` sobre los `*.test.js` |
@@ -22,7 +22,7 @@
 ## Tecnologías y herramientas
 
 - **Juego web:** HTML, CSS y JavaScript (Canvas 2D y Web Audio API), sin dependencias de terceros.
-- **Arte:** Python + Pillow (PIL) mediante los scripts `generar_*.py`.
+- **Arte:** Python + Pillow (PIL) mediante los scripts `generar_*.py`; las dos ilustraciones grandes (portada y final) se generaron con herramientas de IA generativa.
 - **Pruebas:** Node.js (`node --test`).
 - **APK Android:** Android SDK (build-tools 36.0.0, plataforma android-36), JDK 17, WebView nativo; compilado con `aapt2`, `javac`, `d8`, `zipalign` y `apksigner`.
 - **Tipografías:** fuentes del sistema (no se distribuyen fuentes externas).
@@ -34,11 +34,11 @@ El control de Slime (salto variable, *coyote time*, *buffer* de salto, *dash* en
 ## Licencias
 
 - **Código:** licencia MIT.
-- **Arte original y sonido:** Creative Commons Atribución 4.0 Internacional (CC BY 4.0).
+- **Arte, sonido e ilustraciones:** todos los derechos reservados (se permite jugar, grabar vídeos, hacer reseñas y fan art no comercial con atribución).
 
 El texto completo está en [`LICENSE`](LICENSE).
 
 ## Notas para el autor
 
-- Si alguna ilustración se generó con una herramienta de IA o externa, conviene confirmar que sus términos de uso permiten la distribución comercial (y, si aplica, la licencia CC BY 4.0) antes de publicar.
+- Las ilustraciones de portada y final son de IA generativa: anota con qué herramienta y fecha se hicieron y revisa sus términos de uso (la mayoría de chats de IA permiten uso comercial, pero algunos planes gratuitos de herramientas de imagen lo restringen). No hace falta publicar esa nota, pero sí conservarla.
 - Si participaron más personas (pruebas, ideas, arte), añadirlas a este archivo antes de publicar.

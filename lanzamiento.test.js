@@ -85,14 +85,20 @@ test('controles táctiles: botones para mover, saltar, dash, abajo, arriba y len
 
 test('paquete de publicación: licencias, créditos, privacidad, ficha de itch.io y capturas', () => {
     const leer = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+    const titulo = 'SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula';
     const licencia = leer('LICENSE');
     assert.match(licencia, /MIT License/);
-    assert.match(licencia, /Creative Commons Attribution 4\.0/);
-    assert.match(leer('CREDITOS.md'), /Daniel Bernal/);
+    assert.match(licencia, /Todos los derechos reservados/);
+    assert.match(licencia, /inteligencia artificial generativa/);
+    assert.ok(licencia.includes(titulo));
+    const creditos = leer('CREDITOS.md');
+    assert.match(creditos, /Daniel Bernal/);
+    assert.match(creditos, /inteligencia artificial generativa/i);
     assert.match(leer('PRIVACIDAD.md'), /no recoge, transmite ni comparte datos personales/i);
     assert.match(leer('PRIVACIDAD.md'), /slime-progreso/);
     const ficha = leer('FICHA_ITCH.md');
-    assert.ok(ficha.includes('SlimeRun') && ficha.includes('Capitán Cerbatana') && ficha.includes('SlimeRun-itch.zip'));
+    assert.ok(ficha.includes(titulo) && ficha.includes('Capitán Cerbatana') && ficha.includes('SlimeRun-itch.zip'));
+    assert.match(ficha, /inteligencia artificial generativa/i);
     assert.ok(fs.existsSync(path.join(__dirname, 'publicacion', 'portada_itch_630x500.png')));
     assert.ok(fs.existsSync(path.join(__dirname, 'publicacion', 'icono_512.png')));
     const capturas = fs.readdirSync(path.join(__dirname, 'publicacion', 'capturas')).filter((f) => /^\d\d_.*\.png$/.test(f));

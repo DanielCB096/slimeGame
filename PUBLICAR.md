@@ -1,7 +1,7 @@
-﻿# SlimeRun — lista para publicar
+﻿# SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula — lista para publicar
 
 ## Estado
-- Nombre de trabajo: **SlimeRun** — «La aventura de Slime, Brisa, Ruperto y Tula».
+- Título oficial: **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula**. «SlimeRun» queda como nombre corto para el icono, la URL y menciones informales; el subtítulo distingue el juego de otro «SlimeRun» ya publicado en itch.io.
 - 11 niveles, 5 jefes, 4 protagonistas jugables.
 - Portada, selector de personaje/color, HUD limpio, títulos de nivel, intros de jefe, secuencias de derrota, panel de resultados y pantalla final.
 - Guardado de avance (`slime-progreso`) con **Continuar** y **Nueva partida** en la portada.
@@ -40,14 +40,14 @@ APK generado fuera del repo (no se versiona el binario): `C:\proyectos\InboxAll\
 - [ ] Revisar textos y que no se corten en ventanas estrechas.
 
 ## Paquete de publicación
-- `LICENSE`: código con licencia MIT y arte original/sonido con CC BY 4.0 (mismo criterio que el resto del repo Granja).
-- `CREDITOS.md`: autoría, herramientas, inspiración y licencias.
+- `LICENSE`: código con licencia MIT; arte, sonido e ilustraciones con **todos los derechos reservados** (se permite jugar, grabar vídeos, reseñas y fan art no comercial con atribución; no se permite redistribuir ni reutilizar los recursos sin permiso). Incluye una nota sobre las ilustraciones generadas con IA.
+- `CREDITOS.md`: autoría, herramientas, inspiración y licencias; indica que las ilustraciones de portada y final se crearon con IA generativa.
 - `PRIVACIDAD.md`: política de privacidad en español (con resumen en inglés); no se recogen datos personales y todo el avance vive en `localStorage`/almacenamiento de la app.
 - `FICHA_ITCH.md`: textos listos para la página de itch.io (descripción corta y larga en español e inglés, etiquetas, controles, capturas, pasos de subida y ficha de referencia para Google Play).
 - `publicacion/portada_itch_630x500.png`, `publicacion/icono_512.png` y `publicacion/capturas/*.png` (9 capturas 1280×720).
 
 ## Decisiones editoriales / legales
-- **Título:** «SlimeRun» coincide con un juego de navegador ya publicado en itch.io («Slime Run By Zebbie») y hay nombres parecidos («Slimerun», «Slime Run»). Antes de publicar, decidir si se mantiene con subtítulo («SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula»), si se usa una URL distinta o si se cambia el nombre.
-- **Ilustraciones de portada y final:** confirmar que la herramienta con la que se generaron permite su distribución comercial (y la licencia CC BY 4.0 del proyecto) antes de publicar.
+- **Título:** se publica como **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula** para distinguirlo del «SlimeRun» de Zebbie que ya existe en itch.io. Usar ese título completo en la ficha y una URL propia disponible (por ejemplo `slimerun-brisa-tula`).
+- **Ilustraciones de portada y final:** son creadas con IA generativa; queda anotado en `CREDITOS.md` y `LICENSE`. Antes de publicar, confirmar los términos de la herramienta usada y guardar una captura de esos términos (la mayoría de chats de IA permiten uso comercial; algunos planes gratuitos de herramientas de imagen lo restringen).
 - **Hooks de desarrollo:** `window.__nj*` (`__njGanar`, `__njNivel`, etc.) siguen disponibles en la build pública como atajos de prueba; si se quiere una build más limpia, gatearlos con `?dev=1` o eliminarlos en el empaquetado.
 - **Accesibilidad pendiente opcional:** opción de reducir sacudida/destellos, remapeo de teclas y botón visible de silencio en pantalla (ahora `M`).

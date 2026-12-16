@@ -7,14 +7,15 @@ Documentos legales: [`LICENSE`](LICENSE), [`CREDITOS.md`](CREDITOS.md) y [`PRIVA
 
 | Campo | Valor |
 | --- | --- |
-| Título | **SlimeRun** |
-| Subtítulo | La aventura de Slime, Brisa, Ruperto y Tula |
+| Título | **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula** |
+| Nombre corto | SlimeRun (para el icono, la URL y menciones informales) |
 | Autor | Daniel Bernal (Daniel Cuevas Bernal) — [@DanielCB096](https://github.com/DanielCB096) |
 | Versión | 1.0 (16 de diciembre de 2026) |
 | Precio recomendado | Gratis o «paga lo que quieras» (mínimo 0) |
 | Idiomas | Español (descripción también en inglés) |
 | Clasificación | Para todos los públicos · fantasía leve (enemigos que salen despedidos, sin sangre) |
 | Plataformas | Navegador (HTML5) y Android 7+ (APK) |
+| Licencia | Código MIT; arte, sonido e ilustraciones con todos los derechos reservados (ver [`LICENSE`](LICENSE)) |
 
 ## Descripción corta (tagline)
 
@@ -26,7 +27,7 @@ Documentos legales: [`LICENSE`](LICENSE), [`CREDITOS.md`](CREDITOS.md) y [`PRIVA
 
 ## Descripción larga (español)
 
-SlimeRun es un juego de plataformas 2D de precisión hecho a mano, píxel a píxel. Acompaña a Slime, Brisa, Ruperto y Tula por praderas soleadas, bosques sombríos, cuevas de ácido y fortalezas piratas… ¡hasta enfrentarte al Capitán Cerbatana!
+**SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula** es un juego de plataformas 2D de precisión hecho a mano, píxel a píxel. Acompaña a Slime, Brisa, Ruperto y Tula por praderas soleadas, bosques sombríos, cuevas de ácido y fortalezas piratas… ¡hasta enfrentarte al Capitán Cerbatana!
 
 Slime se mueve como en los grandes plataformas de precisión: salto variable, *coyote time*, *buffer* de salto, *dash* en 8 direcciones y deslizamiento por paredes. Cada nivel está lleno de estrellas, atajos secretos, enemigos con personalidad propia y checkpoints para que puedas intentarlo una y otra vez.
 
@@ -55,13 +56,13 @@ Slime se mueve como en los grandes plataformas de precisión: salto variable, *c
 
 **En Android:** descarga el APK de la sección de descargas e instálalo permitiendo «instalar apps desconocidas». La app funciona sin internet, en horizontal y a pantalla completa.
 
-**Créditos:** diseño, programación, arte y sonido de Daniel Bernal. Ilustraciones de portada y final aportadas por el autor. Inspirado en la sensación de juego de *Celeste* (sin afiliación). Más detalles en la sección de créditos del proyecto.
+**Créditos:** diseño, programación, arte y sonido de Daniel Bernal. Ilustraciones de portada y final creadas con herramientas de inteligencia artificial generativa a partir de indicaciones del autor. Inspirado en la sensación de juego de *Celeste* (sin afiliación). Más detalles en la sección de créditos del proyecto.
 
 **Privacidad:** SlimeRun no recoge datos personales, no tiene anuncios ni compras y no se conecta a internet. El avance y los récords se guardan solo en tu dispositivo. [Política de privacidad completa](PRIVACIDAD.md).
 
 ## Descripción larga (English)
 
-SlimeRun is a handcrafted 2D precision platformer. Join Slime, Brisa, Ruperto and Tula through sunny meadows, dark forests, acid caves and pirate fortresses — and face Captain Blowgun in the final battle!
+**SlimeRun: The Adventure of Slime, Brisa, Ruperto and Tula** is a handcrafted 2D precision platformer. Join Slime, Brisa, Ruperto and Tula through sunny meadows, dark forests, acid caves and pirate fortresses — and face Captain Blowgun in the final battle!
 
 Slime controls with the feel of the great precision platformers: variable jump height, coyote time, jump buffering, 8-direction dash and wall sliding. Every level is packed with stars, secret shortcuts, enemies with their own personality and checkpoints.
 
@@ -73,7 +74,7 @@ Slime controls with the feel of the great precision platformers: variable jump h
 
 Keyboard: `←` `→` move · `Space`/`Z`/`↑` jump · `X` dash · `↓` crouch/shell · `E` tongue · `P` character · `C` colour · `R` restart · `M` mute.
 
-**Credits:** design, code, pixel art and sound by Daniel Bernal. Cover and ending illustrations provided by the author. Inspired by the game feel of *Celeste* (not affiliated). **Privacy:** no personal data is collected; progress is stored only on your device.
+**Credits:** design, code, pixel art and sound by Daniel Bernal. Cover and ending illustrations were created with generative AI tools from the author's prompts. Inspired by the game feel of *Celeste* (not affiliated). **Privacy:** no personal data is collected; progress is stored only on your device.
 
 ## Etiquetas y clasificación (itch.io)
 
@@ -119,7 +120,7 @@ Orden recomendado para la página: `01`, `02`, `03`, `05`, `07`, `08`, `09`, `04
 
 1. Crear cuenta en <https://itch.io> y verificar el correo.
 2. **Dashboard → Create new project**.
-3. Rellenar **Title** (`SlimeRun`), **Project URL** (`slimerun` o una variante disponible) y la descripción corta de arriba.
+3. Rellenar **Title** (`SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula`), **Project URL** (una disponible, por ejemplo `slimerun-brisa-tula`) y la descripción corta de arriba.
 4. **Classification:** Games. **Kind of project:** HTML. **Pricing:** gratis o «pay what you want».
 5. En **Uploads**:
    - Subir `SlimeRun-itch.zip` y marcar **«This file will be played in the browser»**. En las opciones de embebido: viewport **1280×720**, botón de pantalla completa activado, «Mobile friendly» activado.
@@ -152,15 +153,16 @@ Orden recomendado para la página: `01`, `02`, `03`, `05`, `07`, `08`, `09`, `04
 - [ ] Regenerar el ZIP: `cd nuevo-juego; .\empaquetar.ps1` → `dist\SlimeRun-itch.zip`.
 - [ ] Copiar a la ficha el APK más reciente y una copia de seguridad de `slimerun.keystore` (fuera de repos públicos).
 - [ ] Confirmar que la keystore y las contraseñas no están en el repositorio público.
-- [ ] Revisar el nombre **SlimeRun** (ver nota siguiente).
-- [ ] Confirmar que las ilustraciones de portada/final se pueden distribuir comercialmente según la herramienta con la que se crearon.
+- [ ] Usar el título completo **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula** en la ficha y comprobar que la URL elegida está libre (ver nota siguiente).
+- [ ] Revisar [`LICENSE`](LICENSE) (código MIT; arte, sonido e ilustraciones con todos los derechos reservados).
+- [ ] Confirmar los términos de la herramienta de IA con la que se crearon las ilustraciones de portada/final y guardar una captura con la fecha.
 - [ ] Tener la política de privacidad accesible en una URL pública.
 - [ ] Probar la página de itch.io en incógnito y desde el móvil (jugar en el navegador y descargar/instalar el APK).
 
-## Nota sobre el nombre
+## Título y nombre
 
-En itch.io ya existe un juego llamado **SlimeRun** («Slime Run By Zebbie») y también hay títulos parecidos como «Slimerun» o «Slime Run». Para reducir confusiones se puede:
+El título que se publica es **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula**. El subtítulo se añade porque en itch.io ya existe otro juego llamado **SlimeRun** («Slime Run By Zebbie») y hay títulos parecidos como «Slimerun» o «Slime Run». «SlimeRun» se mantiene como nombre corto para el icono, la URL y menciones informales.
 
-- usar el título con subtítulo: **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula**; o
-- elegir una URL propia en itch.io (por ejemplo `slimerun-brisa-tula`) y un icono/portada muy reconocibles; o
-- si se quiere un nombre único, cambiarlo antes de publicar (es un cambio de textos, no de código).
+- **En itch.io:** pegar el título completo en el campo **Title** y elegir una URL propia disponible (por ejemplo `slimerun-brisa-tula`).
+- **En Google Play:** el nombre tiene un máximo de 30 caracteres; allí habría que usar solo `SlimeRun` o una variante corta como `SlimeRun: Aventura 2D`.
+- **En el juego:** la portada ya muestra «SLIMERUN» con la píldora del subtítulo debajo y las ilustraciones incluyen el subtítulo; no hace falta tocar el código.

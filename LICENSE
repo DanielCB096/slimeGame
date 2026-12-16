@@ -1,15 +1,16 @@
-SlimeRun — Licencias
-====================
+SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula — Licencias
+=================================================================
 
 Copyright (c) 2026 Daniel Bernal
 
-SlimeRun se publica bajo dos licencias según el tipo de material.
+El proyecto tiene dos partes con condiciones distintas: el código y el
+contenido creativo (arte, sonido e ilustraciones).
 
 ------------------------------------------------------------------------
 1. CÓDIGO — Licencia MIT
 ------------------------------------------------------------------------
-Se aplica a todo el código fuente del juego y del proyecto: archivos HTML,
-CSS y JavaScript (escena.js, escenaJefe.js, jefes.js, sonido.js,
+Se aplica a todo el código fuente del proyecto: archivos HTML, CSS y
+JavaScript del juego (escena.js, escenaJefe.js, jefes.js, sonido.js,
 controles_touch.js, progreso.js, etc.), los scripts de generación de arte
 (generar_*.py), los scripts de empaquetado y las pruebas (*.test.js).
 
@@ -36,25 +37,40 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-2. ARTE ORIGINAL Y SONIDO — CC BY 4.0
+2. ARTE, SONIDO E ILUSTRACIONES — Todos los derechos reservados
 ------------------------------------------------------------------------
-Se aplica al arte original creado para SlimeRun: hojas de sprites, tiles,
-fondos, jefes, iconos, las ilustraciones de portada y final
-(pantalla_inicio.webp y final_juego.webp) y el sonido procedural generado por
-sonido.js.
+© 2026 Daniel Bernal. Todos los derechos reservados.
 
-Licencia: Creative Commons Attribution 4.0 International (CC BY 4.0)
-https://creativecommons.org/licenses/by/4.0/legalcode
+Se aplica al contenido creativo de SlimeRun: nombres y personajes (Slime,
+Brisa, Ruperto, Tula y los jefes), hojas de sprites, animaciones, tiles,
+fondos, iconos, el sonido y la música procedural generados por sonido.js, y
+las ilustraciones de portada y del final (pantalla_inicio.webp y
+final_juego.webp).
 
-Eres libre de:
-- Compartir: copiar y redistribuir el material en cualquier medio o formato.
-- Adaptar: remezclar, transformar y construir sobre el material para
-  cualquier propósito, incluso comercial.
+Está permitido, sin permiso previo:
+- Jugar a SlimeRun y compartir enlaces a la página oficial.
+- Grabar vídeos, hacer streaming, capturas y reseñas.
+- Crear y publicar fan art o contenido de fans no comercial, acreditando
+  «SlimeRun» y sin presentarlo como material oficial.
 
-Bajo las siguientes condiciones:
-- Atribución: debes dar crédito de manera adecuada, proporcionar un enlace a
-  la licencia e indicar si se han hecho cambios.
+No está permitido sin permiso escrito del autor:
+- Redistribuir, vender, sublicenciar o publicar los archivos del juego o
+  sus recursos (hojas de sprites, tiles, fondos, sonido, ilustraciones) en
+  otros juegos, productos, plantillas, bancos de assets o tiendas.
+- Usar los personajes, el arte o el sonido en productos comerciales o
+  promociones sin autorización.
+- Presentar el proyecto o sus personajes como si fueran propios.
 
-Esta licencia no se aplica a marcas, nombres ni materiales de terceros.
-"Celeste" es una obra de Maddy Makes Games; SlimeRun no está afiliado a ella
+Salvo lo indicado expresamente en esta sección, no se concede ninguna otra
+licencia sobre el contenido creativo.
+
+Nota sobre las ilustraciones generadas con IA:
+pantalla_inicio.webp y final_juego.webp se crearon con herramientas de
+inteligencia artificial generativa a partir de indicaciones del autor. El
+autor no reclama autoría exclusiva sobre las salidas de IA y la protección
+legal de esas imágenes puede ser limitada según el país; se incluyen en el
+proyecto como material para la distribución de SlimeRun, sujeto a los
+términos de la herramienta utilizada.
+
+Celeste es una obra de Maddy Makes Games. SlimeRun no está afiliado a ella
 ni incluye material suyo.

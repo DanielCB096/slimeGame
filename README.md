@@ -1,6 +1,6 @@
-# SlimeRun
+# SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula
 
-> Título de trabajo: **SlimeRun** (antes «Slime Game»), con el subtítulo «La aventura de Slime, Brisa, Ruperto y Tula».
+> Título oficial: **SlimeRun: La aventura de Slime, Brisa, Ruperto y Tula** (antes «Slime Game»). El subtítulo distingue el juego de otros títulos parecidos en itch.io; «SlimeRun» se usa como nombre corto en iconos, URL y menciones informales.
 
 Juego de plataformas 2D en Canvas 2D con un slime de protagonista. El controlador está inspirado en el feel de Celeste (PICO-8): salto variable, coyote time, buffer, dash en 8 direcciones, paredes e impacto.
 
@@ -30,7 +30,7 @@ La portada usa `pantalla_inicio.webp` (ilustración 2048×1152) a pantalla compl
 
 - [`PUBLICAR.md`](PUBLICAR.md): checklist de lanzamiento, empaquetado web, APK Android y decisiones legales.
 - [`FICHA_ITCH.md`](FICHA_ITCH.md): textos, etiquetas, capturas y pasos para la página de itch.io.
-- [`LICENSE`](LICENSE), [`CREDITOS.md`](CREDITOS.md) y [`PRIVACIDAD.md`](PRIVACIDAD.md): licencias (MIT para código, CC BY 4.0 para arte y sonido), créditos y política de privacidad.
+- [`LICENSE`](LICENSE), [`CREDITOS.md`](CREDITOS.md) y [`PRIVACIDAD.md`](PRIVACIDAD.md): licencias (MIT para código; todos los derechos reservados para arte, sonido e ilustraciones), créditos y política de privacidad.
 - `publicacion/`: portada 630×500 para itch.io, icono 512×512 y 9 capturas 1280×720 en `publicacion/capturas/`.
 
 ## HUD de los niveles
