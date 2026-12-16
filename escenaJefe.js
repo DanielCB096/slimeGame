@@ -176,7 +176,7 @@
     let saliendo = false;
     // Final de jefe: teatro de derrota (~2 s) y después panel compacto con botones (como en los niveles).
     const PANEL_JEFE_RETARDO = 2.0, PANEL_JEFE_ENTRADA = 0.35, AUTO_AVANCE_JEFE = 8.0;
-    let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0;
+    let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0, remateVictoriaHecho = false;
     let botonesResultadoJefe = { siguiente: null, repetir: null };
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
@@ -265,7 +265,7 @@
         if (jefe.tipo === 'lancero') { jefe.golpes = CFG_LANCERO.VIDA; jefe.vida = 0; }
         else if (jefe.tipo === 'lanzarrocas') { if (jefe.pilares) jefe.pilares.forEach((pl) => { pl.vida = 0; }); jefe.vida = 0; jefe.golpes = jefe.vidaMax || 0; }
         else if (jefe.tipo === 'saltarin') { jefe.pinchazos = CFG_SALTARIN.VIDAS; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_SALTARIN.VIDAS; }
-        else if (jefe.tipo === 'guardian') { jefe.prensadas = CFG_GUARDIAN.VIDAS; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_GUARDIAN.VIDAS; }
+        else if (jefe.tipo === 'guardian') { jefe.prensadas = CFG_GUARDIAN.VIDAS; if (jefe.valvulas) jefe.valvulas.forEach((v) => { v.estado = 'prensa'; }); jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_GUARDIAN.VIDAS; }
         else if (jefe.tipo === 'capitan') { jefe.avances = CFG_CAPITAN.AVANCES; jefe.vida = 0; jefe.golpes = jefe.vidaMax || CFG_CAPITAN.AVANCES; }
         else if (jefe.vida != null) jefe.vida = 0;
     }
@@ -343,6 +343,40 @@
         Particulas.estrellasOrbitales(fx, bx, by, { n: 5, rx: 62, ry: 18, dur: 2.2 });
         const cf = centroFestejoJefe();
         Particulas.estrellasOrbitales(fx, cf.x, cf.y - 26, { n: 4, rx: 36, ry: 12, dur: 2.2 });
+        // Teatro propio de cada jefe en el golpe final.
+        if (jefe.tipo === 'lanzarrocas') {
+            Particulas.polvo(fx, 520, 384, { n: 14, escala: 1.8 });
+            Particulas.astillas(fx, 520, 300, 8, { dir: 1 });
+        } else if (jefe.tipo === 'saltarin') {
+            Particulas.polvo(fx, jefe.x, 388, { n: 12, escala: 1.6 });
+            Particulas.estrellasOrbitales(fx, jefe.x, 340, { n: 5, rx: 46, ry: 14, dur: 2.0 });
+        } else if (jefe.tipo === 'guardian') {
+            Particulas.polvo(fx, 400, 420, { n: 10, escala: 1.5 });
+        } else if (jefe.tipo === 'capitan') {
+            Particulas.polvo(fx, 720, 190, { n: 10, vx: -30, escala: 1.4 });
+            Particulas.polvo(fx, 720, 190, { n: 10, vx: 30, escala: 1.4 });
+        }
+    }
+    // Remate al confirmarse la victoria (cuando termina la animación de derrota de cada jefe).
+    function remateVictoriaJefe() {
+        if (remateVictoriaHecho) return;
+        remateVictoriaHecho = true;
+        if (jefe.tipo === 'lanzarrocas') {
+            shake = Math.max(shake, 8); flash = Math.max(flash, 0.35);
+            Particulas.polvo(fx, 520, 382, { n: 16, escala: 2.0 });
+            Particulas.astillas(fx, 520, 376, 8, { dir: 1 });
+            Particulas.estrellasOrbitales(fx, 520, 320, { n: 5, rx: 70, ry: 16, dur: 1.6 });
+        } else if (jefe.tipo === 'guardian') {
+            shake = Math.max(shake, 5);
+            Particulas.polvo(fx, 400, 438, { n: 12, escala: 1.6 });
+            Particulas.estrellasOrbitales(fx, 400, 390, { n: 5, rx: 90, ry: 18, dur: 1.6 });
+        } else if (jefe.tipo === 'capitan') {
+            flash = Math.max(flash, 0.3); shake = Math.max(shake, 6);
+            Particulas.estrellasOrbitales(fx, 720, 130, { n: 5, rx: 54, ry: 14, dur: 1.8 });
+        } else if (jefe.tipo === 'saltarin') {
+            shake = Math.max(shake, 6);
+            Particulas.estrellasOrbitales(fx, jefe.x, 350, { n: 5, rx: 46, ry: 12, dur: 1.6 });
+        }
     }
 
     // --- Reinicio de arena ---------------------------------------------------
@@ -359,7 +393,7 @@
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
-        secuenciaActiva = false; victoriaT = 0; botonHoverJefe = null; coronaRey = null; camaraLenta = 0;
+        secuenciaActiva = false; victoriaT = 0; botonHoverJefe = null; coronaRey = null; camaraLenta = 0; remateVictoriaHecho = false;
         botonesResultadoJefe = { siguiente: null, repetir: null };
         cv.style.cursor = 'default';
         capRampa = null; capShake = 0; capHurT = 0; acidSndT = 0; ambSndT = 0;
@@ -962,10 +996,15 @@
         }
         actualizarJefe(jefe, p, C.DT, solido);
         if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
-        // Rey Lancero: el último estrellón (5.º golpe) arranca ya la secuencia de derrota, antes de que la lógica marque victoria.
-        if (jefe.tipo === 'lancero' && !secuenciaActiva && !jefe.victoria && jefe.golpes >= CFG_LANCERO.VIDA && jefe.estado === 'estrellado') {
-            mensaje = ''; msgT = 0;
-            iniciarSecuenciaVictoria();
+        // Todos los jefes arrancan la secuencia de derrota en cuanto entran en su animación final,
+        // antes de que la lógica marque victoria (el Rey en su 5.º estrellón).
+        {
+            const finalRey = jefe.tipo === 'lancero' && !jefe.victoria && jefe.golpes >= CFG_LANCERO.VIDA && jefe.estado === 'estrellado';
+            const derrotaOtros = !jefe.victoria && jefe.estado === 'derrota' && ['lanzarrocas', 'saltarin', 'guardian', 'capitan'].includes(jefe.tipo);
+            if (!secuenciaActiva && (finalRey || derrotaOtros)) {
+                mensaje = ''; msgT = 0;
+                iniciarSecuenciaVictoria();
+            }
         }
 
         // --- Daño y peligros de cada jefe ---
@@ -1092,6 +1131,7 @@
         }
         if (jefe.victoria) {
             if (!secuenciaActiva) iniciarSecuenciaVictoria();
+            if (!remateVictoriaHecho) remateVictoriaJefe();
             if (jefe.tipo === 'lancero' && !coronaRey) crearCoronaRey();
         }
         if (secuenciaActiva) {

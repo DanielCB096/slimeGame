@@ -9,7 +9,7 @@ const src = fs.readFileSync(path.join(__dirname, 'escenaJefe.js'), 'utf8');
 
 test('jefes: secuencia de derrota de ~2 s con cámara lenta de 0,3 s y panel después', () => {
     assert.match(src, /const PANEL_JEFE_RETARDO = 2\.0, PANEL_JEFE_ENTRADA = 0\.35, AUTO_AVANCE_JEFE = 8\.0;/);
-    assert.match(src, /let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0;/);
+    assert.match(src, /let secuenciaActiva = false, victoriaT = 0, botonHoverJefe = null, coronaRey = null, camaraLenta = 0, remateVictoriaHecho = false;/);
     assert.match(src, /camaraLenta = 0\.3;\s*\n\s*flash = Math\.max\(flash, 0\.65\);\s*\n\s*shake = Math\.max\(shake, 7\);/);
     assert.match(src, /if \(camaraLenta > 0\) \{[\s\S]{0,260}camaraLenta = Math\.max\(0, camaraLenta - deltaReal\);\s*\n\s*delta = deltaReal \* 0\.22;/);
     assert.match(src, /const resultadoJefeVisible = \(\) => Boolean\(jefe && jefe\.victoria && secuenciaActiva && victoriaT >= PANEL_JEFE_RETARDO\);/);
@@ -18,8 +18,14 @@ test('jefes: secuencia de derrota de ~2 s con cámara lenta de 0,3 s y panel des
 });
 
 test('Rey Lancero: último estrellón arranca la secuencia, barra a 0/5 y sin mensaje «¡Estrellado!»', () => {
-    // el 5.º golpe (estado estrellado, aún sin victoria de la lógica) ya inicia la secuencia
-    assert.match(src, /if \(jefe\.tipo === 'lancero' && !secuenciaActiva && !jefe\.victoria && jefe\.golpes >= CFG_LANCERO\.VIDA && jefe\.estado === 'estrellado'\) \{\s*\n\s*mensaje = ''; msgT = 0;\s*\n\s*iniciarSecuenciaVictoria\(\);/);
+    // el golpe/derrota final arranca la secuencia antes de que la lógica marque victoria
+    assert.match(src, /const finalRey = jefe\.tipo === 'lancero' && !jefe\.victoria && jefe\.golpes >= CFG_LANCERO\.VIDA && jefe\.estado === 'estrellado';/);
+    assert.match(src, /const derrotaOtros = !jefe\.victoria && jefe\.estado === 'derrota' && \['lanzarrocas', 'saltarin', 'guardian', 'capitan'\]\.includes\(jefe\.tipo\);/);
+    assert.match(src, /if \(!secuenciaActiva && \(finalRey \|\| derrotaOtros\)\) \{\s*\n\s*mensaje = ''; msgT = 0;\s*\n\s*iniciarSecuenciaVictoria\(\);/);
+    // remate al confirmarse la victoria en todos los jefes
+    assert.match(src, /function remateVictoriaJefe\(\)/);
+    assert.match(src, /if \(!remateVictoriaHecho\) remateVictoriaJefe\(\);/);
+    assert.match(src, /if \(jefe\.tipo === 'lanzarrocas'\) \{\s*\n\s*shake = Math\.max\(shake, 8\); flash = Math\.max\(flash, 0\.35\);/);
     // la barra se vacía entera al ganar (aunque se fuerce con menos golpes): nada de 4/5
     assert.match(src, /if \(jefe\.tipo === 'lancero'\) \{ jefe\.golpes = CFG_LANCERO\.VIDA; jefe\.vida = 0; \}/);
     assert.match(src, /function sincronizarHudJefeVictoria\(\)/);
