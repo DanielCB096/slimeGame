@@ -10,6 +10,7 @@
     const { F: FORT, crearRedes, tocaRed, atraparRed, actualizarRedes, crearRescateTula, tocaCaparazon, reboteEnTula, actualizarTula } = window.Fortaleza;
     const { crearVigias, actualizarVigia, derrotarVigia, crearBarril, actualizarBarril, tocaBarril, rebotarBarril } = window.Barriles;
     const { crearRafagas, actualizarRafagas, empujeEn } = window.Tejado;
+    const { R: RUPERTO, crearLengua, dispararLengua, actualizarColgada: actualizarColgadaLengua, cuerpoColgando: cuerpoColgandoLengua, soltarLengua, cancelarLengua, actualizarLengua, distanciaSegmento } = window.Ruperto;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -836,7 +837,7 @@
     let nivelIdx = 0;
     let nivel = NIVELES[0];
     let SOLIDOS = nivel.solidos, MAP_W = nivel.ancho, SPAWN = nivel.spawn, META = nivel.meta;
-    window.__nj = () => ({ x: p.x, y: p.y, onGround: p.onGround, coyote: p.coyote, vy: p.vy, cam: cam.x, nivel: nivelIdx + 1, ganado });
+    window.__nj = () => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing, onGround: p.onGround, coyote: p.coyote, cam: cam.x, nivel: nivelIdx + 1, ganado });
     window.__njIr = (x, y) => { p = createPlayer(x, y, personaje); p.onGround = false; p.coyote = 0; };
     // salta directo a un nivel (útil para probar mapas desde la consola): __njNivel(2)
     window.__njNivel = (i) => cargarNivel(Math.max(0, Math.min(NIVELES.length - 1, i - 1)));
@@ -849,7 +850,8 @@
         jaula: jaula ? { estado: jaula.estado, x: jaula.x, y: jaula.y } : null,
         lianas: lianas.map((l) => ({ x: Math.round(puntoLiana(l).x), y: Math.round(puntoLiana(l).y), estado: l.estado })),
         hongos: hongos.map((h) => ({ x: h.x, y: h.y, infla: h.infla, nube: h.nube ? { x: Math.round(h.nube.x), y: Math.round(h.nube.y), r: Math.round(h.nube.r) } : null })),
-        personaje, brisaDesbloqueada: brisaDesbloqueada(), tulaDesbloqueada: tulaDesbloqueada(),
+        personaje, brisaDesbloqueada: brisaDesbloqueada(), rupertoDesbloqueada: rupertoDesbloqueada(), tulaDesbloqueada: tulaDesbloqueada(),
+        lengua: lenguaRuperto ? { estado: lenguaRuperto.estado, ax: Math.round(lenguaRuperto.ax), ay: Math.round(lenguaRuperto.ay), largo: Math.round(lenguaRuperto.largo * 10) / 10, theta: Math.round(lenguaRuperto.theta * 100) / 100, omega: Math.round(lenguaRuperto.omega * 100) / 100, enfriar: Math.round(lenguaRuperto.enfriar * 100) / 100 } : null,
         mareas: mareasNivel.map((m) => ({ fase: m.fase, nivel: Math.round(m.nivel * 10) / 10, progreso: Math.round(m.progreso * 100) / 100 })),
         hundibles: hundibles.map((pl) => ({ x: pl.x, y: Math.round(pl.y * 10) / 10, y0: pl.y0, estado: pl.estado, dy: Math.round(pl.dy * 10) / 10 })),
         lago: lago ? { nivel: Math.round(lago.nivel * 10) / 10, objetivo: lago.objetivo, bajo: lago.nivel > lago.yIni + 1 } : null,
@@ -972,39 +974,45 @@
     cuevaImg.width = W; cuevaImg.height = H;
     if (window.dibujarCueva) window.dibujarCueva(cuevaImg.getContext('2d'), W, H);
 
-    // Protagonistas seleccionables: Slime, Brisa (rescate en El Bosque Sombrío) y Tula (rescate en El Camino a la Fortaleza).
+    // Protagonistas seleccionables: Slime, Brisa (rescate en El Bosque Sombrío), Ruperto (El Lago de Ácido) y Tula (El Camino a la Fortaleza).
     const CLAVE_BRISA = 'slime-brisa';
+    const CLAVE_RUPERTO = 'slime-ruperto';
     const CLAVE_TULA = 'slime-tula';
     const CLAVE_PERSONAJE = 'slime-personaje';
     const brisaDesbloqueada = () => { try { return localStorage.getItem(CLAVE_BRISA) === '1'; } catch (e) { return false; } };
+    const rupertoDesbloqueada = () => { try { return localStorage.getItem(CLAVE_RUPERTO) === '1'; } catch (e) { return false; } };
     const tulaDesbloqueada = () => { try { return localStorage.getItem(CLAVE_TULA) === '1'; } catch (e) { return false; } };
-    let personaje = 'slime', brisaForzadaURL = false, tulaForzadaURL = false;
+    let personaje = 'slime', brisaForzadaURL = false, rupertoForzadaURL = false, tulaForzadaURL = false;
     try {
         const g = localStorage.getItem(CLAVE_PERSONAJE);
         if (g === 'brisa' && brisaDesbloqueada()) personaje = 'brisa';
+        else if (g === 'ruperto' && rupertoDesbloqueada()) personaje = 'ruperto';
         else if (g === 'tula' && tulaDesbloqueada()) personaje = 'tula';
     } catch (e) { /* sin localStorage */ }
     {
-        const mp = location.search.match(/[?&]personaje=(brisa|tula|slime)/);
+        const mp = location.search.match(/[?&]personaje=(brisa|ruperto|tula|slime)/);
         if (mp) {
             personaje = mp[1];
             if (mp[1] === 'brisa') brisaForzadaURL = true;
+            if (mp[1] === 'ruperto') rupertoForzadaURL = true;
             if (mp[1] === 'tula') tulaForzadaURL = true;
         }
     }
     const puedeUsarBrisa = () => brisaDesbloqueada() || brisaForzadaURL;
+    const puedeUsarRuperto = () => rupertoDesbloqueada() || rupertoForzadaURL;
     const puedeUsarTula = () => tulaDesbloqueada() || tulaForzadaURL;
-    const NOMBRES_PERSONAJE = { slime: 'Slime', brisa: 'Brisa', tula: 'Tula' };
-    const puedeUsar = (k) => k === 'slime' || (k === 'brisa' && puedeUsarBrisa()) || (k === 'tula' && puedeUsarTula());
+    const NOMBRES_PERSONAJE = { slime: 'Slime', brisa: 'Brisa', ruperto: 'Ruperto', tula: 'Tula' };
+    const puedeUsar = (k) => k === 'slime' || (k === 'brisa' && puedeUsarBrisa()) || (k === 'ruperto' && puedeUsarRuperto()) || (k === 'tula' && puedeUsarTula());
     const botonesPersonaje = {};
     function marcarBotonesPersonaje() {
-        for (const k of ['slime', 'brisa', 'tula']) {
+        for (const k of ['slime', 'brisa', 'ruperto', 'tula']) {
             const b = botonesPersonaje[k];
             if (!b) continue;
             b.classList.toggle('activo', personaje === k);
             b.setAttribute('aria-pressed', personaje === k ? 'true' : 'false');
             b.disabled = !puedeUsar(k);
             if (k === 'brisa') b.title = puedeUsarBrisa() ? 'Brisa, la murciélaga planeadora (P)' : 'Rescata a Brisa en El Bosque Sombrío para jugar con ella';
+            else if (k === 'ruperto') b.title = puedeUsarRuperto() ? 'Ruperto, la rana de lengua-gancho (E) (P)' : 'Rescata a Ruperto en El Lago de Ácido para jugar con él';
             else if (k === 'tula') b.title = puedeUsarTula() ? 'Tula, la tortuga del caparazón (P)' : 'Rescata a Tula en El Camino a la Fortaleza para jugar con ella';
             else b.title = 'Slime, el equilibrado (P)';
         }
@@ -1014,11 +1022,13 @@
         personaje = nombre;
         if (p) { p.personaje = personaje; p.squashed = false; }
         caparazonRebote = 0;
+        if (lenguaRuperto) cancelarLengua(lenguaRuperto);
+        lenguaPrev = false;
         try { localStorage.setItem(CLAVE_PERSONAJE, personaje); } catch (e) { /* sin localStorage */ }
         marcarBotonesPersonaje();
         return true;
     }
-    const ORDEN_PERSONAJES = ['slime', 'brisa', 'tula'];
+    const ORDEN_PERSONAJES = ['slime', 'brisa', 'ruperto', 'tula'];
     function siguientePersonaje() {
         const i = ORDEN_PERSONAJES.indexOf(personaje);
         for (let k = 1; k <= ORDEN_PERSONAJES.length; k++) {
@@ -1033,7 +1043,7 @@
             const etiquetaP = document.createElement('span');
             etiquetaP.textContent = 'Personaje:';
             contP.appendChild(etiquetaP);
-            for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['tula', 'Tula']]) {
+            for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['ruperto', 'Ruperto'], ['tula', 'Tula']]) {
                 const b = document.createElement('button');
                 b.type = 'button'; b.textContent = texto; b.dataset.personaje = k;
                 b.addEventListener('click', () => { if (elegirPersonaje(k)) Sonido.checkpoint(); });
@@ -1091,6 +1101,7 @@
     let brisaRescatada = false;
     let jaula = crearJaulaDeNivel();
     let sleepT = 0, lianaActual = null, lianaPrevJump = false;
+    let lenguaRuperto = crearLengua(), lenguaPrev = false;
     let mareasNivel = crearMareas(nivel.mareas);
     let hundibles = crearHundibles(nivel.hundibles);
     let balsas = crearBalsas(nivel.balsas);
@@ -1139,6 +1150,7 @@
         brisaRescatada = false;
         jaula = crearJaulaDeNivel();
         sleepT = 0; lianaActual = null; lianaPrevJump = false;
+        lenguaRuperto = crearLengua(); lenguaPrev = false;
         mareasNivel = crearMareas(nivel.mareas);
         hundibles = crearHundibles(nivel.hundibles);
         balsas = crearBalsas(nivel.balsas);
@@ -1202,6 +1214,7 @@
         lianas = crearLianas(nivel.lianas);
         jaula = crearJaulaDeNivel();
         sleepT = 0; lianaActual = null; lianaPrevJump = false;
+        lenguaRuperto = crearLengua(); lenguaPrev = false;
         mareasNivel = crearMareas(nivel.mareas);
         hundibles = crearHundibles(nivel.hundibles);
         balsas = crearBalsas(nivel.balsas);
@@ -1250,7 +1263,8 @@
             up: keys.has('ArrowUp') || keys.has('KeyW'),
             down: keys.has('ArrowDown') || keys.has('KeyS'),
             jump: keys.has('Space') || keys.has('KeyZ'),
-            dash: keys.has('KeyX')
+            dash: keys.has('KeyX'),
+            lengua: keys.has('KeyE') || keys.has('KeyF')
         };
         const dt = C.DT;
         // --- Mundo 2 · El Bosque Sombrío: sueño del honguito, lianas columpio y jaula de Brisa ---
@@ -1267,7 +1281,8 @@
             }
         }
         const dormido = sleepT > 0;
-        const inputMov = dormido ? { left: false, right: false, up: false, down: false, jump: false, dash: false } : input;
+        if (dormido && lenguaRuperto.estado === 'enganchado') { cancelarLengua(lenguaRuperto); lenguaRuperto.enfriar = 0.3; }
+        const inputMov = dormido ? { left: false, right: false, up: false, down: false, jump: false, dash: false, lengua: false } : input;
         // lianas: las que no se usan se balancean solas
         for (const l of lianas) { if (l !== lianaActual) actualizarLiana(l, dt); }
         if (lianaActual && invuln > 0) {
@@ -1323,9 +1338,55 @@
         const antesGround = p.onGround;
         const antesDash = p.dashTime;
         const vyAntes = p.vy;
-        if (!lianaActual && !redActual) step(p, inputMov, solidConAyudas);
+        // Ruperto: lengua-gancho (E/F). Se engancha a techos/paredes dentro del alcance y se columpia;
+        // soltar E o saltar suelta con la velocidad tangencial (el salto añade un pequeño impulso).
+        actualizarLengua(lenguaRuperto, dt);
+        let colgandoLengua = false;
+        if (personaje === 'ruperto' && !dormido && !redActual && !lianaActual) {
+            if (lenguaRuperto.estado === 'enganchado') {
+                const salta = Boolean(inputMov.jump) && !p.prevJump;
+                if (invuln > 0) {
+                    cancelarLengua(lenguaRuperto);
+                    lenguaRuperto.enfriar = 0.3;
+                    p.prevJump = Boolean(inputMov.jump);
+                } else if (!inputMov.lengua || salta) {
+                    const vel = soltarLengua(lenguaRuperto, { jump: salta });
+                    p.vx = vel.vx; p.vy = vel.vy; p.prevJump = Boolean(inputMov.jump); p.coyote = 0; p.onGround = false;
+                    if (Sonido.lianaSuelta) Sonido.lianaSuelta();
+                } else {
+                    actualizarColgadaLengua(lenguaRuperto, dt, inputMov);
+                    const c = cuerpoColgandoLengua(lenguaRuperto);
+                    if (solidConAyudas(c.x, c.y) && !solidConAyudas(p.x, p.y)) {
+                        // el columpio chocaría con el suelo o una plataforma: se suelta sin impulso
+                        cancelarLengua(lenguaRuperto);
+                        lenguaRuperto.enfriar = 0.25;
+                        p.prevJump = Boolean(inputMov.jump);
+                    } else {
+                        p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false;
+                        p.coyote = 0; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                        p.prevJump = Boolean(inputMov.jump); p.prevDash = Boolean(inputMov.dash);
+                        if (Math.abs(lenguaRuperto.omega) > 0.35) p.facing = lenguaRuperto.omega > 0 ? 1 : -1;
+                        colgandoLengua = true;
+                    }
+                }
+            } else if (inputMov.lengua && !lenguaPrev && lenguaRuperto.enfriar <= 0) {
+                if (dispararLengua(lenguaRuperto, p, solidConAyudas, inputMov)) {
+                    actualizarColgadaLengua(lenguaRuperto, dt, inputMov);
+                    const c = cuerpoColgandoLengua(lenguaRuperto);
+                    p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false;
+                    p.coyote = 0; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                    p.prevJump = Boolean(inputMov.jump); p.prevDash = Boolean(inputMov.dash);
+                    colgandoLengua = true;
+                    if (Sonido.lianaAgarra) Sonido.lianaAgarra();
+                } else if (Sonido.lianaSuelta) {
+                    Sonido.lianaSuelta();
+                }
+            }
+        }
+        lenguaPrev = Boolean(inputMov.lengua);
+        if (!lianaActual && !redActual && !colgandoLengua) step(p, inputMov, solidConAyudas);
         // corriente del río: en el aire empuja hacia la derecha (a Brisa, que planea, la arrastra más)
-        if (!p.onGround && !lianaActual && !redActual) {
+        if (!p.onGround && !lianaActual && !redActual && !colgandoLengua) {
             for (const c of corrientes) if (dentroCorriente(c, p.x, p.y)) { p.x += c.vx * dt; break; }
         }
         // ráfagas de viento del tejado: avisan, barren la zona empujando en el aire y dan calma para saltar
@@ -1336,7 +1397,7 @@
                 if (ev.tipo === 'aviso') { if (Sonido.vientoAviso) Sonido.vientoAviso(); }
                 else if (ev.tipo === 'racha') { if (Sonido.vientoRacha) Sonido.vientoRacha(); }
             }
-            if (!p.onGround && !lianaActual && !redActual) {
+            if (!p.onGround && !lianaActual && !redActual && !colgandoLengua) {
                 const emp = empujeEn(rafagas, p.x, p.y - 16);
                 if (emp) {
                     p.x += emp * dt;
@@ -1348,7 +1409,7 @@
             }
         }
         // agarrarse a una liana: en el aire, con las manos cerca del nudo
-        if (!lianaActual && !redActual && !dormido && !p.onGround) {
+        if (!lianaActual && !redActual && !colgandoLengua && !dormido && !p.onGround) {
             for (const l of lianas) {
                 if (puedeAgarrar(l, p)) {
                     agarrarLiana(l, p);
@@ -1428,6 +1489,8 @@
         // Ruperto: se le ve en su islita cuando el lago baja y se rescata al tocarlo
         if (lago && nivel.ruperto && !rupertoRescatado && secoEnLago(lago, nivel.ruperto.y) && Math.hypot(p.x - nivel.ruperto.x, p.y - (nivel.ruperto.y - 20)) < 32) {
             rupertoRescatado = true;
+            try { localStorage.setItem(CLAVE_RUPERTO, '1'); } catch (e) { /* sin localStorage */ }
+            marcarBotonesPersonaje();
             shake = Math.max(shake, 4); freeze = Math.max(freeze, 2);
             if (Sonido.rupertoRescate) Sonido.rupertoRescate();
             for (let k = 0; k < 24; k++) particles.push({ x: nivel.ruperto.x + (Math.random() - 0.5) * 30, y: nivel.ruperto.y - 24 + (Math.random() - 0.2) * 26, vx: (Math.random() - 0.5) * 170, vy: -40 - Math.random() * 110, life: 0.6 + Math.random() * 0.4, color: k % 2 ? '150,236,170' : '255,224,102' });
@@ -1783,6 +1846,20 @@
             if (!pl.doble) continue;
             for (const en of enemies) {
                 if (en.type === 'jumper' && Math.abs(en.homeX - (pl.x + pl.w / 2)) < pl.w / 2 + 8) { en.y = en.homeY = pl.y; }
+            }
+        }
+        // Ruperto: la lengua atrae estrellas (objetos ligeros) que toca hasta su cuerpo
+        if (personaje === 'ruperto' && lenguaRuperto && (lenguaRuperto.estado === 'enganchado' || lenguaRuperto.estado === 'fallo')) {
+            const mx = p.x, my = p.y - 22;
+            let tx, ty;
+            if (lenguaRuperto.estado === 'enganchado') { tx = lenguaRuperto.ax; ty = lenguaRuperto.ay; }
+            else { tx = lenguaRuperto.puntaX; ty = lenguaRuperto.puntaY; }
+            for (const s of estrellas) {
+                if (s.recogida) continue;
+                if (distanciaSegmento(s.x, s.y, mx, my, tx, ty) <= RUPERTO.RADIO_JALON) {
+                    s.x += (p.x - s.x) * Math.min(1, dt * 5);
+                    s.y += (p.y - 22 - s.y) * Math.min(1, dt * 5);
+                }
             }
         }
         // estrellas: se recogen tocándolas con el centro del slime
@@ -3081,6 +3158,42 @@
         }
     }
 
+    // Ruperto: lengua-gancho dibujada desde la boca hasta el agarre (o estela de fallo/recogida)
+    function dibujarLenguaRuperto() {
+        if (personaje !== 'ruperto' || !lenguaRuperto) return;
+        const l = lenguaRuperto;
+        const mx = p.x, my = p.y - 22;
+        let tx = null, ty = null, alpha = 1;
+        if (l.estado === 'enganchado') {
+            const k = Math.max(0, Math.min(1, l.t / 0.07));
+            tx = mx + (l.ax - mx) * k; ty = my + (l.ay - my) * k;
+        } else if (l.estado === 'fallo') {
+            const k = Math.max(0, Math.min(1, l.t / RUPERTO.FALLO_TIEMPO));
+            const ext = k < 0.5 ? k * 2 : (1 - k) * 2;
+            tx = mx + (l.puntaX - mx) * ext; ty = my + (l.puntaY - my) * ext;
+            alpha = Math.max(0.2, 1 - k * 0.4);
+        } else if (l.retra > 0 && l.ultimo) {
+            const k = Math.max(0, Math.min(1, l.retra / RUPERTO.RETRAE_VISUAL));
+            tx = mx + (l.ultimo.ax - mx) * k; ty = my + (l.ultimo.ay - my) * k;
+            alpha = k;
+        }
+        if (tx === null || Math.hypot(tx - mx, ty - my) < 2) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#7a2a45'; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = '#ef7fa4'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 224, 234, 0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(mx, my - 1); ctx.lineTo(tx, ty - 1); ctx.stroke();
+        // punta/gancho
+        ctx.fillStyle = '#d85880'; ctx.beginPath(); ctx.arc(tx, ty, 4.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd9e5'; ctx.beginPath(); ctx.arc(tx - 1.2, ty - 1.2, 1.7, 0, Math.PI * 2); ctx.fill();
+        if (l.estado === 'enganchado') {
+            ctx.strokeStyle = 'rgba(255, 236, 244, 0.85)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(l.ax, l.ay, 6.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
     function draw() {
         const ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
         const oy = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -3975,6 +4088,8 @@
             ctx.fillStyle = `rgba(255,255,255,${dustFx * 2})`;
             ctx.fillRect(p.x - 10, p.y - 3, 20, 4);
         }
+        // lengua de Ruperto justo debajo del sprite (la boca tapa el origen)
+        dibujarLenguaRuperto();
         // personaje con squash & stretch, parpadeo de invulnerabilidad y festejo al ganar
         const faseFestejo = ganado ? Math.abs(Math.sin(performance.now() / 150)) : 0;
         const cx = Math.round(p.x), cy = Math.round(p.y - faseFestejo * 18);
@@ -4005,6 +4120,17 @@
             else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tNow / 90) % 4);
             else f = Math.floor(tNow / 480) % 2;
             ctx.drawImage(brisaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+        } else if (personaje === 'ruperto' && rupertoImg.complete && rupertoImg.naturalWidth) {
+            const tNow = performance.now();
+            let f = 0;
+            const lenguaActiva = lenguaRuperto && (lenguaRuperto.estado === 'enganchado' || lenguaRuperto.estado === 'fallo');
+            if (ganado) f = Math.sin(tNow / 150) > 0.15 ? 6 : 0;
+            else if (lenguaActiva) f = 8; // boca abierta: la lengua larga se dibuja aparte hacia el agarre
+            else if (p.dashTime > 0) f = 10;
+            else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tNow / 120) % 4);
+            else f = Math.floor(tNow / 480) % 2;
+            ctx.drawImage(rupertoImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
         } else if (slimeImg.complete && slimeImg.naturalWidth) {
             let f = 0;
             if (ganado) f = Math.sin(performance.now() / 150) > 0.15 ? 6 : (Math.floor(performance.now() / 480) % 2);
@@ -4071,6 +4197,9 @@
             }
             if (nivel.rescate && brisaRescatada) {
                 lineas.push('¡Brisa rescatada! Su planeo te acompañará en la Cueva de la Marea Ácida.');
+            }
+            if (nivel.lago && rupertoRescatado) {
+                lineas.push('¡Ruperto rescatado! Su lengua-gancho (E) te acompañará en la aventura.');
             }
             if (nivel.tula && tulaRescatada) {
                 lineas.push('¡Tula rescatada! Su caparazón rebotará los dardos en la fortaleza.');

@@ -150,3 +150,23 @@ test('Tula (tortuga): más lenta, salto más bajo y con abajo se mete al caparaz
     run(cap, idle, 2);
     assert.equal(cap.squashed, false);
 });
+
+test('Ruperto (rana): mas lento que el slime y salto mas bajo (55 px), entre Tula y el slime', () => {
+    const slime = run(createPlayer(0, 100), { ...idle, right: true }, 30);
+    const ru = run(createPlayer(0, 100, 'ruperto'), { ...idle, right: true }, 30);
+    assert.equal(Math.round(ru.vx), C.RUPERTO_RUN);
+    assert.ok(ru.vx < slime.vx, 'Ruperto es mas lento que el slime');
+    assert.ok(C.RUPERTO_RUN > C.TULA_RUN, 'y algo mas rapido que Tula');
+    const s = createPlayer(0, 100); run(s, { ...idle, jump: true }, 14);
+    const r = createPlayer(0, 100, 'ruperto'); run(r, { ...idle, jump: true }, 14);
+    assert.ok(r.y > s.y + 5, `Ruperto salta menos: ruperto y=${r.y.toFixed(1)} slime y=${s.y.toFixed(1)}`);
+    const q = createPlayer(0, 100, 'ruperto'); let minY = q.y;
+    for (let i = 0; i < 40; i++) { step(q, { jump: true }, () => false); minY = Math.min(minY, q.y); }
+    const apex = 100 - minY;
+    assert.ok(apex >= 50 && apex < 60, 'apice real de Ruperto ~55 px: ' + apex.toFixed(2));
+    // puede aplastarse (dardos/valvulas) y usar dash como los demas
+    const v = run(createPlayer(0, 100, 'ruperto'), { ...idle, down: true, right: true }, 30);
+    assert.equal(v.squashed, true);
+    assert.equal(Math.round(v.vx), C.SQUASH_RUN);
+    assert.ok(Number.isFinite(ru.dashes) && ru.dashes === C.MAX_DASHES);
+});

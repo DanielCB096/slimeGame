@@ -82,7 +82,7 @@ El slime puede recorrer 2400 px, la cámara no deja ver fuera del mapa, el HUD n
 
 ## Personajes principales seleccionables (ideas pendientes)
 
-**Estado:** parcialmente implementada: **Brisa** (planeo) y **Tula** (caparazón) ya son jugables y se eligen con `P` o los botones; **Ruperto** (lengua-gancho) sigue pendiente. Concepto visual: tarjeta «Candidatos a segundo protagonista — ¡Elige un compañero para el viaje!» con tres personajes (Brisa, murciélaga morada de alas grandes; Ruperto, rana turquesa con lengua rosa larga enrollada; Tula, tortuga marrón de caparazón) y el slime verde actual mirándolos con ojitos brillantes. La idea es que al empezar (o en un selector de personaje) el jugador elija entre el **Slime** actual y estos tres candidatos, cada uno con física y habilidad propias que cambian las rutas del juego.
+**Estado:** implementada: **Brisa** (planeo), **Ruperto** (lengua-gancho) y **Tula** (caparazón) son jugables y se eligen con `P`, con los botones o con `?personaje=brisa|ruperto|tula|slime`. Concepto visual: tarjeta «Candidatos a segundo protagonista — ¡Elige un compañero para el viaje!» con tres personajes (Brisa, murciélaga morada de alas grandes; Ruperto, rana turquesa con lengua rosa larga enrollada; Tula, tortuga marrón de caparazón) y el slime verde actual mirándolos con ojitos brillantes. La idea es que al empezar (o en un selector de personaje) el jugador elija entre el **Slime** actual y estos tres candidatos, cada uno con física y habilidad propias que cambian las rutas del juego.
 
 ### Slime (actual, referencia)
 
@@ -94,12 +94,12 @@ El slime puede recorrer 2400 px, la cámara no deja ver fuera del mapa, el HUD n
 - **Debilidad:** es frágil y el **viento la empuja**; el **Lanzadardos** y el **Capitán Cerbatana** se vuelven su pesadilla porque en el aire es un blanco fácil.
 - **Cambio de juego:** rutas altas.
 
-### 2. Ruperto, la rana — habilidad: Gancho con lengua
+### 2. Ruperto, la rana — habilidad: Gancho con lengua (implementada)
 
-- **Movimiento:** dispara la lengua hasta unos **4 metros** (≈336 px) y se **pega a techos y paredes para columpiarse**, como Tarzán.
-- **Utilidad:** puede llegar a **palancas y válvulas sin trepar**, y **jalar objetos ligeros** hacia él.
-- **Debilidad:** en el suelo es **lento** y su **salto es más bajo** que el del slime, así que sin puntos de agarre sufre.
-- **Cambio de juego:** rutas de balanceo.
+- **Movimiento:** dispara la lengua hasta unos **4 metros** (≈336 px) y se **pega a techos y paredes para columpiarse**, como Tarzán. En el juego se apunta con las flechas (diagonal arriba-delante por defecto, arriba vertical o diagonal, abajo horizontal), se bombea con izquierda/derecha, se enrolla con abajo para subir hacia el agarre y se suelta con salto (con impulso extra) conservando la velocidad tangencial; tras soltar hay un breve enfriamiento.
+- **Utilidad:** puede llegar a **palancas y válvulas sin trepar**, y **jalar objetos ligeros** hacia él: la lengua atrae las estrellas que toca.
+- **Debilidad:** en el suelo es **lento** (72 px/s frente a 90) y su **salto es más bajo** que el del slime (~55 px frente a ~65–69), así que sin puntos de agarre sufre.
+- **Cambio de juego:** rutas de balanceo y alcance a estrellas altas. Se desbloquea al rescatarlo en El Lago de Ácido (`localStorage slime-ruperto`) o se prueba con `?personaje=ruperto`.
 
 ### 3. Tula, la tortuga — habilidad: Escudo protector (implementada)
 
