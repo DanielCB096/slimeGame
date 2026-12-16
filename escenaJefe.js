@@ -7,6 +7,7 @@
     const { ARENA_PRUEBA, ARENA_LANCERO, CFG_LANCERO, ARENA_LANZARROCAS, CFG_LANZARROCAS, ARENA_SALTARIN, CFG_SALTARIN, ARENA_GUARDIAN, CFG_GUARDIAN, ARENA_CAPITAN, CFG_CAPITAN, crearJefe, actualizarJefe, tocaJefe, tocaRoca, tocaAcido, tocaPinchos, estadoJefe, infoJefe, solidAtArena, solidAtEscalones, solidoJugadorCapitan, dardoGolpea, dardoGruesoGolpea, astillaGolpea, barrilGolpea, respawnCapitan, posEscalonCapitan } = window.Jefes;
     const Sonido = window.Sonido || {};
     const Particulas = window.Particulas;
+    const { R: RUPERTO, crearLengua, dispararLengua, actualizarColgada: actualizarColgadaLengua, cuerpoColgando: cuerpoColgandoLengua, soltarLengua, cancelarLengua, actualizarLengua } = window.Ruperto;
     const azar = (a, b) => a + Math.random() * (b - a);
 
     const cv = document.getElementById('lienzo');
@@ -34,6 +35,68 @@
     const brisaImg = new Image(); brisaImg.src = 'brisa.png';       // 10 frames de 48x48
     const rupertoImg = new Image(); rupertoImg.src = 'ruperto.png'; // 12 frames de 48x48
     const tulaImg = new Image(); tulaImg.src = 'tula.png';          // 13 frames de 48x48
+
+    // Protagonistas seleccionables en las salas de jefe. Las cuatro opciones están disponibles
+    // para probar cualquier jefe con cada personaje; la elección se guarda en localStorage.
+    const CLAVE_PERSONAJE = 'slime-personaje';
+    let personaje = 'slime';
+    try {
+        const g = localStorage.getItem(CLAVE_PERSONAJE);
+        if (g === 'brisa' || g === 'ruperto' || g === 'tula') personaje = g;
+    } catch (e) { /* sin localStorage */ }
+    {
+        const mp = location.search.match(/[?&]personaje=(brisa|ruperto|tula|slime)/);
+        if (mp) personaje = mp[1];
+    }
+    const NOMBRES_PERSONAJE = { slime: 'Slime', brisa: 'Brisa', ruperto: 'Ruperto', tula: 'Tula' };
+    const botonesPersonaje = {};
+    function marcarBotonesPersonaje() {
+        for (const k of ['slime', 'brisa', 'ruperto', 'tula']) {
+            const b = botonesPersonaje[k];
+            if (!b) continue;
+            b.classList.toggle('activo', personaje === k);
+            b.setAttribute('aria-pressed', personaje === k ? 'true' : 'false');
+            if (k === 'brisa') b.title = 'Brisa, la murciélaga planeadora: mantén salto en el aire (P)';
+            else if (k === 'ruperto') b.title = 'Ruperto, la rana de lengua-gancho: E/F dispara, ↑↓←→ apunta (P)';
+            else if (k === 'tula') b.title = 'Tula, la tortuga del caparazón: abajo se protege de dardos y golpes (P)';
+            else b.title = 'Slime, el equilibrado (P)';
+        }
+    }
+    function elegirPersonaje(nombre) {
+        if (!NOMBRES_PERSONAJE[nombre]) return false;
+        personaje = nombre;
+        if (p) { p.personaje = personaje; p.squashed = false; }
+        caparazonRebote = 0;
+        if (lenguaRuperto) cancelarLengua(lenguaRuperto);
+        lenguaPrev = false; colgandoLengua = false; planeabaAntes = false;
+        try { localStorage.setItem(CLAVE_PERSONAJE, personaje); } catch (e) { /* sin localStorage */ }
+        marcarBotonesPersonaje();
+        return true;
+    }
+    const ORDEN_PERSONAJES = ['slime', 'brisa', 'ruperto', 'tula'];
+    function siguientePersonaje() {
+        const i = ORDEN_PERSONAJES.indexOf(personaje);
+        for (let k = 1; k <= ORDEN_PERSONAJES.length; k++) {
+            const otro = ORDEN_PERSONAJES[(i + k) % ORDEN_PERSONAJES.length];
+            if (otro) return otro;
+        }
+        return 'slime';
+    }
+    {
+        const contP = document.getElementById('personajes');
+        if (contP) {
+            const etiquetaP = document.createElement('span');
+            etiquetaP.textContent = 'Personaje:';
+            contP.appendChild(etiquetaP);
+            for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['ruperto', 'Ruperto'], ['tula', 'Tula']]) {
+                const b = document.createElement('button');
+                b.type = 'button'; b.textContent = texto; b.dataset.personaje = k;
+                b.addEventListener('click', () => { if (elegirPersonaje(k) && Sonido.checkpoint) Sonido.checkpoint(); });
+                contP.appendChild(b); botonesPersonaje[k] = b;
+            }
+            marcarBotonesPersonaje();
+        }
+    }
 
     // Hoja jefe_lancero.png: espejo de jefe_lancero.json (4 columnas x 6 filas, cuadros 320x240).
     const REY = {
@@ -103,6 +166,8 @@
     const nivelVolver = mVolver ? parseInt(mVolver[1], 10) : 0;
 
     let p, jefe, arena, solido, lives, invuln, shake, freeze, tiempo, mensaje, msgT, esperaPiso;
+    let lenguaRuperto = crearLengua(), lenguaPrev = false, colgandoLengua = false;
+    let caparazonRebote = 0, planeabaAntes = false;
     let intentos = 1;
     let enPiso = false;
     let pisoCompletado = false;
@@ -126,7 +191,7 @@
     function volverANiveles() {
         if (saliendo) return;
         saliendo = true;
-        location.href = nivelVolver > 0 ? `index.html?nivel=${nivelVolver}` : 'index.html';
+        location.href = nivelVolver > 0 ? `index.html?nivel=${nivelVolver}&personaje=${personaje}` : `index.html?personaje=${personaje}`;
     }
 
     function iniciarPiso(jefeForzado) {
@@ -168,7 +233,9 @@
         solido = tipo === 'capitan'
             ? (x, y) => solidoJugadorCapitan(jefe, x, y, Boolean(p && p.vy < 0), p && p.y)
             : (x, y) => baseSolido(x, y) || solidAtEscalones(jefe, x, y);
-        p = createPlayer(arena.spawn.x, arena.spawn.y);
+        p = createPlayer(arena.spawn.x, arena.spawn.y, personaje);
+        lenguaRuperto = crearLengua(); lenguaPrev = false; colgandoLengua = false;
+        caparazonRebote = 0; planeabaAntes = false;
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
@@ -179,6 +246,7 @@
         document.body.classList.toggle('modo-capitan', tipo === 'capitan');
         const controles = document.getElementById('controles');
         if (controles) controles.style.display = tipo === 'capitan' ? 'none' : '';
+        marcarBotonesPersonaje();
         if (tipo === 'lancero') ponerMensaje('Cuando embista, espera a que se acerque y salta por encima.', 4.5);
         else if (tipo === 'dummy') ponerMensaje('Jefe de prueba: aún no ataca. Acércate para ver su contacto.', 3.5);
         else if (tipo === 'lanzarrocas') ponerMensaje('Ponte junto a un pilar para que las rocas lo golpeen.', 4.8);
@@ -228,7 +296,9 @@
     window.__njGanar = () => { if (!jefe.victoria) jefe.victoria = true; return estadoJefe(jefe); };
     window.__njIr = (x, y) => { p.x = x; p.y = y; p.vx = 0; p.vy = 0; };
     window.__njEstado = () => ({
-        jugador: { x: p.x, y: p.y, vx: p.vx, vy: p.vy, vidas: lives, onGround: p.onGround, squashed: Boolean(p.squashed), invuln: Math.round(invuln * 100) / 100, dashTime: p.dashTime },
+        jugador: { x: p.x, y: p.y, vx: p.vx, vy: p.vy, vidas: lives, onGround: p.onGround, squashed: Boolean(p.squashed), invuln: Math.round(invuln * 100) / 100, dashTime: p.dashTime,
+            personaje, enCaparazon: personaje === 'tula' && Boolean(p.squashed) && p.dashTime <= 0, colgandoLengua: Boolean(colgandoLengua) },
+        lengua: lenguaRuperto ? { estado: lenguaRuperto.estado, ax: Math.round(lenguaRuperto.ax), ay: Math.round(lenguaRuperto.ay), largo: Math.round(lenguaRuperto.largo), theta: Math.round(lenguaRuperto.theta * 100) / 100, omega: Math.round(lenguaRuperto.omega * 100) / 100 } : null,
         jefe: { ...infoJefe(jefe), x: Math.round(jefe.x), y: jefe.y, n: jefe.n || 0, acidY: jefe.acidY != null ? Math.round(jefe.acidY * 10) / 10 : null, valvulas: jefe.valvulas ? jefe.valvulas.map((v) => v.estado) : null, prensadas: jefe.prensadas || 0,
             avances: jefe.avances || 0, cicloT: jefe.cicloT != null ? Math.round(jefe.cicloT * 100) / 100 : null,
             estadoT: jefe.estadoT != null ? Math.round(jefe.estadoT * 100) / 100 : null,
@@ -259,10 +329,11 @@
     addEventListener('keydown', (e) => {
         if (e.repeat) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-            if (pisoCompletado) location.href = 'index.html';
+            if (pisoCompletado) location.href = `index.html?personaje=${personaje}`;
             else if (modoHistoria && jefe && jefe.victoria) volverANiveles();
             return;
         }
+        if (e.code === 'KeyP') { if (!e.repeat && elegirPersonaje(siguientePersonaje()) && Sonido.checkpoint) Sonido.checkpoint(); return; }
         if (e.code === 'KeyR') { repetirArena(); return; }
         if (e.code === 'KeyM') { if (Sonido.alternarSilencio) Sonido.alternarSilencio(); return; }
         keys.add(e.code);
@@ -571,6 +642,19 @@
         }
     }
 
+    const estaEnCaparazon = () => personaje === 'tula' && Boolean(p.squashed) && p.dashTime <= 0;
+    function reboteCaparazon() {
+        caparazonRebote = 0.35; shake = Math.max(shake, 2);
+        if (Sonido.tulaRebote) Sonido.tulaRebote();
+        Particulas.polvo(fx, p.x, p.y - 12, { n: 5, vx: (p.facing || 1) * -30, escala: 0.85, color: 'dorado' });
+        Particulas.chispasImpacto(fx, p.x, p.y - 14, p.facing || 1, { n: 6 });
+    }
+    function bloqueaConCaparazon() {
+        if (!estaEnCaparazon()) return false;
+        if (caparazonRebote <= 0) reboteCaparazon();
+        return true;
+    }
+
     function danar(dir, porPinchos) {
         if (invuln > 0) return;
         const esCap = jefe.tipo === 'capitan';
@@ -583,7 +667,8 @@
                 // Muerte del slime en el Capitán: reaparece en el spawn con 3 corazones, conserva avances y fase;
                 // se limpian dardos/astillas/barriles/escalones y la jaula vuelve a colgar (sin reiniciar la fase).
                 lives = 3; invuln = 1.4; freeze = 4; capRampa = null; capShake = 0;
-                p = createPlayer(arena.spawn.x, arena.spawn.y);
+                p = createPlayer(arena.spawn.x, arena.spawn.y, personaje);
+                lenguaRuperto = crearLengua(); lenguaPrev = false; colgandoLengua = false;
                 respawnCapitan(jefe, p);
                 Particulas.polvo(fx, arena.spawn.x, arena.spawn.y - 2, { n: 5, escala: 1.0 });
                 if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
@@ -603,6 +688,7 @@
     function update() {
         if (saliendo) return;
         if (invuln > 0) invuln -= C.DT;
+        if (caparazonRebote > 0) caparazonRebote = Math.max(0, caparazonRebote - C.DT);
         if (saltAturdido > 0) saltAturdido -= C.DT;
         if (capShake > 0) capShake = Math.max(0, capShake - C.DT);
         if (capHurT > 0) capHurT = Math.max(0, capHurT - C.DT);
@@ -614,7 +700,8 @@
             up: keys.has('ArrowUp') || keys.has('KeyW'),
             down: keys.has('ArrowDown') || keys.has('KeyS'),
             jump: keys.has('Space') || keys.has('KeyZ'),
-            dash: keys.has('KeyX')
+            dash: keys.has('KeyX'),
+            lengua: keys.has('KeyE') || keys.has('KeyF')
         };
         // --- Movimiento del jugador (Jefe 5: tirón de palanca y rampa de retorno sin teletransporte) ---
         let pasoJugador = true;
@@ -640,10 +727,75 @@
             p.onGround = true;
         }
         if (pasoJugador) {
-            const vyAntes = p.vy, dashAntes = p.dashTime;
-            step(p, input, solido);
-            if (Sonido.slimeSalto && vyAntes >= -30 && p.vy < -150) Sonido.slimeSalto();
-            if (Sonido.slimeDash && dashAntes <= 0 && p.dashTime > 0) Sonido.slimeDash();
+            colgandoLengua = false;
+            // Ruperto: lengua-gancho (E/F). Se engancha a techos, paredes o plataformas dentro del alcance,
+            // se columpia con izquierda/derecha, sube enrollando con abajo y suelta con salto o al soltar E/F.
+            if (personaje === 'ruperto') {
+                actualizarLengua(lenguaRuperto, C.DT);
+                if (lenguaRuperto.estado === 'enganchado') {
+                    const salta = Boolean(input.jump) && !p.prevJump;
+                    if (invuln > 0) {
+                        cancelarLengua(lenguaRuperto);
+                        lenguaRuperto.enfriar = 0.3;
+                        p.prevJump = Boolean(input.jump);
+                    } else if (!input.lengua || salta) {
+                        const vel = soltarLengua(lenguaRuperto, { jump: salta });
+                        p.vx = vel.vx; p.vy = vel.vy; p.prevJump = Boolean(input.jump); p.coyote = 0; p.onGround = false;
+                        if (Sonido.lianaSuelta) Sonido.lianaSuelta();
+                    } else {
+                        actualizarColgadaLengua(lenguaRuperto, C.DT, input);
+                        const c = cuerpoColgandoLengua(lenguaRuperto);
+                        if (solido(c.x, c.y) && !solido(p.x, p.y)) {
+                            // el columpio chocaría con el suelo o una plataforma: se suelta sin impulso
+                            cancelarLengua(lenguaRuperto);
+                            lenguaRuperto.enfriar = 0.25;
+                            p.prevJump = Boolean(input.jump);
+                        } else {
+                            p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false;
+                            p.coyote = 0; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                            p.prevJump = Boolean(input.jump); p.prevDash = Boolean(input.dash);
+                            if (Math.abs(lenguaRuperto.omega) > 0.35) p.facing = lenguaRuperto.omega > 0 ? 1 : -1;
+                            colgandoLengua = true;
+                        }
+                    }
+                } else if (input.lengua && !lenguaPrev && lenguaRuperto.enfriar <= 0) {
+                    if (dispararLengua(lenguaRuperto, p, solido, input)) {
+                        actualizarColgadaLengua(lenguaRuperto, C.DT, input);
+                        const c = cuerpoColgandoLengua(lenguaRuperto);
+                        if (solido(c.x, c.y) && !solido(p.x, p.y)) {
+                            cancelarLengua(lenguaRuperto);
+                            lenguaRuperto.enfriar = 0.25;
+                        } else {
+                            p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.onGround = false; p.squashed = false;
+                            p.coyote = 0; p.dashes = C.MAX_DASHES; p.dashTime = 0;
+                            p.prevJump = Boolean(input.jump); p.prevDash = Boolean(input.dash);
+                            colgandoLengua = true;
+                            if (Sonido.lianaAgarra) Sonido.lianaAgarra();
+                        }
+                    } else if (Sonido.lianaSuelta) {
+                        Sonido.lianaSuelta();
+                    }
+                }
+            } else {
+                colgandoLengua = false;
+            }
+            lenguaPrev = Boolean(input.lengua);
+            if (!colgandoLengua) {
+                const vyAntes = p.vy, dashAntes = p.dashTime;
+                step(p, input, solido);
+                if (Sonido.slimeSalto && vyAntes >= -30 && p.vy < -150) Sonido.slimeSalto();
+                if (Sonido.slimeDash && dashAntes <= 0 && p.dashTime > 0) Sonido.slimeDash();
+                // Brisa: planeo al mantener salto mientras cae (el controlador frena la caída a 55 px/s)
+                const planeando = personaje === 'brisa' && !p.onGround && p.vy > 1 && p.vy <= C.GLIDE_FALL + 1 && input.jump;
+                if (planeando && !planeabaAntes && Sonido.brisaPlaneo) Sonido.brisaPlaneo();
+                if (planeando) Particulas.polvo(fx, p.x - p.facing * 8, p.y - 14, { n: 1, vx: -p.facing * 18, vy: 6, escala: 0.45 });
+                planeabaAntes = planeando;
+            }
+        } else {
+            if (lenguaRuperto && lenguaRuperto.estado === 'enganchado') cancelarLengua(lenguaRuperto);
+            lenguaPrev = Boolean(input.lengua);
+            colgandoLengua = false;
+            planeabaAntes = false;
         }
         actualizarJefe(jefe, p, C.DT, solido);
         if (jefe.eventos && jefe.eventos.length) procesarEventos(jefe.eventos);
@@ -652,15 +804,17 @@
         if (jefe.tipo === 'capitan') {
             const protegido = Boolean(capRampa) || jefe.estado === 'palanca';
             if (!protegido) {
-                // cuerpo del Capitán (único que daña por contacto; su plataforma no)
-                if (tocaJefe(jefe, p) && invuln <= 0) danar(p.x < jefe.x ? -1 : 1, false);
-                // dardos normales: se rompen al tocar; durante la invulnerabilidad no dañan
+                // cuerpo del Capitán (único que daña por contacto; su plataforma no). El caparazón de Tula lo repele.
+                if (tocaJefe(jefe, p)) {
+                    if (!bloqueaConCaparazon() && invuln <= 0) danar(p.x < jefe.x ? -1 : 1, false);
+                }
+                // dardos normales: se rompen al tocar; el caparazón de Tula los repele sin daño
                 const golpeD = dardoGolpea(jefe, p);
                 if (golpeD) {
                     golpeD.alive = false;
                     Particulas.astillas(fx, golpeD.x, golpeD.y, 3, { dir: 1 });
                     if (Sonido.dardoImpacto) Sonido.dardoImpacto();
-                    if (invuln <= 0) {
+                    if (!bloqueaConCaparazon() && invuln <= 0) {
                         if (Sonido.dardoGolpe) Sonido.dardoGolpe();
                         danar(p.x < jefe.x ? -1 : 1, false);
                     }
@@ -672,24 +826,31 @@
                     if (idxG >= 0) jefe.escalones.splice(idxG, 1);
                     Particulas.astillas(fx, golpeG.cx, golpeG.cy, 4, { dir: -1 });
                     if (Sonido.dardoImpacto) Sonido.dardoImpacto();
-                    if (invuln <= 0) {
+                    if (!bloqueaConCaparazon() && invuln <= 0) {
                         if (Sonido.dardoGolpe) Sonido.dardoGolpe();
                         danar(p.x < jefe.x ? -1 : 1, false);
                     }
                 }
-                // astillas que caen
+                // astillas que caen (el caparazón de Tula no protege de escombros)
                 const golpeA = astillaGolpea(jefe, p);
                 if (golpeA && invuln <= 0) {
                     if (Sonido.dardoGolpe) Sonido.dardoGolpe();
                     danar(p.x < jefe.x ? -1 : 1, false);
                 }
-                // barriles que ruedan
+                // barriles que ruedan: Tula en caparazón los hace volver rodando hacia atrás
                 const golpeB = barrilGolpea(jefe, p);
-                if (golpeB && invuln <= 0) {
-                    if (Sonido.barrilRompe) Sonido.barrilRompe();
-                    danar(p.x < golpeB.x ? -1 : 1, false);
+                if (golpeB) {
+                    if (bloqueaConCaparazon()) {
+                        golpeB.vx = Math.abs(golpeB.vx) || 190;
+                        golpeB.x += 2;
+                    } else if (invuln <= 0) {
+                        if (Sonido.barrilRompe) Sonido.barrilRompe();
+                        danar(p.x < golpeB.x ? -1 : 1, false);
+                    }
                 }
             }
+            // barriles rebotados por Tula que salen de la arena se retiran sin dañar
+            for (const b of (jefe.barriles || [])) if (b.estado === 'rueda' && b.vx > 0 && b.x > W + 60) b.estado = 'roto';
         } else if (jefe.tipo === 'lanzarrocas') {
             const roca = tocaRoca(jefe, p);
             if (roca && invuln <= 0 && p.dashTime <= 0) {
@@ -698,7 +859,11 @@
                 Particulas.polvo(fx, roca.x, roca.y + 6, { n: 5, escala: 1.1 });
                 Particulas.astillas(fx, roca.x, roca.y, 4, { dir: dirRetro });
                 if (Sonido.rocaGolpe) Sonido.rocaGolpe();
-                danar(dirRetro, false);
+                if (bloqueaConCaparazon()) {
+                    // el caparazón repele la roca: se rompe sin quitar vida
+                } else {
+                    danar(dirRetro, false);
+                }
             }
         } else if (jefe.tipo === 'guardian') {
             // el ácido del Guardián daña al tocarlo, empuja hacia arriba (vy=-200) y da 1,2 s de invulnerabilidad
@@ -716,7 +881,7 @@
             p.x = izq ? 38 + 16 : 762 - 16;
             danar(izq ? 1 : -1, true);
         } else if (tocaJefe(jefe, p) && invuln <= 0 && p.dashTime <= 0) {
-            danar(p.x < jefe.x ? -1 : 1, false);
+            if (!bloqueaConCaparazon()) danar(p.x < jefe.x ? -1 : 1, false);
         }
         if (jefe.tipo === 'lancero') {
             polvoT -= C.DT; lineaT -= C.DT;
@@ -919,24 +1084,95 @@
         } else { ctx.fillStyle = '#2e8c54'; ctx.fillRect(bx - 40, by - 80, 80, 80); }
     }
 
+    // Ruperto: lengua-gancho dibujada desde la boca hasta el agarre (o estela de fallo/recogida)
+    function dibujarLenguaRuperto() {
+        if (personaje !== 'ruperto' || !lenguaRuperto) return;
+        const l = lenguaRuperto;
+        const mx = p.x, my = p.y - 22;
+        let tx = null, ty = null, alpha = 1;
+        if (l.estado === 'enganchado') {
+            const k = Math.max(0, Math.min(1, l.t / 0.07));
+            tx = mx + (l.ax - mx) * k; ty = my + (l.ay - my) * k;
+        } else if (l.estado === 'fallo') {
+            const k = Math.max(0, Math.min(1, l.t / RUPERTO.FALLO_TIEMPO));
+            const ext = k < 0.5 ? k * 2 : (1 - k) * 2;
+            tx = mx + (l.puntaX - mx) * ext; ty = my + (l.puntaY - my) * ext;
+            alpha = Math.max(0.2, 1 - k * 0.4);
+        } else if (l.retra > 0 && l.ultimo) {
+            const k = Math.max(0, Math.min(1, l.retra / RUPERTO.RETRAE_VISUAL));
+            tx = mx + (l.ultimo.ax - mx) * k; ty = my + (l.ultimo.ay - my) * k;
+            alpha = k;
+        }
+        if (tx === null || Math.hypot(tx - mx, ty - my) < 2) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#7a2a45'; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = '#ef7fa4'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 224, 234, 0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(mx, my - 1); ctx.lineTo(tx, ty - 1); ctx.stroke();
+        ctx.fillStyle = '#d85880'; ctx.beginPath(); ctx.arc(tx, ty, 4.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd9e5'; ctx.beginPath(); ctx.arc(tx - 1.2, ty - 1.2, 1.7, 0, Math.PI * 2); ctx.fill();
+        if (l.estado === 'enganchado') {
+            ctx.strokeStyle = 'rgba(255, 236, 244, 0.85)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(l.ax, l.ay, 6.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
     function dibujarJugador() {
-        // sombra bajo el slime
+        // sombra bajo el personaje
         if (p.onGround) {
             ctx.fillStyle = 'rgba(10, 12, 22, 0.22)';
             ctx.beginPath(); ctx.ellipse(Math.round(p.x), Math.round(p.y) + 1, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
         }
         const cx = Math.round(p.x), cy = Math.round(p.y);
-        let f = 0;
-        if (p.dashTime > 0) f = 8; else if (!p.onGround) f = p.vy < 0 ? 6 : 7; else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4); else f = Math.floor(tiempo / 0.48) % 2;
+        const esTula = personaje === 'tula';
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(p.facing < 0 ? -1 : 1, 1);
-        if (p.squashed && p.dashTime <= 0) ctx.scale(1.38, 0.48);
+        // Tula no se aplasta: se mete en el caparazón (sus frames ya dibujan la concha)
+        if (p.squashed && p.dashTime <= 0 && !esTula) ctx.scale(1.38, 0.48);
         // parpadeo translúcido durante la invulnerabilidad
         if (invuln > 0 && Math.floor(tiempo * 20) % 2 === 0) ctx.globalAlpha = 0.4;
-        if (slimeImg.complete && slimeImg.naturalWidth) {
+        let pintado = false;
+        if (esTula && tulaImg.complete && tulaImg.naturalWidth) {
+            let f;
+            if (p.dashTime > 0) f = 10;
+            else if (p.squashed) f = caparazonRebote > 0 ? 9 : (Math.abs(p.vx) > 10 ? 10 : 8);
+            else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.12) % 4);
+            else f = Math.floor(tiempo / 0.48) % 2;
+            ctx.drawImage(tulaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+            if (caparazonRebote > 0 && p.squashed) {
+                ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(0, -14, 22 + (0.35 - caparazonRebote) * 18, 0, Math.PI * 2); ctx.stroke();
+            }
+            pintado = true;
+        } else if (personaje === 'brisa' && brisaImg.complete && brisaImg.naturalWidth) {
+            let f;
+            const planeandoAhora = !p.onGround && p.vy > 1 && p.vy <= C.GLIDE_FALL + 1;
+            if (p.dashTime > 0) f = 9;
+            else if (!p.onGround) f = p.vy < 0 ? 6 : (planeandoAhora ? 8 : 7);
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4);
+            else f = Math.floor(tiempo / 0.48) % 2;
+            ctx.drawImage(brisaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+            pintado = true;
+        } else if (personaje === 'ruperto' && rupertoImg.complete && rupertoImg.naturalWidth) {
+            let f;
+            const lenguaActiva = lenguaRuperto && (lenguaRuperto.estado === 'enganchado' || lenguaRuperto.estado === 'fallo');
+            if (lenguaActiva) f = 8;
+            else if (p.dashTime > 0) f = 10;
+            else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.12) % 4);
+            else f = Math.floor(tiempo / 0.48) % 2;
+            ctx.drawImage(rupertoImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+            pintado = true;
+        }
+        if (!pintado && slimeImg.complete && slimeImg.naturalWidth) {
+            let f = 0;
+            if (p.dashTime > 0) f = 8; else if (!p.onGround) f = p.vy < 0 ? 6 : 7; else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tiempo / 0.09) % 4); else f = Math.floor(tiempo / 0.48) % 2;
             ctx.drawImage(slimeImg, f * 48, paletaIdx * 48, 48, 48, -24, -46, 48, 48);
-        } else { ctx.fillStyle = '#1b2a3a'; ctx.fillRect(-8, -16, 16, 16); }
+        } else if (!pintado) { ctx.fillStyle = '#1b2a3a'; ctx.fillRect(-8, -16, 16, 16); }
         ctx.restore();
     }
 
@@ -2257,6 +2493,7 @@
             for (const pa of arena.paredes || []) bloqueRect(pa);
             dibujarJefeDummy();
         }
+        dibujarLenguaRuperto();
         dibujarJugador();
         dibujarParticulas();
         dibujarFinta();

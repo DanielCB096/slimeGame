@@ -31,7 +31,7 @@
     const esNivelFinal = () => nivelIdx === NIVELES.length - 1;
     const urlJefeNivel = (i) => {
         const volver = (i + 2 <= NIVELES.length) ? i + 2 : 1;
-        return `escenaJefe.html?jefe=${NIVELES[i].jefe}&historia=1&volver=${volver}`;
+        return `escenaJefe.html?jefe=${NIVELES[i].jefe}&historia=1&volver=${volver}&personaje=${personaje}`;
     };
 
     // Cada nivel: tema de fondo, ancho, spawn, meta, plataformas [x, y, ancho, alto] y enemigos [tipo, x, y]

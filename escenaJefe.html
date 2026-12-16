@@ -11,17 +11,23 @@
     p { margin: 0; font-size: 0.9rem; opacity: 0.85; text-align: center; }
     kbd { background: #2c3350; border-radius: 4px; padding: 1px 6px; }
     code { background: #2c3350; border-radius: 4px; padding: 1px 5px; }
+    #personajes { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; opacity: 0.9; }
+    #personajes button { background: #2c3350; color: #d8deee; border: 2px solid #ffffff35; border-radius: 6px; padding: 3px 10px; font: inherit; cursor: pointer; }
+    #personajes button.activo { border-color: #ffe066; color: #ffe066; background: #3a3f66; }
+    #personajes button:focus-visible { outline: 2px solid #d8deee; outline-offset: 2px; }
     body.modo-capitan main > p { display: none; }
   </style>
 </head>
 <body>
   <main>
     <canvas id="lienzo" width="800" height="450"></canvas>
-    <p id="controles"><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd>/<kbd>Z</kbd> saltar · <kbd>X</kbd> dash · <kbd>R</kbd> reiniciar · <kbd>M</kbd> silencio · <code>?piso=1</code> piso de jefes · <code>?dummy=1</code> jefe de prueba</p>
+    <p id="controles"><kbd>←</kbd> <kbd>→</kbd> mover · <kbd>Espacio</kbd>/<kbd>Z</kbd> saltar (mantén para planear con Brisa) · <kbd>X</kbd> dash · <kbd>↓</kbd> caparazón (Tula) / aplastarse · <kbd>E</kbd>/<kbd>F</kbd> lengua-gancho (Ruperto) · <kbd>P</kbd> personaje · <kbd>R</kbd> reiniciar · <kbd>M</kbd> silencio · <code>?piso=1</code> piso de jefes · <code>?dummy=1</code> jefe de prueba</p>
+    <div id="personajes" role="group" aria-label="Personaje"></div>
   </main>
   <script src="controller.js"></script>
   <script src="jefes.js"></script>
   <script src="particulas.js"></script>
+  <script src="ruperto.js"></script>
   <script src="sonido.js"></script>
   <script src="escenaJefe.js"></script>
 </body>
