@@ -766,6 +766,20 @@
             ruido({ dur: 0.16, vol: 0.07, tipo: 'highpass', f0: 1800, f1: 900, cuando: 0.06 });
         }
 
+        // --- Mundo 3 · Nivel 3 (Las Torres y el Tejado): ráfagas de viento ---
+        function vientoAviso() {
+            // silbido suave que sube como aviso de que va a soplar
+            osc({ f0: 520, f1: 780, dur: 0.34, tipo: 'sine', vol: 0.045, ataque: 0.09 });
+            ruido({ dur: 0.3, vol: 0.035, tipo: 'bandpass', f0: 800, f1: 1500, q: 1.8, ataque: 0.08 });
+        }
+
+        function vientoRacha() {
+            // ráfaga que barre: ruido filtrado + silbido descendente
+            ruido({ dur: 0.55, vol: 0.09, tipo: 'bandpass', f0: 1400, f1: 500, q: 1.1, ataque: 0.05 });
+            osc({ f0: 640, f1: 380, dur: 0.45, tipo: 'sine', vol: 0.04, ataque: 0.04 });
+            ruido({ dur: 0.35, vol: 0.04, tipo: 'highpass', f0: 2400, f1: 1400, cuando: 0.1 });
+        }
+
         function derrotaEnemigo(tipo) {
             if (tipo === 'spear') lanceroDerrota();
             else if (tipo === 'spikes') picosDerrota();
@@ -1010,7 +1024,7 @@
             hongoAviso, hongoEsporas, slimeDuerme, slimeDespierta, lianaAgarra, lianaSuelta, cuerdaRompe, brisaRescate,
             mareaSube, mareaBaja, plataformaAviso, plataformaHunde, plataformaReaparece, brisaPlaneo,
             valvulaAviso, valvulaPrensa, lagoBaja, rupertoRescate, guardianAmbiente, acidoSube, guardianDebil, guardianDerrota,
-            redAtrapa, redSuelta, tulaRebote, tulaRescate, barrilAviso, barrilLanza, barrilRompe,
+            redAtrapa, redSuelta, tulaRebote, tulaRescate, barrilAviso, barrilLanza, barrilRompe, vientoAviso, vientoRacha,
             lanzadardosDerrota, derrotaEnemigo, impactoDash, impactoPisa,
             trampaAviso, trampaCae, trampaImpacto, trampaGolpe,
             pinchosAviso, pinchosSalen, pinchosGolpe, rodilloRodar, rodilloGolpe, acidoBurbuja, acidoGolpe,
@@ -1058,7 +1072,7 @@
         'hongoAviso', 'hongoEsporas', 'slimeDuerme', 'slimeDespierta', 'lianaAgarra', 'lianaSuelta', 'cuerdaRompe', 'brisaRescate',
         'mareaSube', 'mareaBaja', 'plataformaAviso', 'plataformaHunde', 'plataformaReaparece', 'brisaPlaneo',
         'valvulaAviso', 'valvulaPrensa', 'lagoBaja', 'rupertoRescate', 'guardianAmbiente', 'acidoSube', 'guardianDebil', 'guardianDerrota',
-        'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate', 'barrilAviso', 'barrilLanza', 'barrilRompe',
+        'redAtrapa', 'redSuelta', 'tulaRebote', 'tulaRescate', 'barrilAviso', 'barrilLanza', 'barrilRompe', 'vientoAviso', 'vientoRacha',
         'lanzadardosDerrota', 'derrotaEnemigo', 'impactoDash', 'impactoPisa',
         'trampaAviso', 'trampaCae', 'trampaImpacto', 'trampaGolpe',
         'pinchosAviso', 'pinchosSalen', 'pinchosGolpe', 'rodilloRodar', 'rodilloGolpe', 'acidoBurbuja', 'acidoGolpe',

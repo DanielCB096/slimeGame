@@ -9,6 +9,7 @@
     const { crearBalsas, actualizarBalsas, solidBalsas, dePieEnBalsa, crearValvulas, solidValvulas, tocaValvula, prensarValvula, actualizarValvula, crearLago, bajarLago, actualizarLago, tocaLago, secoEnLago, crearCorrientes, dentroCorriente } = window.Lago;
     const { F: FORT, crearRedes, tocaRed, atraparRed, actualizarRedes, crearRescateTula, tocaCaparazon, reboteEnTula, actualizarTula } = window.Fortaleza;
     const { crearVigias, actualizarVigia, derrotarVigia, crearBarril, actualizarBarril, tocaBarril, rebotarBarril } = window.Barriles;
+    const { crearRafagas, actualizarRafagas, empujeEn } = window.Tejado;
     const { crearTrampa, actualizarTrampa, tocaTrampa } = window.Trampas;
     const {
         crearPinchos, actualizarPinchos, tocaPinchos,
@@ -666,6 +667,106 @@
             estrellasGrandes: [[4675, 236]]
         },
         {
+            // Nivel 9 (Mundo 3 · Nivel 3 del documento): Las Torres y el Tejado.
+            // Tramos: 1 azotea baja (primer hueco con ráfaga de viento) · 2 campanario y tejas sueltas
+            // (puente de tejas frágiles, bandera 1 y vigía) · 3 torre del reloj (lanzadardos, lancero y
+            // ráfaga en el hueco) · 4 tejado inclinado (2 redes, casco y puente de tejas) · 5 azotea alta
+            // (bandera 2, vigía y ráfaga) · 6 tejado del Capitán (rutas altas al secreto, lancero y
+            // trampilla hacia la arena del Capitán).
+            nombre: 'Las Torres y el Tejado', tema: 'tejado', ancho: 6600,
+            spawn: { x: 60, y: 390 }, meta: { x: 6400, y: 377 },
+            sinCueva: true, bocaCapitan: true, caidaY: 500,
+            solidos: [
+                // tramo 1: azotea baja (0..900)
+                [0, 390, 900, 60],
+                [200, 340, 110, 16],
+                [360, 296, 110, 16],
+                [690, 336, 100, 16],
+                // tramo 2: campanario (960..2300) con 5 tejas frágiles en 1330..1510
+                [960, 390, 370, 60],
+                [1010, 332, 110, 16],
+                [1160, 282, 110, 16],
+                [1510, 390, 300, 60],
+                [1580, 330, 120, 16],
+                [1760, 280, 110, 16],
+                [1870, 390, 430, 60],
+                // tramo 3: torre del reloj (2360..3600)
+                [2360, 390, 360, 60],
+                [2480, 332, 110, 16],
+                [2640, 282, 110, 16],
+                [2790, 390, 370, 60],
+                [2880, 330, 110, 16],
+                [3040, 280, 110, 16],
+                [3220, 390, 380, 60],
+                // tramo 4: tejado inclinado (3660..4820) con 5 tejas frágiles en 3960..4140
+                [3660, 390, 300, 60],
+                [4140, 390, 320, 60],
+                [4520, 390, 300, 60],
+                // tramo 5: azotea alta (4880..5560)
+                [4880, 390, 320, 60],
+                [5020, 332, 110, 16],
+                [5260, 390, 300, 60],
+                // tramo 6: tejado del Capitán (5620..6600)
+                [5620, 390, 980, 60],
+                [5700, 330, 110, 16],
+                [5870, 282, 110, 16],
+                [6030, 236, 120, 14]
+            ],
+            enemigos: [
+                ['dart', 2520, 390, { dir: -1 }],
+                ['spear', 2950, 390, { dir: -1, minX: 2860, maxX: 3120 }],
+                ['spikes', 3880, 390, { minX: 3820, maxX: 3935, dir: -1 }],
+                ['spear', 6000, 390, { dir: -1, minX: 5840, maxX: 6260 }]
+            ],
+            vigias: [
+                [2060, 390, { dir: -1 }],
+                [4280, 390, { dir: -1 }],
+                [5050, 390, { dir: -1 }]
+            ],
+            trampas: [], pinchos: [], rodillos: [],
+            charcos: [], agua: [], hongos: [], lianas: [],
+            puente: [
+                [1330, 390, 36], [1366, 390, 36], [1402, 390, 36], [1438, 390, 36], [1474, 390, 36],
+                [3960, 390, 36], [3996, 390, 36], [4032, 390, 36], [4068, 390, 36], [4104, 390, 36]
+            ],
+            redes: [[3340, 348], [3780, 348]],
+            rafagas: [
+                [770, 960, 150, 415, -1, 0],
+                [2600, 2830, 150, 415, -1, 0.4],
+                [4380, 4560, 150, 415, -1, 0.2],
+                [5100, 5300, 150, 415, -1, 0.5]
+            ],
+            banderas: [{ x: 1200, y: 282 }, { x: 5310, y: 390 }],
+            huecos: [
+                [900, 60, false], [1330, 180, false], [1810, 60, false], [2300, 60, false], [2720, 70, false],
+                [3160, 60, false], [3600, 60, false], [3960, 180, false], [4460, 60, false], [4820, 60, false],
+                [5200, 60, false], [5560, 60, false]
+            ],
+            letreros: [
+                [90, 390, ['las torres', 'del Capitán']],
+                [600, 390, ['viento:', '¡salta en calma!']],
+                [1270, 390, ['¡tejas sueltas!', 'no te pares']],
+                [2830, 390, ['viento en', 'la torre →']],
+                [5400, 390, ['azotea', 'del Capitán']],
+                [5660, 390, ['tejado del', 'Capitán →']]
+            ],
+            estrellas: [
+                // tramo 1 (5)
+                [130, 364], [255, 308], [415, 264], [740, 304], [862, 352],
+                // tramo 2 (6)
+                [1015, 300], [1230, 250], [1355, 360], [1560, 356], [1640, 300], [1795, 248],
+                // tramo 3 (6)
+                [2410, 356], [2530, 304], [2690, 254], [2860, 356], [2930, 300], [3090, 250],
+                // tramo 4 (5)
+                [3710, 356], [3850, 356], [4010, 356], [4230, 356], [4420, 356],
+                // tramo 5 (3)
+                [4920, 356], [5060, 300], [5330, 356],
+                // tramo 6 (5)
+                [5750, 300], [5850, 356], [5925, 250], [6090, 204], [6300, 356]
+            ],
+            estrellasGrandes: [[6090, 168]]
+        },
+        {
             nombre: 'Cueva luminosa', tema: 'cueva', ancho: 2200,
             spawn: { x: 60, y: 390 }, meta: { x: 2030, y: 287 },
             solidos: [
@@ -758,6 +859,7 @@
         tula: tulaRescate ? { estado: tulaRescate.estado, rebotes: tulaRescate.rebotes } : null, tulaRescatada,
         vigias: vigias.map((v) => ({ x: v.x, y: v.y, estado: v.estado, dir: v.dir })),
         barriles: barriles.map((b) => ({ x: Math.round(b.x), y: b.y, dir: b.dir, rebotado: b.rebotado })),
+        rafagas: rafagas.map((r) => ({ x0: r.x0, x1: r.x1, estado: r.estado, t: Math.round(r.t * 100) / 100 })),
         dardos: enemies.flatMap((e) => e.darts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), stuck: Boolean(d.stuck) })))
     });
 
@@ -999,6 +1101,7 @@
     let redActual = null, redOffset = 0;
     let vigias = crearVigias(nivel.vigias);
     let barriles = [];
+    let rafagas = crearRafagas(nivel.rafagas);
     let tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
     let tulaRescatada = false;
     let planeabaAntes = false;
@@ -1046,6 +1149,7 @@
         redActual = null; redOffset = 0;
         vigias = crearVigias(nivel.vigias);
         barriles = [];
+        rafagas = crearRafagas(nivel.rafagas);
         tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
         tulaRescatada = false;
         planeabaAntes = false;
@@ -1105,6 +1209,7 @@
         redActual = null; redOffset = 0;
         vigias = crearVigias(nivel.vigias);
         barriles = [];
+        rafagas = crearRafagas(nivel.rafagas);
         planeabaAntes = false;
         caparazonRebote = 0;
         particles.length = 0; trail.length = 0;
@@ -1221,6 +1326,25 @@
         // corriente del río: en el aire empuja hacia la derecha (a Brisa, que planea, la arrastra más)
         if (!p.onGround && !lianaActual && !redActual) {
             for (const c of corrientes) if (dentroCorriente(c, p.x, p.y)) { p.x += c.vx * dt; break; }
+        }
+        // ráfagas de viento del tejado: avisan, barren la zona empujando en el aire y dan calma para saltar
+        if (rafagas.length) {
+            for (const ev of actualizarRafagas(rafagas, dt)) {
+                const r = ev.rafaga;
+                if (Math.abs((r.x0 + r.x1) / 2 - p.x) > 640) continue;
+                if (ev.tipo === 'aviso') { if (Sonido.vientoAviso) Sonido.vientoAviso(); }
+                else if (ev.tipo === 'racha') { if (Sonido.vientoRacha) Sonido.vientoRacha(); }
+            }
+            if (!p.onGround && !lianaActual && !redActual) {
+                const emp = empujeEn(rafagas, p.x, p.y - 16);
+                if (emp) {
+                    p.x += emp * dt;
+                    if (Math.random() < 0.3) particles.push({
+                        x: p.x - Math.sign(emp) * (10 + Math.random() * 16), y: p.y - 10 - Math.random() * 24,
+                        vx: emp * 1.5, vy: (Math.random() - 0.5) * 20, life: 0.22, color: '236,244,255'
+                    });
+                }
+            }
         }
         // agarrarse a una liana: en el aire, con las manos cerca del nudo
         if (!lianaActual && !redActual && !dormido && !p.onGround) {
@@ -2703,11 +2827,99 @@
         c.restore();
     }
 
+    function dibujarBocaCapitan(c, x, y, ahora) {
+        // Torre-trampilla del Capitán en lo alto del tejado (meta de Las Torres y el Tejado).
+        const piedra = '#6d6884', piedraOsc = '#3b3650', piedraCl = '#9590ac', teja = '#9c4a3a', tejaOsc = '#6d3028', tejaCl = '#c2664c', madera = '#5a3b2c';
+        c.save();
+        // cuerpo de la torreta
+        c.fillStyle = piedra; c.fillRect(x - 46, y - 118, 92, 118);
+        c.fillStyle = piedraCl; c.fillRect(x - 46, y - 118, 10, 118);
+        c.fillStyle = piedraOsc; c.fillRect(x + 34, y - 118, 12, 118);
+        c.strokeStyle = piedraOsc; c.lineWidth = 2;
+        for (let yy = y - 96; yy < y; yy += 24) { c.beginPath(); c.moveTo(x - 44, yy); c.lineTo(x + 44, yy); c.stroke(); }
+        // almenas
+        for (let bx = x - 48; bx < x + 46; bx += 16) { c.fillStyle = piedra; c.fillRect(bx, y - 130, 10, 14); c.strokeRect(bx, y - 130, 10, 14); }
+        // tejado cónico de tejas
+        c.fillStyle = tejaOsc; c.beginPath(); c.moveTo(x - 56, y - 128); c.lineTo(x, y - 190); c.lineTo(x + 56, y - 128); c.closePath(); c.fill();
+        c.fillStyle = teja; c.beginPath(); c.moveTo(x - 48, y - 128); c.lineTo(x, y - 182); c.lineTo(x + 48, y - 128); c.closePath(); c.fill();
+        c.strokeStyle = tejaCl; c.lineWidth = 2;
+        for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(x + k * 12, y - 128); c.lineTo(x + k * 4, y - 166); c.stroke(); }
+        // veleta con bandera pirata
+        c.fillStyle = '#2e2438'; c.fillRect(x - 1.5, y - 214, 3, 26);
+        const wv = Math.sin(ahora / 240) * 3;
+        c.fillStyle = '#23212e'; c.beginPath(); c.moveTo(x + 2, y - 214); c.lineTo(x + 32 + wv, y - 208); c.lineTo(x + 26 + wv, y - 196); c.lineTo(x + 2, y - 194); c.closePath(); c.fill();
+        c.fillStyle = '#e8e2d2'; c.beginPath(); c.arc(x + 15, y - 204, 4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#23212e'; c.beginPath(); c.arc(x + 13.5, y - 204.6, 1.2, 0, Math.PI * 2); c.arc(x + 16.5, y - 204.6, 1.2, 0, Math.PI * 2); c.fill();
+        // arco de entrada con trampilla de madera
+        c.fillStyle = piedraOsc; c.beginPath(); c.moveTo(x - 26, y); c.lineTo(x - 26, y - 48); c.quadraticCurveTo(x, y - 82, x + 26, y - 48); c.lineTo(x + 26, y); c.closePath(); c.fill();
+        c.fillStyle = madera; c.beginPath(); c.moveTo(x - 20, y); c.lineTo(x - 20, y - 46); c.quadraticCurveTo(x, y - 72, x + 20, y - 46); c.lineTo(x + 20, y); c.closePath(); c.fill();
+        c.strokeStyle = '#33201a'; c.lineWidth = 2;
+        for (const gx of [-10, 0, 10]) { c.beginPath(); c.moveTo(x + gx, y - 66 + Math.abs(gx) * 0.7); c.lineTo(x + gx, y); c.stroke(); }
+        c.fillStyle = '#3a3d4c'; c.fillRect(x - 20, y - 32, 40, 4);
+        // flecha dorada
+        c.fillStyle = '#e8c25e'; c.beginPath(); c.moveTo(x, y - 76); c.lineTo(x + 8, y - 58); c.lineTo(x + 3, y - 58); c.lineTo(x + 3, y - 44); c.lineTo(x - 3, y - 44); c.lineTo(x - 3, y - 58); c.lineTo(x - 8, y - 58); c.closePath(); c.fill();
+        // cartel «CAPITÁN»
+        c.fillStyle = '#2f2024'; c.fillRect(x - 34, y - 112, 68, 15);
+        c.strokeStyle = '#e8c25e'; c.lineWidth = 1.5; c.strokeRect(x - 33, y - 111, 66, 13);
+        c.fillStyle = '#ffe9a8'; c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('CAPITÁN', x, y - 104);
+        c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        // farolillos cálidos a los lados
+        for (const lado of [-1, 1]) {
+            const lx = x + lado * 54, flk = Math.sin(ahora / 120 + lado) * 1.5;
+            c.fillStyle = 'rgba(255, 190, 90, 0.22)'; c.beginPath(); c.arc(lx, y - 66, 18, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#3a2a26'; c.fillRect(lx - 1.5, y - 74, 3, 14);
+            c.fillStyle = '#ffcf6e'; c.fillRect(lx - 4, y - 66 + flk * 0.3, 8, 10);
+            c.fillStyle = '#fff0b8'; c.fillRect(lx - 1.5, y - 64 + flk * 0.3, 3, 5);
+        }
+        c.restore();
+    }
+
+    function dibujarRafagas(ahora) {
+        for (const r of rafagas) {
+            const cx = (r.x0 + r.x1) / 2;
+            if (Math.abs(cx - p.x) > 700) continue;
+            const w = r.x1 - r.x0, alto = r.y1 - r.y0;
+            if (r.estado === 'racha') {
+                ctx.save();
+                ctx.fillStyle = 'rgba(214, 232, 255, 0.07)';
+                ctx.fillRect(r.x0, r.y0, w, alto);
+                ctx.strokeStyle = 'rgba(240, 248, 255, 0.55)';
+                ctx.lineWidth = 2;
+                for (let k = 0; k < 10; k++) {
+                    const vel = 260 + (k % 3) * 70;
+                    const prog = ((((ahora / 1000) * vel) + k * 73) % w + w) % w;
+                    const sx = r.dir < 0 ? r.x1 - prog : r.x0 + prog;
+                    const sy = r.y0 + 30 + ((k * 53) % Math.max(40, alto - 60));
+                    const len = 18 + (k % 4) * 9;
+                    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + len * r.dir, sy); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(sx - 6 * r.dir, sy + 4); ctx.lineTo(sx + (len - 8) * r.dir, sy + 4); ctx.stroke();
+                }
+                ctx.restore();
+            } else if (r.estado === 'aviso') {
+                const pul = 0.5 + 0.5 * Math.sin(ahora / 110);
+                const col = `rgba(255, 232, 160, ${(0.45 + 0.4 * pul).toFixed(3)})`;
+                ctx.save();
+                ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+                const ax = r.dir < 0 ? r.x0 + 26 : r.x1 - 26;
+                for (let k = 0; k < 3; k++) {
+                    const yy = r.y0 + 46 + k * 26 + Math.sin(ahora / 180 + k) * 3;
+                    const off = (ahora / 14) % 12;
+                    const bx = ax - r.dir * off;
+                    ctx.beginPath();
+                    ctx.moveTo(bx - 7 * r.dir, yy - 5); ctx.lineTo(bx + 7 * r.dir, yy); ctx.lineTo(bx - 7 * r.dir, yy + 5);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+    }
+
     function dibujarRedesMundo(ahora) {
         for (const red of redes) {
             const x = Math.round(red.x), y = Math.round(red.y);
-            if (nivel.tema === 'fortaleza') {
-                // viga de madera del interior
+            if (nivel.tema === 'fortaleza' || nivel.tema === 'tejado') {
+                // viga de madera del interior / del tejado
                 ctx.fillStyle = '#2f2024'; ctx.fillRect(x - 46, y - 88, 92, 8);
                 ctx.fillStyle = '#4c3430'; ctx.fillRect(x - 42, y - 88, 84, 2.5);
                 ctx.fillStyle = 'rgba(20,12,14,0.5)'; ctx.fillRect(x - 46, y - 81, 92, 2);
@@ -2837,15 +3049,32 @@
             else if (t.estado === 'cae') { dy = t.caida; tilt = ((t.x / 37) % 1) * 0.3; }
             ctx.translate(t.x + t.w / 2, t.y + t.h / 2 + dy);
             ctx.rotate(tilt);
-            ctx.fillStyle = t.estado === 'aviso' ? '#b9834f' : '#9a6a3c';
-            ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
-            ctx.fillStyle = 'rgba(255,225,180,0.35)'; ctx.fillRect(-t.w / 2, -t.h / 2, t.w, 3);
-            ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 2; ctx.strokeRect(-t.w / 2 + 1, -t.h / 2 + 1, t.w - 2, t.h - 2);
-            ctx.strokeStyle = 'rgba(80,50,26,0.55)'; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(-t.w / 2 + 8, -3); ctx.lineTo(-t.w / 2 + 18, 2); ctx.moveTo(t.w / 2 - 22, -2); ctx.lineTo(t.w / 2 - 9, 3); ctx.stroke();
-            if (t.estado === 'aviso') {
-                ctx.strokeStyle = 'rgba(40,24,14,0.7)'; ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.moveTo(-6, -t.h / 2 + 2); ctx.lineTo(-1, 2); ctx.lineTo(5, -4); ctx.stroke();
+            if (nivel.tema === 'tejado') {
+                // tejas de barro del tejado (frágiles igual que las tablas)
+                ctx.fillStyle = t.estado === 'aviso' ? '#c96a45' : '#a84f36';
+                ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
+                ctx.fillStyle = 'rgba(255,214,170,0.4)'; ctx.fillRect(-t.w / 2, -t.h / 2, t.w, 3);
+                ctx.strokeStyle = '#5e2a20'; ctx.lineWidth = 2; ctx.strokeRect(-t.w / 2 + 1, -t.h / 2 + 1, t.w - 2, t.h - 2);
+                ctx.strokeStyle = 'rgba(70,28,20,0.5)'; ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(-t.w / 2 + 6, -t.h / 2 + 3); ctx.lineTo(0, t.h / 2 - 3);
+                ctx.moveTo(t.w / 2 - 6, -t.h / 2 + 3); ctx.lineTo(0, t.h / 2 - 3);
+                ctx.stroke();
+                if (t.estado === 'aviso') {
+                    ctx.strokeStyle = 'rgba(40,16,12,0.75)'; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.moveTo(-4, -t.h / 2 + 2); ctx.lineTo(1, 1); ctx.lineTo(-2, t.h / 2 - 2); ctx.stroke();
+                }
+            } else {
+                ctx.fillStyle = t.estado === 'aviso' ? '#b9834f' : '#9a6a3c';
+                ctx.fillRect(-t.w / 2, -t.h / 2, t.w, t.h);
+                ctx.fillStyle = 'rgba(255,225,180,0.35)'; ctx.fillRect(-t.w / 2, -t.h / 2, t.w, 3);
+                ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 2; ctx.strokeRect(-t.w / 2 + 1, -t.h / 2 + 1, t.w - 2, t.h - 2);
+                ctx.strokeStyle = 'rgba(80,50,26,0.55)'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(-t.w / 2 + 8, -3); ctx.lineTo(-t.w / 2 + 18, 2); ctx.moveTo(t.w / 2 - 22, -2); ctx.lineTo(t.w / 2 - 9, 3); ctx.stroke();
+                if (t.estado === 'aviso') {
+                    ctx.strokeStyle = 'rgba(40,24,14,0.7)'; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.moveTo(-6, -t.h / 2 + 2); ctx.lineTo(-1, 2); ctx.lineTo(5, -4); ctx.stroke();
+                }
             }
             ctx.restore();
         }
@@ -3154,6 +3383,90 @@
                 ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.quadraticCurveTo(bx - 3, by - 5, bx, by); ctx.quadraticCurveTo(bx + 3, by - 5, bx + 7, by); ctx.stroke();
             }
             Sonido.ambiente(0);
+        } else if (tema === 'tejado') {
+            // Mundo 3 · Nivel 3: Las Torres y el Tejado — atardecer profundo entre torres, tejados y chimeneas.
+            const ahoraBg = performance.now();
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, '#1a2350'); g.addColorStop(0.42, '#5d4a86'); g.addColorStop(0.72, '#d97868'); g.addColorStop(1, '#f7bd74');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            // estrellas tenues arriba
+            for (let k = 0; k < 26; k++) {
+                const sx = (k * 137 + 61) % W, sy = 16 + ((k * 53) % 130);
+                const tw = 0.35 + 0.35 * Math.sin(ahoraBg / 700 + k * 1.7);
+                ctx.fillStyle = `rgba(255, 240, 220, ${tw.toFixed(3)})`;
+                ctx.fillRect(sx, sy, 2, 2);
+            }
+            // sol poniente
+            ctx.fillStyle = 'rgba(255, 220, 150, 0.26)'; ctx.beginPath(); ctx.arc(630, 318, 118, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 214, 140, 0.4)'; ctx.beginPath(); ctx.arc(630, 318, 76, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(630, 318, 48, 0, Math.PI * 2); ctx.fill();
+            // nubes largas de atardecer
+            for (const [nx, ny, ns, par] of [[110, 92, 1.1, 1], [470, 70, 0.8, 1.4], [680, 128, 0.6, 0.9], [280, 140, 0.5, 1.8]]) {
+                const nxp = ((nx - cam.x * 0.05 * par) % (W + 200) + (W + 200)) % (W + 200) - 100;
+                ctx.fillStyle = 'rgba(255, 208, 196, 0.5)';
+                ctx.beginPath();
+                ctx.ellipse(nxp, ny, 44 * ns, 10 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp - 26 * ns, ny + 4 * ns, 24 * ns, 8 * ns, 0, 0, Math.PI * 2);
+                ctx.ellipse(nxp + 28 * ns, ny + 3 * ns, 26 * ns, 9 * ns, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // montañas lejanas
+            capa(0.12, [[180, 430, 380, 170, '#4c3c70'], [640, 440, 340, 150, '#453464']]);
+            const torre = (x, baseY, w, h, col, colLuz, colTecho, ventana) => {
+                ctx.fillStyle = col; ctx.fillRect(x - w / 2, baseY - h, w, h);
+                ctx.fillStyle = colLuz; ctx.fillRect(x - w / 2, baseY - h, Math.max(3, w * 0.2), h);
+                ctx.fillStyle = 'rgba(20, 16, 34, 0.35)';
+                for (let yy = baseY - h + 14; yy < baseY; yy += 26) ctx.fillRect(x - w / 2 + 2, yy, w - 4, 2);
+                ctx.fillStyle = colTecho; ctx.beginPath(); ctx.moveTo(x - w * 0.62, baseY - h); ctx.lineTo(x, baseY - h - w * 0.7); ctx.lineTo(x + w * 0.62, baseY - h); ctx.closePath(); ctx.fill();
+                if (ventana) {
+                    for (let k = 0; k < Math.floor(h / 46); k++) {
+                        const wy = baseY - h + 22 + k * 44;
+                        ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 3, wy, 6, 10);
+                        ctx.fillStyle = 'rgba(255, 200, 110, 0.22)'; ctx.beginPath(); ctx.arc(x, wy + 5, 12, 0, Math.PI * 2); ctx.fill();
+                    }
+                }
+            };
+            // capa de torres lejanas (parallax 0.28)
+            const offT1 = -((cam.x * 0.28) % 620);
+            for (const sft of [offT1, offT1 + 620, offT1 + 1240]) {
+                torre(96 + sft, 408, 54, 156, '#463a66', '#534678', '#6d3a5e', false);
+                torre(248 + sft, 408, 40, 106, '#3f3460', '#4b3f70', '#623458', false);
+                torre(430 + sft, 412, 68, 196, '#493c6a', '#57497e', '#744062', true);
+                torre(566 + sft, 410, 44, 126, '#413562', '#4d4172', '#683a5c', false);
+            }
+            // gran torre del Capitán al fondo: crece con el avance
+            const avanceT = Math.max(0, Math.min(1, p.x / META.x));
+            if (avanceT > 0.15) {
+                const tt = Math.min(1, (avanceT - 0.15) / 0.75);
+                const wT = 44 + 70 * tt, hT = 120 + 190 * tt;
+                torre(668, 420, wT, hT, '#3a2f58', '#4a3d6c', '#7c3c4c', true);
+                const byF = 420 - hT - wT * 0.7;
+                ctx.fillStyle = '#2e2438'; ctx.fillRect(667, byF - 30, 3, 32);
+                const wvF = Math.sin(ahoraBg / 240) * 3;
+                ctx.fillStyle = '#23212e'; ctx.beginPath(); ctx.moveTo(670, byF - 30); ctx.lineTo(700 + wvF, byF - 24); ctx.lineTo(694 + wvF, byF - 12); ctx.lineTo(670, byF - 10); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.arc(684, byF - 20, 4, 0, Math.PI * 2); ctx.fill();
+            }
+            // tejados y torres cercanas en silueta (parallax 0.55)
+            const offT2 = -((cam.x * 0.55) % 420);
+            for (const sft of [offT2, offT2 + 420, offT2 + 840]) {
+                ctx.fillStyle = '#33274a'; ctx.fillRect(24 + sft, 350, 120, 60);
+                ctx.fillStyle = '#8a4350'; ctx.beginPath(); ctx.moveTo(10 + sft, 352); ctx.lineTo(84 + sft, 312); ctx.lineTo(158 + sft, 352); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#a45a5c'; ctx.beginPath(); ctx.moveTo(30 + sft, 346); ctx.lineTo(84 + sft, 318); ctx.lineTo(138 + sft, 346); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#3d3054'; ctx.fillRect(124 + sft, 300, 14, 30);
+                for (let k = 0; k < 3; k++) {
+                    const ph = (ahoraBg / 1400 + k * 0.33) % 1;
+                    ctx.fillStyle = `rgba(210, 190, 210, ${(0.28 * (1 - ph)).toFixed(3)})`;
+                    ctx.beginPath(); ctx.arc(131 + sft + Math.sin(ph * 5 + k) * 6, 294 - ph * 34, 5 + ph * 7, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#2e2444'; ctx.fillRect(236 + sft, 236, 76, 174);
+                ctx.fillStyle = '#3b2f56'; ctx.fillRect(236 + sft, 236, 14, 174);
+                ctx.fillStyle = '#7a3c4e'; ctx.beginPath(); ctx.moveTo(228 + sft, 238); ctx.lineTo(274 + sft, 188); ctx.lineTo(320 + sft, 238); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#ffd27a'; ctx.fillRect(266 + sft, 268, 10, 16);
+                ctx.fillStyle = 'rgba(255, 200, 110, 0.2)'; ctx.beginPath(); ctx.arc(271 + sft, 276, 20, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#241c34'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(274 + sft, 188); ctx.lineTo(274 + sft, 168); ctx.stroke();
+                ctx.fillStyle = '#241c34'; ctx.beginPath(); ctx.moveTo(274 + sft, 168); ctx.lineTo(292 + sft, 172); ctx.lineTo(274 + sft, 176); ctx.closePath(); ctx.fill();
+            }
+            Sonido.ambiente(0);
         } else if (tema === 'fortaleza') {
             // Mundo 3 · Nivel 2: interior de la fortaleza de piedra y madera, con antorchas,
             // ventanas saeteras al atardecer, estandartes piratas y la bodega del Capitán al final.
@@ -3382,8 +3695,8 @@
                 for (let ty = sy; ty < sy + sh; ty += 32) {
                     for (let tx = sx; tx < sx + sw; tx += 32) {
                         const esTapa = ty === sy;
-                        // interior de la fortaleza: suelo y estantes de tablones de madera sobre piedra
-                        const idx = tipoBloque === 'madera' ? 3 : tema === 'fortaleza' ? (esTapa ? 3 : 2) : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
+                        // interior de la fortaleza y torres: suelo y estantes de tablones de madera sobre piedra
+                        const idx = tipoBloque === 'madera' ? 3 : (tema === 'fortaleza' || tema === 'tejado') ? (esTapa ? 3 : 2) : tema === 'cueva' ? 2 : esPilar ? 2 : esTapa ? 0 : 1;
                         ctx.drawImage(bloquesImg, idx * 32, 0, 32, 32, tx, ty, 32, 32);
                     }
                 }
@@ -3402,7 +3715,7 @@
         if (lago) dibujarLagoAcido(ahora);
         if (corrientes.length) dibujarCorrientes(ahora);
         // peñasco decorativo de la cascada secreta
-        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer', 'fortaleza'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
+        const cascadaX = (nivel.estrellasGrandes && nivel.estrellasGrandes.length && !['colinas', 'bosque', 'marea', 'lago', 'amanecer', 'fortaleza', 'tejado'].includes(nivel.tema)) ? nivel.estrellasGrandes[0][0] : null;
         if (cascadaX !== null) dibujarCascada(ctx, cascadaX, ahora, false);
         // puerta del castillo al final del nivel del castillo
         if (nivel.castillo) dibujarPuertaCastillo(ctx, META.x, META.y + 13, ahora);
@@ -3414,8 +3727,10 @@
         if (nivel.bocaGuardian) dibujarIslaGuardian(ctx, META.x, META.y + 13, ahora, Math.max(0, Math.min(1, p.x / META.x)));
         if (nivel.bocaFortaleza) dibujarPuertaFortaleza(ctx, META.x, META.y + 13, ahora);
         if (nivel.bocaTorres) dibujarPuertaTorres(ctx, META.x, META.y + 13, ahora);
+        if (nivel.bocaCapitan) dibujarBocaCapitan(ctx, META.x, META.y + 13, ahora);
         // letreros de madera y banderitas de punto de control
         for (const l of (nivel.letreros || [])) dibujarLetrero(ctx, l[0], l[1], l[2]);
+        if (rafagas.length) dibujarRafagas(ahora);
         for (let i = 0; i < (nivel.banderas || []).length; i++) {
             const b = nivel.banderas[i];
             dibujarBandera(ctx, b.x, b.y, banderasActivas[i], ahora);
