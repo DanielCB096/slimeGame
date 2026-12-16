@@ -32,7 +32,8 @@ test('portada: la imagen de inicio existe y es un WebP válido', () => {
 test('flujo: index.html sin parámetros redirige a inicio.html, pero los niveles directos siguen funcionando', () => {
     assert.match(index, /if \(!\/\[\?&\]nivel=\\d\+\/\.test\(location\.search\) && !\/\[\?&\]personaje=\(slime\|brisa\|ruperto\|tula\)\/\.test\(location\.search\)\) location\.replace\('inicio\.html'\);/);
     // al completar el Piso de los jefes se vuelve a la portada
-    assert.match(jefe, /if \(pisoCompletado\) location\.href = 'inicio\.html';/);
+    assert.match(jefe, /saliendo = true; location\.href = 'inicio\.html';/);
+    assert.match(jefe, /if \(jefe && jefe\.victoria\) accionSiguienteJefe\(\);/);
     // los niveles directos (?nivel=N) no redirigen y el juego sigue cargando sus scripts
     assert.ok(index.includes('src="escena.js"'));
     assert.ok(index.includes('id="personajes"'));

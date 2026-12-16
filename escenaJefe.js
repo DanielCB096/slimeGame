@@ -157,6 +157,7 @@
 
     const NOMBRES = { dummy: 'Jefe de prueba', lancero: 'Rey Lancero', lanzarrocas: 'Madre Lanzarrocas', saltarin: 'Saltarín Mayor', guardian: 'Guardián del Ácido', capitan: 'Capitán Cerbatana' };
     const CADENA = ['lancero', 'lanzarrocas', 'saltarin', 'guardian', 'capitan'];
+    const NOMBRES_NIVEL = { 2: 'Colinas de la Pradera', 3: 'El Acantilado al Atardecer', 4: 'El Bosque Sombrío', 7: 'El Camino a la Fortaleza', 10: 'Cueva luminosa' };
     const nombreDerrotado = (tipo) => tipo === 'lanzarrocas' ? 'Madre Lanzarrocas derrotada' : `${NOMBRES[tipo] || tipo} derrotado`;
     const CLAVE_PISO = 'slime-jefes';
     // Modo historia: se entra desde un nivel (escenaJefe.html?jefe=...&historia=1&volver=N);
@@ -172,6 +173,10 @@
     let enPiso = false;
     let pisoCompletado = false;
     let saliendo = false;
+    // Final de jefe: celebración primero y después panel compacto con botones (como en los niveles).
+    const PANEL_JEFE_RETARDO = 0.85, PANEL_JEFE_ENTRADA = 0.35, AUTO_AVANCE_JEFE = 6.0;
+    let victoriaActiva = false, victoriaT = 0, botonHoverJefe = null;
+    let botonesResultadoJefe = { siguiente: null, repetir: null };
     // T1-07: partículas, destello y temporizadores de efectos
     const fx = Particulas.crearSistema();
     let flash = 0, polvoT = 0, lineaT = 0, pasoAlt = false;
@@ -225,6 +230,34 @@
         }
     }
 
+    // Próximo jefe del Piso de los jefes si se da por derrotado el actual (null si era el último).
+    function proximoDelPiso() {
+        const hechos = leerPiso();
+        if (jefe && !hechos.includes(jefe.tipo)) hechos.push(jefe.tipo);
+        return CADENA.find((t) => !hechos.includes(t)) || null;
+    }
+    const resultadoJefeVisible = () => Boolean(jefe && jefe.victoria && victoriaT >= PANEL_JEFE_RETARDO);
+    const haySiguienteJefe = () => enPiso ? Boolean(proximoDelPiso()) : Boolean(modoHistoria && nivelVolver > 0);
+    function textoProximoJefe() {
+        if (enPiso) {
+            const sig = proximoDelPiso();
+            return sig ? `Siguiente: ${NOMBRES[sig] || sig}` : '¡Piso de los jefes completado!';
+        }
+        if (modoHistoria && nivelVolver > 0) return `Siguiente: ${NOMBRES_NIVEL[nivelVolver] || 'los niveles'}`;
+        return 'Jefe derrotado';
+    }
+    function accionSiguienteJefe() {
+        if (!jefe || !jefe.victoria || saliendo) return;
+        if (enPiso) {
+            const sig = proximoDelPiso();
+            if (sig) { siguienteDelPiso(); return; }
+            siguienteDelPiso(); // marca el último jefe y guarda el piso completado
+            saliendo = true; location.href = 'inicio.html'; return;
+        }
+        if (modoHistoria && nivelVolver > 0) { volverANiveles(); return; }
+        saliendo = true; location.href = 'inicio.html';
+    }
+
     // --- Reinicio de arena ---------------------------------------------------
     function reiniciar(tipo = 'lancero') {
         arena = tipo === 'lancero' ? ARENA_LANCERO : (tipo === 'lanzarrocas' ? ARENA_LANZARROCAS : (tipo === 'saltarin' ? ARENA_SALTARIN : (tipo === 'guardian' ? ARENA_GUARDIAN : (tipo === 'capitan' ? ARENA_CAPITAN : ARENA_PRUEBA))));
@@ -239,6 +272,9 @@
         if (tipo === 'dummy') { jefe.x = 420; jefe.y = arena.suelo.y; }
         lives = 3; invuln = 0; shake = 0; freeze = 0; tiempo = 0; esperaPiso = 0; saliendo = false;
         pisoCompletado = false;
+        victoriaActiva = false; victoriaT = 0; botonHoverJefe = null;
+        botonesResultadoJefe = { siguiente: null, repetir: null };
+        cv.style.cursor = 'default';
         capRampa = null; capShake = 0; capHurT = 0; acidSndT = 0; ambSndT = 0;
         Particulas.limpiar(fx); flash = 0; polvoT = 0; lineaT = 0; pasoAlt = false; saltAturdido = 0;
         mensaje = ''; msgT = 0;
@@ -314,7 +350,12 @@
             barriles: (jefe.barriles || []).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y), estado: b.estado, radio: b.radio })) },
         pilares: jefe.pilares ? jefe.pilares.map((pl) => ({ id: pl.id, vida: pl.vida })) : null,
         rocas: (jefe.rocas || []).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), estado: r.estado, dir: r.dir, targetX: r.targetX })),
-        intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver
+        intentos, tiempo, mensaje, enPiso, pisoCompletado, modoHistoria, nivelVolver,
+        victoriaT: Math.round(victoriaT * 100) / 100, resultadoVisible: resultadoJefeVisible(),
+        botonesResultado: {
+            siguiente: botonesResultadoJefe.siguiente ? { ...botonesResultadoJefe.siguiente } : null,
+            repetir: botonesResultadoJefe.repetir ? { ...botonesResultadoJefe.repetir } : null
+        }
     });
     // Avance rápido de la simulación para depurar estados (T1-11)
     window.__njAvanzar = (seg) => {
@@ -331,8 +372,7 @@
         if (TECLAS_JUEGO.includes(e.code)) e.preventDefault();
         if (e.repeat) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-            if (pisoCompletado) location.href = 'inicio.html';
-            else if (modoHistoria && jefe && jefe.victoria) volverANiveles();
+            if (jefe && jefe.victoria) accionSiguienteJefe();
             return;
         }
         if (e.code === 'KeyP') { if (!e.repeat && elegirPersonaje(siguientePersonaje()) && Sonido.checkpoint) Sonido.checkpoint(); return; }
@@ -343,6 +383,30 @@
     addEventListener('keyup', (e) => keys.delete(e.code));
     addEventListener('blur', () => keys.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+
+    // Botones del panel de victoria del jefe: pulsables con ratón/táctil; Enter y R siguen como atajos.
+    function puntoCanvasJefe(e) {
+        const r = cv.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+    }
+    function dentroDeRectJefe(r, pt) {
+        return Boolean(r) && pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+    }
+    cv.addEventListener('mousemove', (e) => {
+        if (!resultadoJefeVisible()) { botonHoverJefe = null; cv.style.cursor = 'default'; return; }
+        const pt = puntoCanvasJefe(e);
+        botonHoverJefe = null;
+        if (dentroDeRectJefe(botonesResultadoJefe.siguiente, pt)) botonHoverJefe = 'siguiente';
+        else if (dentroDeRectJefe(botonesResultadoJefe.repetir, pt)) botonHoverJefe = 'repetir';
+        cv.style.cursor = botonHoverJefe ? 'pointer' : 'default';
+    });
+    cv.addEventListener('mouseleave', () => { botonHoverJefe = null; cv.style.cursor = 'default'; });
+    cv.addEventListener('click', (e) => {
+        if (!resultadoJefeVisible()) return;
+        const pt = puntoCanvasJefe(e);
+        if (dentroDeRectJefe(botonesResultadoJefe.siguiente, pt)) accionSiguienteJefe();
+        else if (dentroDeRectJefe(botonesResultadoJefe.repetir, pt)) repetirArena();
+    });
 
     // --- Eventos del jefe: sonidos, sacudida y mensajes ----------------------
     function procesarEventos(eventos) {
@@ -926,20 +990,15 @@
             return;
         }
         if (jefe.victoria) {
-            if (pisoCompletado) {
-                // Pantalla de piso completado: se conserva el mensaje con Enter.
-            } else if (enPiso) {
-                esperaPiso += C.DT;
-                mensaje = `¡${nombreDerrotado(jefe.tipo)}!`;
-                if (esperaPiso >= 1.2) { esperaPiso = 0; siguienteDelPiso(); }
-            } else if (modoHistoria && nivelVolver > 0) {
-                esperaPiso += C.DT;
-                mensaje = `¡${nombreDerrotado(jefe.tipo)}! Volviendo a los niveles...`;
-                msgT = Math.max(msgT, 0.2);
-                if (esperaPiso >= 1.8) { esperaPiso = 0; volverANiveles(); return; }
-            } else {
-                esperaPiso += C.DT;
-                mensaje = `¡${nombreDerrotado(jefe.tipo)}! Pulsa R para repetir.`;
+            if (!victoriaActiva) {
+                victoriaActiva = true; victoriaT = 0; mensaje = ''; msgT = 0;
+                // Celebración: estrellas doradas orbitando al jefe derrotado mientras entra el panel.
+                Particulas.estrellasOrbitales(fx, Math.max(60, Math.min(W - 60, jefe.x || 400)), Math.max(70, Math.min(H - 70, (jefe.y || 390) - 70)), { n: 5, rx: 62, ry: 18, dur: 1.8 });
+            }
+            victoriaT += C.DT;
+            if ((enPiso || (modoHistoria && nivelVolver > 0)) && victoriaT >= AUTO_AVANCE_JEFE) {
+                accionSiguienteJefe();
+                return;
             }
         }
     }
@@ -2246,25 +2305,12 @@
         ctx.strokeStyle = borde; ctx.lineWidth = jefe.estado === 'sinAire' ? 2 : 1.2;
         ctx.strokeRect(bx, by, bw, bh);
         // mensaje transitorio (intro) y banner de victoria; nunca parámetros debug ni controles permanentes
-        if (mensaje && msgT > 0) {
+        if (mensaje && msgT > 0 && !jefe.victoria) {
             ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             const tw = ctx.measureText(mensaje).width;
             const mx = W / 2 - tw / 2 - 14, my = H - 58;
             ctx.fillStyle = 'rgba(16,14,26,0.78)'; ctx.fillRect(mx, my, tw + 28, 26);
             ctx.fillStyle = '#f4f1e8'; ctx.fillText(mensaje, W / 2, my + 14);
-            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        }
-        if (jefe.victoria) {
-            let texto;
-            if (pisoCompletado) texto = '¡PISO DE LOS JEFES COMPLETADO! Pulsa Enter para volver a los niveles.';
-            else if (enPiso) texto = `¡${nombreDerrotado('capitan')}!`;
-            else if (modoHistoria && nivelVolver > 0) texto = '¡Capitán Cerbatana derrotado! Volviendo a los niveles...';
-            else texto = `¡${nombreDerrotado('capitan')}! Pulsa R para repetir.`;
-            ctx.font = 'bold 18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            const tw = ctx.measureText(texto).width;
-            ctx.fillStyle = 'rgba(16,14,26,0.82)'; ctx.fillRect(W / 2 - tw / 2 - 18, H / 2 - 44, tw + 36, 36);
-            ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - tw / 2 - 18, H / 2 - 44, tw + 36, 36);
-            ctx.fillStyle = '#ffe9a8'; ctx.fillText(texto, W / 2, H / 2 - 26);
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         }
     }
@@ -2379,7 +2425,7 @@
         ctx.fillRect(bx0, by0, bwid * (info.vida / max), 3);
         ctx.fillStyle = '#ffd166'; ctx.fillRect(bx0 + bwid * (info.vida / max) - 1.5, by0 - 2, 3, 7);
         // mensaje inferior
-        if (mensaje && msgT > 0) {
+        if (mensaje && msgT > 0 && !jefe.victoria) {
             ctx.font = fBold13; ctx.textAlign = 'center';
             const tw = ctx.measureText(mensaje).width;
             const bx = W / 2 - tw / 2 - 14, by = H - 62;
@@ -2453,6 +2499,172 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
 
+    function rectRedondeadoJefe(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.lineTo(x + w - rad, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + rad);
+        c.lineTo(x + w, y + h - rad);
+        c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        c.lineTo(x + rad, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - rad);
+        c.lineTo(x, y + rad);
+        c.quadraticCurveTo(x, y, x + rad, y);
+        c.closePath();
+    }
+
+    function dibujarIconoRelojJefe(cx, cy, r) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = 'rgba(170,215,255,0.18)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#bfe6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fff4c2'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r * 0.55); ctx.moveTo(0, 0); ctx.lineTo(r * 0.42, r * 0.18); ctx.stroke();
+        ctx.restore();
+    }
+
+    function dibujarBotonResultadoJefe(r, texto, primario, hover) {
+        ctx.save();
+        ctx.fillStyle = primario ? '#7a4a0c' : '#0b1224';
+        rectRedondeadoJefe(ctx, r.x, r.y + 3, r.w, r.h, 10); ctx.fill();
+        const grad = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+        if (primario) {
+            grad.addColorStop(0, hover ? '#fff6ba' : '#ffe88c');
+            grad.addColorStop(0.52, hover ? '#ffdb63' : '#ffd052');
+            grad.addColorStop(1, hover ? '#ffbf3d' : '#f3a921');
+        } else {
+            grad.addColorStop(0, hover ? '#49609c' : '#344572');
+            grad.addColorStop(1, hover ? '#30457a' : '#26355a');
+        }
+        ctx.fillStyle = grad;
+        rectRedondeadoJefe(ctx, r.x, r.y, r.w, r.h, 10); ctx.fill();
+        ctx.lineWidth = primario ? 2 : 1.5;
+        ctx.strokeStyle = primario ? (hover ? '#fffbe0' : 'rgba(255,246,206,0.9)') : (hover ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.26)');
+        rectRedondeadoJefe(ctx, r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5, 9.5); ctx.stroke();
+        ctx.font = '800 15px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = primario ? '#2c2410' : '#f2f6ff';
+        ctx.fillText(texto, r.x + r.w / 2, r.y + r.h / 2 + 1, r.w - 12);
+        ctx.restore();
+    }
+
+    // Celebración de victoria sobre la arena: halo dorado, confeti y estrellas cayendo (los primeros segundos).
+    function dibujarFiestaJefe() {
+        if (!jefe.victoria) return;
+        const t = victoriaT;
+        const fade = Math.min(1, t / 0.3) * Math.max(0, Math.min(1, (5.0 - t) / 1.2));
+        if (fade <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        const cx = jefe.tipo === 'capitan' ? 680 : 400, cy = 230;
+        const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 250);
+        rg.addColorStop(0, 'rgba(255,238,150,0.20)'); rg.addColorStop(1, 'rgba(255,220,100,0)');
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+        const colores = ['#ffe066', '#ff9a78', '#a8e65c', '#bfe6ff', '#f7a8ff'];
+        for (let i = 0; i < 26; i++) {
+            const x = ((i * 137.5) % 760) + 20 + Math.sin(t * 1.3 + i) * 18;
+            const speed = 42 + (i % 6) * 11;
+            const y = ((t * speed + i * 47) % 500) - 24;
+            const size = 4 + (i % 3) * 2.2;
+            const rot = t * (1.5 + (i % 3) * 0.5) + i;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+            ctx.fillStyle = colores[i % colores.length];
+            if (i % 4 === 0) {
+                ctx.beginPath();
+                for (let k = 0; k < 10; k++) {
+                    const rr = k % 2 === 0 ? size * 1.6 : size * 0.75;
+                    const a = k * Math.PI / 5 - Math.PI / 2;
+                    if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+                }
+                ctx.closePath(); ctx.fill();
+            } else {
+                ctx.fillRect(-size, -size * 0.55, size * 2, size * 1.1);
+            }
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    // Panel compacto de victoria del jefe (mismo lenguaje que el final de los niveles).
+    function dibujarPanelResultadoJefe() {
+        if (!resultadoJefeVisible()) { botonesResultadoJefe = { siguiente: null, repetir: null }; return; }
+        const x0 = 18, ancho = 332, pad = 16, inner = ancho - pad * 2;
+        const alto = 14 + 26 + 8 + 24 + 18 + 8 + 20 + 8 + 38 + 14;
+        const y0 = 74;
+        const ta = Math.max(0, Math.min(1, (victoriaT - PANEL_JEFE_RETARDO) / PANEL_JEFE_ENTRADA));
+        const ease = 1 - Math.pow(1 - ta, 3);
+        ctx.save();
+        ctx.globalAlpha = ta;
+        ctx.translate(-(1 - ease) * 26, 0);
+        ctx.fillStyle = 'rgba(4, 8, 18, 0.28)';
+        rectRedondeadoJefe(ctx, x0 + 4, y0 + 6, ancho, alto, 16); ctx.fill();
+        const bg = ctx.createLinearGradient(0, y0, 0, y0 + alto);
+        bg.addColorStop(0, 'rgba(20, 32, 58, 0.88)'); bg.addColorStop(1, 'rgba(12, 20, 38, 0.86)');
+        ctx.fillStyle = bg; rectRedondeadoJefe(ctx, x0, y0, ancho, alto, 16); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.82)'; ctx.lineWidth = 2;
+        rectRedondeadoJefe(ctx, x0 + 1, y0 + 1, ancho - 2, alto - 2, 15); ctx.stroke();
+        const cx = x0 + ancho / 2;
+        let y = y0 + 14;
+        const titulo = `¡${nombreDerrotado(jefe.tipo)}!`;
+        let fsTitulo = 23;
+        ctx.font = `900 ${fsTitulo}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        while (ctx.measureText(titulo).width > inner && fsTitulo > 15) {
+            fsTitulo -= 1;
+            ctx.font = `900 ${fsTitulo}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12, 18, 32, 0.9)'; ctx.strokeText(titulo, cx, y + 13);
+        const tg = ctx.createLinearGradient(0, y - 1, 0, y + 27);
+        tg.addColorStop(0, '#fff8d0'); tg.addColorStop(0.55, '#ffe066'); tg.addColorStop(1, '#f4b334');
+        ctx.fillStyle = tg; ctx.fillText(titulo, cx, y + 13);
+        y += 26 + 8;
+        // Datos con icono: corazón (vidas) y reloj (tiempo)
+        const datos = [['corazon', `${lives}/3`], ['reloj', `${tiempo.toFixed(1)} s`]];
+        const celdaW = inner / datos.length;
+        for (let i = 0; i < datos.length; i++) {
+            const [tipo, valor] = datos[i];
+            const cxc = x0 + pad + celdaW * (i + 0.5);
+            ctx.font = '800 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            const tw = ctx.measureText(valor).width;
+            const iconW = 18, gap = 5;
+            const totalW = iconW + gap + tw;
+            const ix = cxc - totalW / 2 + iconW / 2;
+            const tx = cxc - totalW / 2 + iconW + gap;
+            const yy = y + 12;
+            if (tipo === 'corazon') dibujarCorazonHUD(ix, yy + 0.5, 7, true);
+            else dibujarIconoRelojJefe(ix, yy, 8.5);
+            ctx.font = '800 16px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#f5f8ff'; ctx.fillText(valor, tx, yy + 1);
+        }
+        y += 24;
+        let meta = intentos === 1 ? '1 intento' : `${intentos} intentos`;
+        if (enPiso) meta += `  ·  Piso de los jefes ${CADENA.indexOf(jefe.tipo) + 1}/5`;
+        ctx.font = '700 12px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#c9d8f2';
+        ctx.fillText(meta, cx, y + 8, inner);
+        y += 18 + 8;
+        const siguiente = textoProximoJefe();
+        let fsSig = 14;
+        ctx.font = `800 ${fsSig}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        while (ctx.measureText(siguiente).width > inner && fsSig > 11) {
+            fsSig -= 1;
+            ctx.font = `800 ${fsSig}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        }
+        ctx.fillStyle = '#fff4c2';
+        ctx.fillText(siguiente, cx, y + 9);
+        y += 20 + 8;
+        const btnH = 38, gapBtn = 10, btnW = (inner - gapBtn) / 2;
+        const rSig = { x: x0 + pad, y, w: btnW, h: btnH };
+        const rRep = { x: x0 + pad + btnW + gapBtn, y, w: btnW, h: btnH };
+        botonesResultadoJefe = { siguiente: rSig, repetir: rRep };
+        dibujarBotonResultadoJefe(rSig, haySiguienteJefe() ? 'Siguiente ▶' : 'Inicio ▶', true, botonHoverJefe === 'siguiente');
+        dibujarBotonResultadoJefe(rRep, 'Repetir', false, botonHoverJefe === 'repetir');
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
     function draw() {
         ctx.clearRect(0, 0, W, H);
         let ox = shake ? (Math.random() - 0.5) * shake * 2 : 0;
@@ -2505,7 +2717,9 @@
             ctx.fillStyle = `rgba(255, 244, 214, ${(flash * 0.28).toFixed(3)})`;
             ctx.fillRect(0, 0, W, H);
         }
+        dibujarFiestaJefe();
         dibujarHUD();
+        dibujarPanelResultadoJefe();
     }
 
     let acc = 0, last = performance.now();
