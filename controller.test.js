@@ -127,3 +127,26 @@ test('Brisa (murciélaga): al mantener salto en el aire planea a 55 px/s y cruza
     assert.equal(v.squashed, true);
     assert.equal(Math.round(v.vx), C.SQUASH_RUN);
 });
+
+test('Tula (tortuga): más lenta, salto más bajo y con abajo se mete al caparazón sin saltar', () => {
+    const slime = run(createPlayer(0, 100), { ...idle, right: true }, 30);
+    const tula = run(createPlayer(0, 100, 'tula'), { ...idle, right: true }, 30);
+    assert.equal(Math.round(tula.vx), C.TULA_RUN);
+    assert.ok(tula.vx < slime.vx, 'Tula es más lenta que el slime');
+    // mismo salto mantenido: Tula alcanza menos altura
+    const s = createPlayer(0, 100); run(s, { ...idle, jump: true }, 12);
+    const t = createPlayer(0, 100, 'tula'); run(t, { ...idle, jump: true }, 12);
+    assert.ok(t.y > s.y + 8, `Tula salta menos: tula y=${t.y.toFixed(1)} slime y=${s.y.toFixed(1)}`);
+    // caparazón: abajo la protege (squashed) y rueda más despacio
+    const cap = run(createPlayer(0, 100, 'tula'), { ...idle, down: true, right: true }, 30);
+    assert.equal(cap.squashed, true);
+    assert.equal(Math.round(cap.vx), C.TULA_SHELL_RUN);
+    // en caparazón no salta aunque pulse salto
+    const q = createPlayer(0, 100, 'tula');
+    for (let i = 0; i < 6; i++) step(q, { down: true, jump: true }, solid);
+    assert.equal(q.squashed, true);
+    assert.ok(q.vy >= 0 && Math.abs(q.y - 100) < 1, `en caparazón no salta: vy=${q.vy} y=${q.y}`);
+    // al soltar abajo sale del caparazón
+    run(cap, idle, 2);
+    assert.equal(cap.squashed, false);
+});

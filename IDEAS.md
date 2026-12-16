@@ -82,7 +82,7 @@ El slime puede recorrer 2400 px, la cámara no deja ver fuera del mapa, el HUD n
 
 ## Personajes principales seleccionables (ideas pendientes)
 
-**Estado:** idea, sin implementar. Concepto visual: tarjeta «Candidatos a segundo protagonista — ¡Elige un compañero para el viaje!» con tres personajes (Brisa, murciélaga morada de alas grandes; Ruperto, rana turquesa con lengua rosa larga enrollada; Tula, tortuga marrón de caparazón) y el slime verde actual mirándolos con ojitos brillantes. La idea es que al empezar (o en un selector de personaje) el jugador elija entre el **Slime** actual y estos tres candidatos, cada uno con física y habilidad propias que cambian las rutas del juego.
+**Estado:** parcialmente implementada: **Brisa** (planeo) y **Tula** (caparazón) ya son jugables y se eligen con `P` o los botones; **Ruperto** (lengua-gancho) sigue pendiente. Concepto visual: tarjeta «Candidatos a segundo protagonista — ¡Elige un compañero para el viaje!» con tres personajes (Brisa, murciélaga morada de alas grandes; Ruperto, rana turquesa con lengua rosa larga enrollada; Tula, tortuga marrón de caparazón) y el slime verde actual mirándolos con ojitos brillantes. La idea es que al empezar (o en un selector de personaje) el jugador elija entre el **Slime** actual y estos tres candidatos, cada uno con física y habilidad propias que cambian las rutas del juego.
 
 ### Slime (actual, referencia)
 
@@ -101,9 +101,9 @@ El slime puede recorrer 2400 px, la cámara no deja ver fuera del mapa, el HUD n
 - **Debilidad:** en el suelo es **lento** y su **salto es más bajo** que el del slime, así que sin puntos de agarre sufre.
 - **Cambio de juego:** rutas de balanceo.
 
-### 3. Tula, la tortuga — habilidad: Escudo protector
+### 3. Tula, la tortuga — habilidad: Escudo protector (implementada)
 
-- **Movimiento:** con el movimiento **hacia abajo** se mete en su caparazón y **nada la lastima**: ni dardos, ni rocas, ni la embestida del Lancero, que **rebota** en ella.
+- **Movimiento:** con el movimiento **hacia abajo** se mete en su caparazón y **nada la lastima**: ni dardos, ni rocas, ni la embestida del Lancero, que **rebota** en ella. En el juego el caparazón para dardos, rocas y el contacto de enemigos (el Lancero queda cansado), no permite saltar y rueda a 34 px/s; el ácido, pinchos, rodillos y trampas del techo siguen dañando.
 - **Debilidad:** es la **más lenta** de todos y **casi no salta**, así que los huecos y las plataformas altas son su problema; el **charco ácido** la obliga a rodear.
 - **Cambio de juego:** aguantar y avanzar con paciencia.
 

@@ -670,7 +670,7 @@
         jaula: jaula ? { estado: jaula.estado, x: jaula.x, y: jaula.y } : null,
         lianas: lianas.map((l) => ({ x: Math.round(puntoLiana(l).x), y: Math.round(puntoLiana(l).y), estado: l.estado })),
         hongos: hongos.map((h) => ({ x: h.x, y: h.y, infla: h.infla, nube: h.nube ? { x: Math.round(h.nube.x), y: Math.round(h.nube.y), r: Math.round(h.nube.r) } : null })),
-        personaje, brisaDesbloqueada: brisaDesbloqueada(),
+        personaje, brisaDesbloqueada: brisaDesbloqueada(), tulaDesbloqueada: tulaDesbloqueada(),
         mareas: mareasNivel.map((m) => ({ fase: m.fase, nivel: Math.round(m.nivel * 10) / 10, progreso: Math.round(m.progreso * 100) / 100 })),
         hundibles: hundibles.map((pl) => ({ x: pl.x, y: Math.round(pl.y * 10) / 10, y0: pl.y0, estado: pl.estado, dy: Math.round(pl.dy * 10) / 10 })),
         lago: lago ? { nivel: Math.round(lago.nivel * 10) / 10, objetivo: lago.objetivo, bajo: lago.nivel > lago.yIni + 1 } : null,
@@ -785,37 +785,60 @@
     cuevaImg.width = W; cuevaImg.height = H;
     if (window.dibujarCueva) window.dibujarCueva(cuevaImg.getContext('2d'), W, H);
 
-    // Protagonista seleccionable: Slime o Brisa (se desbloquea al rescatarla en El Bosque Sombrío).
+    // Protagonistas seleccionables: Slime, Brisa (rescate en El Bosque Sombrío) y Tula (rescate en El Camino a la Fortaleza).
     const CLAVE_BRISA = 'slime-brisa';
+    const CLAVE_TULA = 'slime-tula';
     const CLAVE_PERSONAJE = 'slime-personaje';
     const brisaDesbloqueada = () => { try { return localStorage.getItem(CLAVE_BRISA) === '1'; } catch (e) { return false; } };
-    let personaje = 'slime', brisaForzadaURL = false;
-    try { if (localStorage.getItem(CLAVE_PERSONAJE) === 'brisa' && brisaDesbloqueada()) personaje = 'brisa'; } catch (e) { /* sin localStorage */ }
+    const tulaDesbloqueada = () => { try { return localStorage.getItem(CLAVE_TULA) === '1'; } catch (e) { return false; } };
+    let personaje = 'slime', brisaForzadaURL = false, tulaForzadaURL = false;
+    try {
+        const g = localStorage.getItem(CLAVE_PERSONAJE);
+        if (g === 'brisa' && brisaDesbloqueada()) personaje = 'brisa';
+        else if (g === 'tula' && tulaDesbloqueada()) personaje = 'tula';
+    } catch (e) { /* sin localStorage */ }
     {
-        const mp = location.search.match(/[?&]personaje=(brisa|slime)/);
-        if (mp) { personaje = mp[1]; if (mp[1] === 'brisa') brisaForzadaURL = true; }
+        const mp = location.search.match(/[?&]personaje=(brisa|tula|slime)/);
+        if (mp) {
+            personaje = mp[1];
+            if (mp[1] === 'brisa') brisaForzadaURL = true;
+            if (mp[1] === 'tula') tulaForzadaURL = true;
+        }
     }
     const puedeUsarBrisa = () => brisaDesbloqueada() || brisaForzadaURL;
+    const puedeUsarTula = () => tulaDesbloqueada() || tulaForzadaURL;
+    const NOMBRES_PERSONAJE = { slime: 'Slime', brisa: 'Brisa', tula: 'Tula' };
+    const puedeUsar = (k) => k === 'slime' || (k === 'brisa' && puedeUsarBrisa()) || (k === 'tula' && puedeUsarTula());
     const botonesPersonaje = {};
     function marcarBotonesPersonaje() {
-        for (const k of ['slime', 'brisa']) {
+        for (const k of ['slime', 'brisa', 'tula']) {
             const b = botonesPersonaje[k];
             if (!b) continue;
             b.classList.toggle('activo', personaje === k);
             b.setAttribute('aria-pressed', personaje === k ? 'true' : 'false');
-            if (k === 'brisa') {
-                b.disabled = !puedeUsarBrisa();
-                b.title = puedeUsarBrisa() ? 'Brisa, la murciélaga planeadora (P)' : 'Rescata a Brisa en El Bosque Sombrío para jugar con ella';
-            }
+            b.disabled = !puedeUsar(k);
+            if (k === 'brisa') b.title = puedeUsarBrisa() ? 'Brisa, la murciélaga planeadora (P)' : 'Rescata a Brisa en El Bosque Sombrío para jugar con ella';
+            else if (k === 'tula') b.title = puedeUsarTula() ? 'Tula, la tortuga del caparazón (P)' : 'Rescata a Tula en El Camino a la Fortaleza para jugar con ella';
+            else b.title = 'Slime, el equilibrado (P)';
         }
     }
     function elegirPersonaje(nombre) {
-        if (nombre === 'brisa' && !puedeUsarBrisa()) return false;
-        personaje = nombre === 'brisa' ? 'brisa' : 'slime';
+        if (!puedeUsar(nombre)) return false;
+        personaje = nombre;
         if (p) { p.personaje = personaje; p.squashed = false; }
+        caparazonRebote = 0;
         try { localStorage.setItem(CLAVE_PERSONAJE, personaje); } catch (e) { /* sin localStorage */ }
         marcarBotonesPersonaje();
         return true;
+    }
+    const ORDEN_PERSONAJES = ['slime', 'brisa', 'tula'];
+    function siguientePersonaje() {
+        const i = ORDEN_PERSONAJES.indexOf(personaje);
+        for (let k = 1; k <= ORDEN_PERSONAJES.length; k++) {
+            const otro = ORDEN_PERSONAJES[(i + k) % ORDEN_PERSONAJES.length];
+            if (puedeUsar(otro)) return otro;
+        }
+        return 'slime';
     }
     {
         const contP = document.getElementById('personajes');
@@ -823,7 +846,7 @@
             const etiquetaP = document.createElement('span');
             etiquetaP.textContent = 'Personaje:';
             contP.appendChild(etiquetaP);
-            for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa']]) {
+            for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['tula', 'Tula']]) {
                 const b = document.createElement('button');
                 b.type = 'button'; b.textContent = texto; b.dataset.personaje = k;
                 b.addEventListener('click', () => { if (elegirPersonaje(k)) Sonido.checkpoint(); });
@@ -893,6 +916,7 @@
     let tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
     let tulaRescatada = false;
     let planeabaAntes = false;
+    let caparazonRebote = 0; // Tula: destello/rebote del caparazón al parar un dardo, roca o embestida
     let estrellasRecogidas = 0, estrellaGrandeRecogida = false;
     let banderasActivas = (nivel.banderas || []).map(() => false);
     let lives = 3, invuln = 0;
@@ -937,6 +961,7 @@
         tulaRescate = nivel.tula ? crearRescateTula(nivel.tula.x, nivel.tula.y, nivel.tula.puntoX) : null;
         tulaRescatada = false;
         planeabaAntes = false;
+        caparazonRebote = 0;
         estrellasRecogidas = 0; estrellaGrandeRecogida = false;
         banderasActivas = (nivel.banderas || []).map(() => false);
         particles.length = 0; trail.length = 0;
@@ -991,6 +1016,7 @@
         redes = crearRedes(nivel.redes);
         redActual = null; redOffset = 0;
         planeabaAntes = false;
+        caparazonRebote = 0;
         particles.length = 0; trail.length = 0;
         dashFx = 0; dustFx = 0; shake = 0; freeze = 0;
         sqX = sqY = 1; sqVX = sqVY = 0;
@@ -1004,7 +1030,7 @@
     addEventListener('keydown', (e) => {
         if (e.code === 'KeyM') { if (!e.repeat) Sonido.alternarSilencio(); return; }
         if (e.code === 'KeyC') { if (!e.repeat) elegirPaleta(paletaIdx + 1); return; }
-        if (e.code === 'KeyP') { if (!e.repeat && elegirPersonaje(personaje === 'brisa' ? 'slime' : 'brisa')) Sonido.checkpoint(); return; }
+        if (e.code === 'KeyP') { if (!e.repeat && elegirPersonaje(siguientePersonaje())) Sonido.checkpoint(); return; }
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
             if (!e.repeat && ganado && !saliendo) {
                 if (nivel.jefe) { saliendo = true; location.href = urlJefeNivel(nivelIdx); }
@@ -1279,6 +1305,14 @@
         dashFx = Math.max(0, dashFx - 1 / 30);
         // enemigos y dano
         if (invuln > 0) invuln -= 1 / 30;
+        caparazonRebote = Math.max(0, caparazonRebote - dt);
+        // Tula en caparazón (abajo): los dardos, rocas y enemigos rebotan sin quitarle vida
+        const enCaparazon = personaje === 'tula' && p.squashed && p.dashTime <= 0;
+        const rebotaEnCaparazon = () => {
+            caparazonRebote = 0.35; shake = Math.max(shake, 2);
+            if (Sonido.tulaRebote) Sonido.tulaRebote();
+            for (let k = 0; k < 6; k++) particles.push({ x: p.x, y: p.y - 14, vx: (Math.random() - 0.5) * 140, vy: -20 - Math.random() * 70, life: 0.3, color: k % 2 ? '255,236,170' : '196,150,96' });
+        };
         for (const en of enemies) {
             if (!en.alive) continue;
             const estadoAntes = en.state;
@@ -1327,14 +1361,22 @@
             if (res === 'dash') { en.alive = false; en.rocks.length = 0; en.darts.length = 0; Sonido.impactoDash(); Sonido.derrotaEnemigo(en.type); shake = Math.max(shake, 3); freeze = Math.max(freeze, 1); estirar(1.25, 0.8); }
             else if (res === 'stomp') { en.alive = false; en.rocks.length = 0; en.darts.length = 0; Sonido.impactoPisa(); Sonido.derrotaEnemigo(en.type); p.vy = -180; shake = Math.max(shake, 3); estirar(1.25, 0.78); }
             else if (res === 'damage' && invuln <= 0) {
-                lives -= 1; invuln = 1; shake = 6; freeze = 3; p.vx = (en.x > p.x ? -1 : 1) * 150; p.vy = -140; estirar(1.3, 0.72);
-                Sonido.slimeDano();
-                if (en.type === 'spikes') Sonido.picosPincho();
+                if (enCaparazon) {
+                    // la embestida del Lancero rebota y lo deja cansado
+                    if (en.type === 'spear' && en.state === 'charge') { en.state = 'recover'; en.charging = false; en.timer = 0.8; }
+                    rebotaEnCaparazon();
+                } else {
+                    lives -= 1; invuln = 1; shake = 6; freeze = 3; p.vx = (en.x > p.x ? -1 : 1) * 150; p.vy = -140; estirar(1.3, 0.72);
+                    Sonido.slimeDano();
+                    if (en.type === 'spikes') Sonido.picosPincho();
+                }
             }
             for (const roca of en.rocks) {
                 if (roca.settled) continue;
                 if (Math.abs(roca.x - p.x) < 14 && Math.abs(roca.y - (p.y - 12)) < 16 && invuln <= 0) {
-                    roca.alive = false; roca.golpeo = true; lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
+                    roca.alive = false; roca.golpeo = true;
+                    if (enCaparazon) { rebotaEnCaparazon(); continue; }
+                    lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
                     Sonido.rocaGolpe();
                     Sonido.slimeDano();
                 }
@@ -1359,9 +1401,12 @@
                     }
                     continue;
                 }
-                const altSlime = p.squashed ? C.SQUASH_H : C.HIT_H;
+                // el caparazón de Tula es un poco más alto que el slime aplastado para parar dardos a media altura
+                const altSlime = p.squashed ? (enCaparazon ? 26 : C.SQUASH_H) : C.HIT_H;
                 if (Math.abs(dardo.x - p.x) < 14 && dardo.y >= p.y - altSlime && dardo.y <= p.y && invuln <= 0) {
-                    dardo.alive = false; dardo.golpeo = true; lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
+                    dardo.alive = false; dardo.golpeo = true;
+                    if (enCaparazon) { rebotaEnCaparazon(); continue; }
+                    lives -= 1; invuln = 1; shake = 6; freeze = 3; estirar(1.3, 0.72);
                     p.vx = (dardo.vx > 0 ? 1 : -1) * 120; p.vy = -120;
                     Sonido.slimeDano();
                     Sonido.dardoGolpe();
@@ -3302,10 +3347,22 @@
         const cx = Math.round(p.x), cy = Math.round(p.y - faseFestejo * 18);
         ctx.save();
         ctx.translate(cx, cy);
-        const aplastadoX = p.squashed ? 1.38 : 1, aplastadoY = p.squashed ? 0.48 : 1;
+        // Tula no se aplasta: se mete en el caparazón (sus frames ya dibujan la concha)
+        const esTula = personaje === 'tula';
+        const aplastadoX = p.squashed && !esTula ? 1.38 : 1, aplastadoY = p.squashed && !esTula ? 0.48 : 1;
         ctx.scale((p.facing < 0 ? -1 : 1) * sqX * aplastadoX * (1 + faseFestejo * 0.1), sqY * aplastadoY * (1 - faseFestejo * 0.1));
         if (invuln > 0 && Math.floor(invuln * 14) % 2 === 0) ctx.globalAlpha = 0.35;
-        if (personaje === 'brisa' && brisaImg.complete && brisaImg.naturalWidth) {
+        if (esTula && tulaImg.complete && tulaImg.naturalWidth) {
+            const tNow = performance.now();
+            let f;
+            if (ganado) f = Math.sin(tNow / 150) > 0.15 ? 12 : 6;
+            else if (p.dashTime > 0) f = 10;
+            else if (p.squashed) f = caparazonRebote > 0 ? 9 : (Math.abs(p.vx) > 10 ? 10 : 8);
+            else if (!p.onGround) f = p.vy < 0 ? 6 : 7;
+            else if (Math.abs(p.vx) > 12) f = 2 + (Math.floor(tNow / 120) % 4);
+            else f = Math.floor(tNow / 480) % 2;
+            ctx.drawImage(tulaImg, f * 48, 0, 48, 48, -24, -44, 48, 48);
+        } else if (personaje === 'brisa' && brisaImg.complete && brisaImg.naturalWidth) {
             const tNow = performance.now();
             let f = 0;
             const planeandoAhora = !p.onGround && p.vy > 1 && p.vy <= C.GLIDE_FALL + 1;
@@ -3417,7 +3474,7 @@
             ctx.textAlign = 'left';
         }
         const estrellasHud = Array.isArray(nivel.estrellas) ? `   ★ ${estrellasRecogidas}/${nivel.estrellas.length}${estrellaGrandeRecogida ? ' ✦' : ''}` : '';
-        const estado = `nivel ${nivelIdx + 1}/${NIVELES.length} ${nivel.nombre}${estrellasHud}   dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   pers: ${personaje === 'brisa' ? 'Brisa' : 'Slime'}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s   vidas: ${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, 3 - lives))}${Sonido.silenciado() ? '   mudo (M)' : ''}`;
+        const estado = `nivel ${nivelIdx + 1}/${NIVELES.length} ${nivel.nombre}${estrellasHud}   dashes: ${p.dashes}   vy: ${Math.round(p.vy)}   coyote: ${p.coyote.toFixed(2)}   ${p.onGround ? 'suelo' : 'aire'}   pers: ${NOMBRES_PERSONAJE[personaje]}   intentos: ${intentos}   t: ${tiempo.toFixed(1)} s   vidas: ${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, 3 - lives))}${Sonido.silenciado() ? '   mudo (M)' : ''}`;
         // barra de estado abajo para no tapar las trampas que cuelgan del techo
         ctx.font = 'bold 13px system-ui';
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
