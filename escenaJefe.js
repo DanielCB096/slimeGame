@@ -91,7 +91,7 @@
             for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['ruperto', 'Ruperto'], ['tula', 'Tula']]) {
                 const b = document.createElement('button');
                 b.type = 'button'; b.textContent = texto; b.dataset.personaje = k;
-                b.addEventListener('click', () => { if (elegirPersonaje(k) && Sonido.checkpoint) Sonido.checkpoint(); });
+                b.addEventListener('click', () => { b.blur(); if (elegirPersonaje(k) && Sonido.checkpoint) Sonido.checkpoint(); });
                 contP.appendChild(b); botonesPersonaje[k] = b;
             }
             marcarBotonesPersonaje();
@@ -326,7 +326,9 @@
 
     // --- Entrada -------------------------------------------------------------
     const keys = new Set();
+    const TECLAS_JUEGO = ['Space', 'KeyZ', 'KeyX', 'KeyE', 'KeyF', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyR'];
     addEventListener('keydown', (e) => {
+        if (TECLAS_JUEGO.includes(e.code)) e.preventDefault();
         if (e.repeat) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') {
             if (pisoCompletado) location.href = `index.html?personaje=${personaje}`;
@@ -340,6 +342,7 @@
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
     addEventListener('blur', () => keys.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 
     // --- Eventos del jefe: sonidos, sacudida y mensajes ----------------------
     function procesarEventos(eventos) {

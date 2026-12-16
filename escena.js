@@ -1046,7 +1046,7 @@
             for (const [k, texto] of [['slime', 'Slime'], ['brisa', 'Brisa'], ['ruperto', 'Ruperto'], ['tula', 'Tula']]) {
                 const b = document.createElement('button');
                 b.type = 'button'; b.textContent = texto; b.dataset.personaje = k;
-                b.addEventListener('click', () => { if (elegirPersonaje(k)) Sonido.checkpoint(); });
+                b.addEventListener('click', () => { b.blur(); if (elegirPersonaje(k)) Sonido.checkpoint(); });
                 contP.appendChild(b); botonesPersonaje[k] = b;
             }
             marcarBotonesPersonaje();
@@ -1248,12 +1248,16 @@
             }
             return;
         }
-        if (jumpKeys.includes(e.code) || ['KeyX', 'KeyR'].includes(e.code)) e.preventDefault();
+        if (jumpKeys.includes(e.code) || ['KeyX', 'KeyR', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.code)) e.preventDefault();
         if (e.repeat) return;
         if (e.code === 'KeyR') reaparecer(true);
         keys.add(e.code);
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
+    // Si la ventana o la pestaña pierden el foco con teclas pulsadas, los keyup pueden perderse:
+    // se limpia el teclado para que salto/dash no queden bloqueados al volver.
+    addEventListener('blur', () => keys.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 
     function update() {
         if (saliendo) return;
